@@ -297,7 +297,7 @@ Nada disto pode ser visível ao federado. Remover ou manter estritamente interno
 | :--- | :--- | :--- |
 | `NativeMsgSetMetricBounds` (coordenadas ECEF) | `pkg/common`, `pkg/crc` | Remover; o DDM passa a receber só regiões e extensões da norma |
 | `NativeMsgUpdateAttributesSpatial` (x, y, z por atualização) | `pkg/common`, `pkg/crc` | Remover; o Morton é derivado das regiões dentro do motor |
-| `NativeMsgGetMerkleProof` e raiz Merkle no cabeçalho VAL4 | `pkg/common`, `pkg/crc` | Interno ao CRC; sem serviço exposto (`audit3` 2.4: não confiar em raiz enviada pelo cliente) |
+| `NativeMsgGetMerkleProof` e raiz Merkle no cabeçalho das respostas VAL4 | `pkg/common`, `pkg/crc` | Remover na Sprint 2a (TM-031): nenhum serviço da norma usa provas de estado, e o comprovador vaza informação fora do modelo de assinatura e de DDM; a árvore fica só como mecanismo interno, com decisão na Sprint 12 (`audit3` 2.4: não confiar em raiz enviada pelo cliente) |
 | `NativeMsgHeartbeat` | `pkg/common`, `pkg/crc` | Só como mecanismo interno do protocolo |
 | Gateway Web em JSON e `web_dashboard.html` | `pkg/crc/web_*` | Decisão R7 do plano: remover o acesso de federados na Sprint 12; o painel fica só para operação e, a partir da Sprint 9, usa o MOM |
 | Protocolo VAL4 | `pkg/common`, `pkg/crc/native_*` | Decisão A1 do plano |

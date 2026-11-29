@@ -198,6 +198,7 @@ O assistente interrompe o trabalho e consulta o desenvolvedor quando:
 - **T2a.1** LRC em Go, como pacote Go comum, sem DLL e sem Java: conexão, sessão com o CRC por VAL4, correlação pedido/resposta, fila de callbacks, modos `HLA_EVOKED` e `HLA_IMMEDIATE`, `evokeCallback`, `evokeMultipleCallbacks`, `enableCallbacks`, `disableCallbacks`. Incorporar as lições das auditorias: limite de tamanho antes de alocar, prazos de leitura e escrita, nenhum lock durante I/O, nenhum erro engolido.
 - Testes em Go diretamente contra o CRC real (`crc.NewServer` em porta efêmera), sem Java e sem DLL.
 - `audit3` (pendentes do VAL4): 4.1f, invólucros `Uint16FromBytes`/`Uint32FromBytes` de `pkg/common/ssz.go` devolvem 0 em slice curto (usar só os decodificadores estritos); 4.1g, erros de `SetDeadline` ignorados (o prazo pode não ser aplicado); 6.3e, cabeçalho e payload em duas chamadas `Write` (`native_session.go`, `web_session.go`); 8.1.3 e 8.1.4, testes circulares de `pkg/common/payloads_test.go` e asserções vazias de `ssz_adversarial_test.go`.
+- Merkle (decisão do desenvolvedor, TM-031): remover do VAL4 o comprovador, isto é, a mensagem `NativeMsgGetMerkleProof` e a raiz global no cabeçalho das respostas, junto com a definição do que o LRC novo usa do VAL4. Nenhum serviço da norma usa provas de estado, e o comprovador vaza informação fora do modelo de assinatura e de DDM: qualquer federado com join pode enumerar objetos e confirmar valores de baixa entropia pelo hash. Saem também a raiz nos pedidos, a verificação `ErrMerkleRootMismatch`, o campo `MerkleRoot` do cabeçalho VAL4 (o cabeçalho encolhe 32 bytes) e o flag `FlagNativeMerkle`, se ficar sem uso: a recusa de atualização por raiz divergente não é prevista pela norma nem descrita por nenhuma exceção declarada do `updateAttributeValues`, campo sem uso no protocolo é código morto, e nenhum cliente depende do formato atual.
 
 ### Sprint 2b: ponte interna e integração
 
@@ -263,6 +264,8 @@ O assistente interrompe o trabalho e consulta o desenvolvedor quando:
 
 ### Sprint 10: save e restore (cláusulas 4.16 a 4.32)
 
+- Árvore de Merkle (TM-031): avaliar a verificação de integridade no save/restore como consumidora interna da árvore; medir o custo da árvore no caminho de atualização de atributos, com benchmark com e sem a árvore, e registrar os números.
+
 ### Sprint 11: SDK C++
 
 - Mesmo meio-termo do Java: headers oficiais sem modificação, tipos de apoio do lado C++ do FedProClient (API `HLA_1516-2010`), fachada e callbacks do Valhalla. Teste de superfície contra os headers oficiais, incluindo teste negativo de compilação (criar handle a partir de inteiro não compila).
@@ -270,6 +273,7 @@ O assistente interrompe o trabalho e consulta o desenvolvedor quando:
 ### Sprint 12: limpeza do CRC e documentação
 
 - Remover ou internalizar tudo da seção "Sobrando no CRC" da matriz, conforme R4, R7 e A4.
+- Árvore de Merkle (TM-031): com os números da Sprint 10, removê-la se não houver consumidor concreto, ou mantê-la só como mecanismo interno do CRC, com o uso documentado. Candidatos a consumidor: integridade no save/restore (Sprint 10) e retomada de sessão (fase HLA-4).
 - Gateway Web em JSON (R7): remover o acesso de federados (`pkg/crc/web_dispatchers.go`, `web_dispatch_object_time.go`, e as partes de `web_session.go` e `web_gateway.go` que atendem federados), junto com os testes que dependem dele (`test/integration/web_gateway_test.go`, com registro no `TECHNICAL-MEMORY.md`, seção 3 do plano); manter o painel só para operação. O painel é somente leitura: não aceita nenhum comando que altere a federação. Acrescentar testes que cubram o painel e que provem que ele não age como federado, substituindo a cobertura do `web_gateway_test.go` removido.
 - Reescrever `README.md`, `TECHNICAL-MEMORY.md` e um novo `BENCHMARK.md` com números medidos na arquitetura nova.
 - Corrigir o cabeçalho 'HLA-4 RTI' de `scripts/test-all.*` junto com a revisão de documentação.
@@ -303,6 +307,7 @@ Depois da aceitação do HLA Evolved:
 - Nova API `hla.rti1516_2025`, com os tipos de apoio do `java/client` do FedProClient e fachada própria, sobre o mesmo LRC e CRC.
 - Serviços novos do HLA-4: interações dirigidas, listagem de membros da federação, `federateResigned`, chaves novas, autenticação (`Credentials`, `auth`), MIM de 2025.
 - Federate Protocol como dialeto adicional do CRC.
+- Retomada de sessão: candidata a consumidora da árvore de Merkle interna do CRC (TM-031).
 - Requer os arquivos oficiais da 1516.1-2025 (gratuitos, na página da norma na IEEE) e, idealmente, o texto normativo da 1516.1-2025.
 
 ## 10. Fontes de referência
