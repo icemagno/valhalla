@@ -553,7 +553,7 @@ func (f *FederationExecution) DeleteRegion(handle uint32) error {
 	defer f.mu.Unlock()
 
 	if _, exists := f.regions[handle]; !exists {
-		return errors.New("region not found")
+		return ErrRegionNotFound
 	}
 	delete(f.regions, handle)
 	delete(f.regionDims, handle)
@@ -568,10 +568,10 @@ func (f *FederationExecution) SetRegionRangeBounds(handle uint32, dim uint32, lo
 
 	r, exists := f.regions[handle]
 	if !exists {
-		return errors.New("region not found")
+		return ErrRegionNotFound
 	}
 	if lower > upper {
-		return errors.New("invalid range bounds: lower > upper")
+		return ErrInvalidRangeBounds
 	}
 
 	axis := -1 // 0=X, 1=Y, 2=Z
@@ -630,7 +630,7 @@ func (f *FederationExecution) SetRegionMetricBounds(handle uint32, minX, maxX, m
 
 	r, exists := f.regions[handle]
 	if !exists {
-		return errors.New("region not found")
+		return ErrRegionNotFound
 	}
 
 	reg, err := core.NewSpatialRegionFromMetric(minX, maxX, minY, maxY, minZ, maxZ)

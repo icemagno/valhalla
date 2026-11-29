@@ -426,3 +426,4 @@ Nenhuma. Q1 a Q4 respondidas (tabela de decisões no topo).
 | T0.4.0.4 | aprovada (TM-025) |
 | T0.4.0.5 | aprovada (TM-026) |
 | T0.4.0.6 | aprovada (TM-029) |
+| T0.4.0.7 | aprovada (TM-030) |

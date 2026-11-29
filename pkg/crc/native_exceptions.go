@@ -63,6 +63,9 @@ var engineExceptions = []errException{
 	{common.ErrLogicalTimeAlreadyPassed, common.ExcLogicalTimeAlreadyPassed},
 	{common.ErrTimeAdvanceAlreadyInProgress, common.ExcInTimeAdvancingState},
 	{common.ErrInTimeAdvancingState, common.ExcInTimeAdvancingState},
+	// Clauses 9 and 10: DDM regions.
+	{ErrRegionNotFound, common.ExcInvalidRegion},
+	{ErrInvalidRangeBounds, common.ExcInvalidRangeBound},
 }
 
 // Mapeamentos que dependem do serviço: core.ErrNotPublished ("não publicado") vira a exceção própria
@@ -72,6 +75,10 @@ var (
 	localRegisterObjectInstance = []errException{{core.ErrNotPublished, common.ExcObjectClassNotPublished}}
 	localUpdateAttributeValues  = []errException{{core.ErrNotPublished, common.ExcAttributeNotOwned}}
 	localSendInteraction        = []errException{{core.ErrNotPublished, common.ExcInteractionClassNotPublished}}
+	// Handle lookups by name (10.11, 10.17): an unknown name is NameNotFound. The OMT reports an
+	// unknown parameter with ErrAttributeNotFound too (TM-030).
+	localGetAttributeHandle = []errException{{common.ErrAttributeNotFound, common.ExcNameNotFound}}
+	localGetParameterHandle = []errException{{common.ErrAttributeNotFound, common.ExcNameNotFound}}
 )
 
 // Exceções declaradas no throws de cada serviço (união das sobrecargas).
@@ -228,6 +235,48 @@ var (
 	}
 	throwsNextMessageRequest = throwsTimeAdvanceRequest
 	throwsFlushQueueRequest  = throwsTimeAdvanceRequest
+
+	// 9.2 createRegion
+	throwsCreateRegion = []common.ExceptionCode{
+		common.ExcInvalidDimensionHandle, common.ExcSaveInProgress, common.ExcRestoreInProgress,
+		common.ExcFederateNotExecutionMember, common.ExcNotConnected, common.ExcRTIinternalError,
+	}
+	// 9.8 subscribeObjectClassAttributesWithRegions
+	throwsSubscribeObjectClassAttributesWithRegions = []common.ExceptionCode{
+		common.ExcAttributeNotDefined, common.ExcObjectClassNotDefined, common.ExcInvalidRegion,
+		common.ExcRegionNotCreatedByThisFederate, common.ExcInvalidRegionContext,
+		common.ExcInvalidUpdateRateDesignator, common.ExcSaveInProgress, common.ExcRestoreInProgress,
+		common.ExcFederateNotExecutionMember, common.ExcNotConnected, common.ExcRTIinternalError,
+	}
+	// 10.6 getObjectClassHandle, 10.15 getInteractionClassHandle and 10.25 getDimensionHandle declare the
+	// same throws.
+	throwsGetObjectClassHandle = []common.ExceptionCode{
+		common.ExcNameNotFound, common.ExcFederateNotExecutionMember, common.ExcNotConnected,
+		common.ExcRTIinternalError,
+	}
+	throwsGetInteractionClassHandle = throwsGetObjectClassHandle
+	throwsGetDimensionHandle        = throwsGetObjectClassHandle
+	// 10.11 getAttributeHandle
+	throwsGetAttributeHandle = []common.ExceptionCode{
+		common.ExcInvalidObjectClassHandle, common.ExcNameNotFound, common.ExcFederateNotExecutionMember,
+		common.ExcNotConnected, common.ExcRTIinternalError,
+	}
+	// 10.17 getParameterHandle
+	throwsGetParameterHandle = []common.ExceptionCode{
+		common.ExcInvalidInteractionClassHandle, common.ExcNameNotFound, common.ExcFederateNotExecutionMember,
+		common.ExcNotConnected, common.ExcRTIinternalError,
+	}
+	// 10.30 setRangeBounds
+	throwsSetRangeBounds = []common.ExceptionCode{
+		common.ExcInvalidRangeBound, common.ExcRegionDoesNotContainSpecifiedDimension,
+		common.ExcRegionNotCreatedByThisFederate, common.ExcInvalidRegion, common.ExcSaveInProgress,
+		common.ExcRestoreInProgress, common.ExcFederateNotExecutionMember, common.ExcNotConnected,
+		common.ExcRTIinternalError,
+	}
+
+	// Internal VAL4 messages without a service of the standard (heartbeat, Merkle proof): every error
+	// is RTIinternalError, as the protocol errors of decision I-2 (TM-030).
+	throwsInternal = []common.ExceptionCode{common.ExcRTIinternalError}
 )
 
 // exceptionFor devolve a exceção da norma para err, se ela estiver entre as declaradas pelo serviço;

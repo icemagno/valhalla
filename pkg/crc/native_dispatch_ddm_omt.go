@@ -12,14 +12,14 @@ func (ctx *nativeContext) handleDDMManagement(hdr NativeHeader, payload []byte) 
 	switch hdr.MsgType {
 	case NativeMsgCreateRegion:
 		if ctx.currentFed == nil || ctx.federateID <= 0 {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 403, common.ErrFederateNotExecutionMember); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcFederateNotExecutionMember, common.ErrFederateNotExecutionMember); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		var req common.CreateRegionPayload
 		if err := req.UnmarshalBinary(payload); err != nil {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 400, errors.New("invalid create region payload")); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcRTIinternalError, errors.New("invalid create region payload")); err != nil {
 				return true, err
 			}
 			return true, nil
@@ -29,7 +29,7 @@ func (ctx *nativeContext) handleDDMManagement(hdr NativeHeader, payload []byte) 
 			RegionHandle: regionHandle,
 		}.MarshalBinary()
 		if err != nil {
-			if sendErr := sendNativeError(ctx.session, hdr.ReqID, 500, err); sendErr != nil {
+			if sendErr := sendNativeException(ctx.session, hdr.ReqID, common.ExcRTIinternalError, err); sendErr != nil {
 				return true, sendErr
 			}
 			return true, nil
@@ -52,20 +52,20 @@ func (ctx *nativeContext) handleDDMManagement(hdr NativeHeader, payload []byte) 
 
 	case NativeMsgSetRangeBounds:
 		if ctx.currentFed == nil || ctx.federateID <= 0 {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 403, common.ErrFederateNotExecutionMember); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcFederateNotExecutionMember, common.ErrFederateNotExecutionMember); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		var req common.SetRangeBoundsPayload
 		if err := req.UnmarshalBinary(payload); err != nil {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 400, errors.New("invalid set range bounds payload")); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcRTIinternalError, errors.New("invalid set range bounds payload")); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		if err := ctx.currentFed.SetRegionRangeBounds(req.RegionHandle, req.DimensionHandle, req.LowerBound, req.UpperBound); err != nil {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 400, err); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, exceptionFor(err, throwsSetRangeBounds...), err); err != nil {
 				return true, err
 			}
 			return true, nil
@@ -86,20 +86,20 @@ func (ctx *nativeContext) handleDDMManagement(hdr NativeHeader, payload []byte) 
 
 	case NativeMsgSetMetricBounds:
 		if ctx.currentFed == nil || ctx.federateID <= 0 {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 403, common.ErrFederateNotExecutionMember); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcFederateNotExecutionMember, common.ErrFederateNotExecutionMember); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		var req common.SetMetricBoundsPayload
 		if err := req.UnmarshalBinary(payload); err != nil {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 400, errors.New("invalid set metric bounds payload")); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcRTIinternalError, errors.New("invalid set metric bounds payload")); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		if err := ctx.currentFed.SetRegionMetricBounds(req.RegionHandle, req.MinX, req.MaxX, req.MinY, req.MaxY, req.MinZ, req.MaxZ); err != nil {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 400, err); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, exceptionFor(err, throwsSetRangeBounds...), err); err != nil {
 				return true, err
 			}
 			return true, nil
@@ -120,28 +120,28 @@ func (ctx *nativeContext) handleDDMManagement(hdr NativeHeader, payload []byte) 
 
 	case NativeMsgSubscribeWithRegion:
 		if ctx.currentFed == nil || ctx.federateID <= 0 {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 403, common.ErrFederateNotExecutionMember); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcFederateNotExecutionMember, common.ErrFederateNotExecutionMember); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		var req common.SubscribeWithRegionPayload
 		if err := req.UnmarshalBinary(payload); err != nil {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 400, errors.New("invalid subscribe with region payload")); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcRTIinternalError, errors.New("invalid subscribe with region payload")); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		region, exists := ctx.currentFed.GetRegion(req.RegionHandle)
 		if !exists {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 404, errors.New("region handle not found")); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcInvalidRegion, ErrRegionNotFound); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		attrs := convertToAttrHandles(req.Attributes)
 		if err := ctx.currentFed.Router().SubscribeObjectClassWithRegion(common.FederateHandle(ctx.federateID), common.ObjectClassHandle(req.ObjectClass), attrs, region); err != nil {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 400, err); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, exceptionFor(err, throwsSubscribeObjectClassAttributesWithRegions...), err); err != nil {
 				return true, err
 			}
 			return true, nil
@@ -162,14 +162,14 @@ func (ctx *nativeContext) handleDDMManagement(hdr NativeHeader, payload []byte) 
 
 	case NativeMsgUpdateAttributesSpatial:
 		if ctx.currentFed == nil || ctx.federateID <= 0 {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 403, common.ErrFederateNotExecutionMember); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcFederateNotExecutionMember, common.ErrFederateNotExecutionMember); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		var req common.UpdateAttributesSpatialPayload
 		if err := req.UnmarshalBinary(payload); err != nil {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 400, errors.New("invalid spatial update attributes payload")); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcRTIinternalError, errors.New("invalid spatial update attributes payload")); err != nil {
 				return true, err
 			}
 			return true, nil
@@ -187,19 +187,9 @@ func (ctx *nativeContext) handleDDMManagement(hdr NativeHeader, payload []byte) 
 			hdr.MerkleRoot,
 		)
 		if err != nil {
-			if errors.Is(err, common.ErrObjectInstanceNotKnown) {
-				if sendErr := sendNativeError(ctx.session, hdr.ReqID, 404, err); sendErr != nil {
-					return true, sendErr
-				}
-			} else if errors.Is(err, core.ErrNotAttributeOwner) {
-				if sendErr := sendNativeError(ctx.session, hdr.ReqID, 403, err); sendErr != nil {
-					return true, sendErr
-				}
-			} else {
-				logCRCNative.Warn("failed to update attributes with region for object %d: %v", req.ObjectHandle, err)
-				if sendErr := sendNativeError(ctx.session, hdr.ReqID, 400, err); sendErr != nil {
-					return true, sendErr
-				}
+			logCRCNative.Warn("failed to update attributes with region for object %d: %v", req.ObjectHandle, err)
+			if sendErr := sendNativeException(ctx.session, hdr.ReqID, exceptionForService(err, localUpdateAttributeValues, throwsUpdateAttributeValues...), err); sendErr != nil {
+				return true, sendErr
 			}
 			return true, nil
 		}
@@ -231,7 +221,7 @@ func (ctx *nativeContext) handleMetadataManagement(hdr NativeHeader, payload []b
 	switch hdr.MsgType {
 	case NativeMsgHeartbeat:
 		if ctx.currentFed == nil || ctx.federateID <= 0 {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 403, common.ErrFederateNotExecutionMember); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcRTIinternalError, common.ErrFederateNotExecutionMember); err != nil {
 				return true, err
 			}
 			return true, nil
@@ -253,28 +243,28 @@ func (ctx *nativeContext) handleMetadataManagement(hdr NativeHeader, payload []b
 
 	case common.NativeMsgGetObjectClassHandle:
 		if ctx.currentFed == nil {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 403, common.ErrFederateNotExecutionMember); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcFederateNotExecutionMember, common.ErrFederateNotExecutionMember); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		var qReq common.GetObjectClassHandlePayload
 		if err := qReq.UnmarshalBinary(payload); err != nil {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 400, errors.New("invalid get object class handle payload")); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcRTIinternalError, errors.New("invalid get object class handle payload")); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		cls, ok := ctx.currentFed.OMT().GetObjectClassByName(qReq.ClassName)
 		if !ok {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 404, core.ErrClassNotFound); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcNameNotFound, core.ErrClassNotFound); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		respPayload, err := common.HandleResponsePayload{Handle: int32(cls.Handle)}.MarshalBinary()
 		if err != nil {
-			if sendErr := sendNativeError(ctx.session, hdr.ReqID, 500, err); sendErr != nil {
+			if sendErr := sendNativeException(ctx.session, hdr.ReqID, common.ExcRTIinternalError, err); sendErr != nil {
 				return true, sendErr
 			}
 			return true, nil
@@ -296,28 +286,28 @@ func (ctx *nativeContext) handleMetadataManagement(hdr NativeHeader, payload []b
 
 	case common.NativeMsgGetAttributeHandle:
 		if ctx.currentFed == nil {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 403, common.ErrFederateNotExecutionMember); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcFederateNotExecutionMember, common.ErrFederateNotExecutionMember); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		var qReq common.GetAttributeHandlePayload
 		if err := qReq.UnmarshalBinary(payload); err != nil {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 400, errors.New("invalid get attribute handle payload")); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcRTIinternalError, errors.New("invalid get attribute handle payload")); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		attr, err := ctx.currentFed.OMT().ResolveAttributeByName(common.ObjectClassHandle(qReq.ClassHandle), qReq.AttributeName)
 		if err != nil {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 404, err); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, exceptionForService(err, localGetAttributeHandle, throwsGetAttributeHandle...), err); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		respPayload, err := common.HandleResponsePayload{Handle: int32(attr.Handle)}.MarshalBinary()
 		if err != nil {
-			if sendErr := sendNativeError(ctx.session, hdr.ReqID, 500, err); sendErr != nil {
+			if sendErr := sendNativeException(ctx.session, hdr.ReqID, common.ExcRTIinternalError, err); sendErr != nil {
 				return true, sendErr
 			}
 			return true, nil
@@ -339,28 +329,28 @@ func (ctx *nativeContext) handleMetadataManagement(hdr NativeHeader, payload []b
 
 	case common.NativeMsgGetDimensionHandle:
 		if ctx.currentFed == nil {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 403, common.ErrFederateNotExecutionMember); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcFederateNotExecutionMember, common.ErrFederateNotExecutionMember); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		var qReq common.GetDimensionHandlePayload
 		if err := qReq.UnmarshalBinary(payload); err != nil {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 400, errors.New("invalid get dimension handle payload")); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcRTIinternalError, errors.New("invalid get dimension handle payload")); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		dim, ok := ctx.currentFed.OMT().GetDimensionByName(qReq.DimensionName)
 		if !ok {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 404, errors.New("dimension not found")); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcNameNotFound, errors.New("dimension not found")); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		respPayload, err := common.HandleResponsePayload{Handle: int32(dim.Handle)}.MarshalBinary()
 		if err != nil {
-			if sendErr := sendNativeError(ctx.session, hdr.ReqID, 500, err); sendErr != nil {
+			if sendErr := sendNativeException(ctx.session, hdr.ReqID, common.ExcRTIinternalError, err); sendErr != nil {
 				return true, sendErr
 			}
 			return true, nil
@@ -382,28 +372,28 @@ func (ctx *nativeContext) handleMetadataManagement(hdr NativeHeader, payload []b
 
 	case common.NativeMsgGetInteractionClassHandle:
 		if ctx.currentFed == nil {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 403, common.ErrFederateNotExecutionMember); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcFederateNotExecutionMember, common.ErrFederateNotExecutionMember); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		var qReq common.GetInteractionClassHandlePayload
 		if err := qReq.UnmarshalBinary(payload); err != nil {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 400, errors.New("invalid get interaction class handle payload")); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcRTIinternalError, errors.New("invalid get interaction class handle payload")); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		inter, ok := ctx.currentFed.OMT().GetInteractionClassByName(qReq.InteractionName)
 		if !ok {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 404, core.ErrInteractionNotFound); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcNameNotFound, core.ErrInteractionNotFound); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		respPayload, err := common.HandleResponsePayload{Handle: int32(inter.Handle)}.MarshalBinary()
 		if err != nil {
-			if sendErr := sendNativeError(ctx.session, hdr.ReqID, 500, err); sendErr != nil {
+			if sendErr := sendNativeException(ctx.session, hdr.ReqID, common.ExcRTIinternalError, err); sendErr != nil {
 				return true, sendErr
 			}
 			return true, nil
@@ -425,28 +415,28 @@ func (ctx *nativeContext) handleMetadataManagement(hdr NativeHeader, payload []b
 
 	case common.NativeMsgGetParameterHandle:
 		if ctx.currentFed == nil {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 403, common.ErrFederateNotExecutionMember); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcFederateNotExecutionMember, common.ErrFederateNotExecutionMember); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		var qReq common.GetParameterHandlePayload
 		if err := qReq.UnmarshalBinary(payload); err != nil {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 400, errors.New("invalid get parameter handle payload")); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcRTIinternalError, errors.New("invalid get parameter handle payload")); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		param, err := ctx.currentFed.OMT().ResolveParameterByName(common.InteractionClassHandle(qReq.InteractionHandle), qReq.ParameterName)
 		if err != nil {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 404, err); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, exceptionForService(err, localGetParameterHandle, throwsGetParameterHandle...), err); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		respPayload, err := common.HandleResponsePayload{Handle: int32(param.Handle)}.MarshalBinary()
 		if err != nil {
-			if sendErr := sendNativeError(ctx.session, hdr.ReqID, 500, err); sendErr != nil {
+			if sendErr := sendNativeException(ctx.session, hdr.ReqID, common.ExcRTIinternalError, err); sendErr != nil {
 				return true, sendErr
 			}
 			return true, nil
@@ -468,21 +458,21 @@ func (ctx *nativeContext) handleMetadataManagement(hdr NativeHeader, payload []b
 
 	case common.NativeMsgGetMerkleProof:
 		if ctx.currentFed == nil || ctx.federateID <= 0 {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 403, common.ErrFederateNotExecutionMember); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcRTIinternalError, common.ErrFederateNotExecutionMember); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		var qReq common.GetMerkleProofPayload
 		if err := qReq.UnmarshalBinary(payload); err != nil {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 400, errors.New("invalid get merkle proof payload")); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcRTIinternalError, errors.New("invalid get merkle proof payload")); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		proof, err := ctx.currentFed.StateTree().GenerateProof(qReq.ObjectHandle)
 		if err != nil {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 404, err); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, exceptionFor(err, throwsInternal...), err); err != nil {
 				return true, err
 			}
 			return true, nil
@@ -495,7 +485,7 @@ func (ctx *nativeContext) handleMetadataManagement(hdr NativeHeader, payload []b
 			AuditPath:    proof.AuditPath,
 		}.MarshalBinary()
 		if err != nil {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 500, err); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcRTIinternalError, err); err != nil {
 				return true, err
 			}
 			return true, nil

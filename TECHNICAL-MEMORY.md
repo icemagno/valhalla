@@ -563,3 +563,59 @@ Abaixo, só os marcos antigos que ainda descrevem o código atual do CRC. Cada u
   - **Cobertura:** `pkg/crc` de 1411/3518 (40,11%) para 1518/3512 (43,22%).
 - **Matriz e plano (textos aprovados pelo desenvolvedor):** a linha 8.2 da `CONFORMANCE-MATRIX.md` passou a citar `TestVAL4Pending_EnableTimeRegulation_InTimeAdvancingState`, com o motor de ✅ para 🟡 (resumo do motor: 35/35/102/26/3), e a Sprint 6 do `PLANO-HLA-EVOLVED.md` ganhou o item de rejeitar a 8.2 com avanço em curso. Com a citação, `scripts	est-conformance-pending.bat` termina com 0 violações.
 - **Regra do inglês (decisão do desenvolvedor, nesta tarefa):** o código novo desta tarefa foi traduzido para o inglês antes do commit, só no texto (comentários, nomes de casos e mensagens dos testes), sem mudar lógica nem asserções: `native_exceptions_clause8_test.go`, `native_time_pending_test.go` e as partes novas de `native_exceptions.go`, `native_exceptions_test.go` e `native_dispatch_time.go`. As palavras-chave da quarentena (`Cláusula:` e `Destino:`) continuam em português, porque `scripts/tools/pendingsuite` ainda as exige; viram `Clause:` e `Target:` na tarefa de tradução.
+
+## TM-030 · 29/11/2026 · T0.4.0.7 · Exceções de DDM (cláusula 9), consultas de handle (cláusula 10) e mensagens internas no VAL4
+
+- **O que foi feito:** os 43 envios de `pkg/crc/native_dispatch_ddm_omt.go` passaram para `sendNativeException`. Ficaram 41 chamadas, porque a cadeia de três ramos da atualização espacial virou uma só. O arquivo trata:
+  - DDM: 9.2 `createRegion`, 9.8 `subscribeObjectClassAttributesWithRegions` e 10.30 `setRangeBounds`;
+  - as consultas de handle por nome: 10.6, 10.11, 10.15, 10.17 e 10.25;
+  - quatro mensagens internas do VAL4 sem serviço próprio na norma: `NativeMsgSetMetricBounds`, `NativeMsgUpdateAttributesSpatial`, `NativeMsgHeartbeat` e `NativeMsgGetMerkleProof` (seção "Sobrando" da matriz).
+
+  A cláusula 7, que constava no título da subtarefa, já tinha sido feita na T0.4.0.5 (TM-026), porque os seus envios estão em `native_dispatch_object.go`.
+- **Mudança no motor (só sentinelas, sem mudar a lógica):** `pkg/crc/errors.go` ganhou `ErrRegionNotFound` e `ErrInvalidRangeBounds`. Em `pkg/crc/models.go` eles substituem os `errors.New("region not found")` de `DeleteRegion`, `SetRegionRangeBounds` e `SetRegionMetricBounds` e o `errors.New("invalid range bounds: lower > upper")` de `SetRegionRangeBounds`, para que o mapeamento não dependa do texto. Nenhum teste dependia do texto antigo.
+- **Mapeamentos novos em `pkg/crc/native_exceptions.go`:**
+  - `ErrRegionNotFound` para `InvalidRegion` e `ErrInvalidRangeBounds` para `InvalidRangeBound`;
+  - mapeamentos locais de 10.11 e 10.17: `ErrAttributeNotFound` vira `NameNotFound`. O OMT reporta também o parâmetro desconhecido com `ErrAttributeNotFound` (`pkg/crc/core/omt_registry.go:829`);
+  - 8 listas `throws*` conferidas com o oficial (10.6, 10.15 e 10.25 declaram o mesmo throws), e `throwsInternal`.
+- **Interpretação (mensagens internas do VAL4):**
+  - uma mensagem interna que executa um serviço da norma em forma própria usa o throws desse serviço: `SetMetricBounds` usa o de 10.30, e `UpdateAttributesSpatial` usa o de 6.10, com o mapeamento local da 6.10;
+  - uma mensagem puramente interna, sem serviço (`Heartbeat`, `GetMerkleProof`), responde `RTIinternalError` para qualquer erro, inclusive sem join, como os erros de protocolo da decisão I-2 (`throwsInternal`).
+
+  As duas primeiras serão removidas na Sprint 5 (T5.4).
+- **Mapeamento por envio:**
+
+  | Situação | Exceção |
+  | :--- | :--- |
+  | Sem join, serviços da norma e as duas mensagens que os executam | `FederateNotExecutionMember` |
+  | Sem join, `Heartbeat` e `GetMerkleProof` | `RTIinternalError` |
+  | Payload malformado, falha ao montar a resposta | `RTIinternalError` |
+  | 9.8 região desconhecida | `InvalidRegion` |
+  | 9.8 classe ou atributo não definidos | `ObjectClassNotDefined`, `AttributeNotDefined` |
+  | 10.30 e `SetMetricBounds` região desconhecida | `InvalidRegion` |
+  | 10.30 limite inferior acima do superior | `InvalidRangeBound` |
+  | `UpdateAttributesSpatial` | como a 6.10 (TM-026) |
+  | 10.6, 10.11, 10.15, 10.17 e 10.25 nome não encontrado | `NameNotFound` |
+  | `GetMerkleProof` objeto desconhecido | `RTIinternalError` |
+
+- **Divergências encontradas (já existentes, em quarentena pela 6.6, em `pkg/crc/native_ddm_pending_test.go`), confirmadas rodando o teste:**
+
+  | Serviço | Norma (throws) | CRC hoje | Teste | Destino |
+  | :--- | :--- | :--- | :--- | :--- |
+  | 9.2 com dimensão desconhecida | `InvalidDimensionHandle` | cria a região (`pkg/crc/models.go:531`) | `TestVAL4Pending_CreateRegion_InvalidDimensionHandle` | Sprint 5 |
+  | 10.30 em região de outro federado | `RegionNotCreatedByThisFederate` | aceita (`pkg/crc/models.go:565`) | `TestVAL4Pending_SetRangeBounds_RegionNotCreatedByThisFederate` | Sprint 5 |
+  | 10.11 com classe desconhecida | `InvalidObjectClassHandle` | `NameNotFound` (`pkg/crc/core/omt_registry.go:793`) | `TestVAL4Pending_GetAttributeHandle_InvalidObjectClassHandle` | Sprint 8 |
+  | 10.17 com interação desconhecida | `InvalidInteractionClassHandle` | `NameNotFound` (`pkg/crc/core/omt_registry.go:813`) | `TestVAL4Pending_GetParameterHandle_InvalidInteractionClassHandle` | Sprint 8 |
+
+- **Regra do inglês:** o código novo desta tarefa está em inglês, exceto as palavras-chave da quarentena (`Cláusula:` e `Destino:`), que `scripts/tools/pendingsuite` ainda exige. As mensagens de falha dos testes ainda saem em português porque vêm do auxiliar `expectException`, da T0.4.0.3, que entra na T0.4.0.10.4.
+- **Cláusulas usadas:** IEEE 1516.1-2010 9.2, 9.8, 10.6, 10.11, 10.15, 10.17, 10.25 e 10.30 (API Java oficial, `RTIambassador.java`, throws); decisão I-2.
+- **Decisões pela regra 2:** nenhuma.
+- **Tamanho:** cerca de 100 linhas de produção (49 em `native_exceptions.go`, 4 em `errors.go`, 4 trocadas em `models.go` e 43 adicionadas e 53 removidas no handler), dentro da estimativa de cerca de 190; a medição antes de começar não passou de 500, e a subtarefa não foi dividida.
+- **Evidência:**
+  - **Red:** sem compilar e depois, com as listas e os mapeamentos declarados, os 7 testes de ponta a ponta falhando com o código 403.
+  - **Green:** `TestVAL4Exceptions_CreateRegion`, `_SetRangeBounds`, `_SetMetricBounds`, `_SubscribeObjectClassAttributesWithRegions`, `_UpdateAttributesSpatial`, `_InternalMessages` e `_HandleLookups` (subtestes 10.6, 10.11, 10.15, 10.17 e 10.25), contra o CRC real com FOM inline (classe, interação e dimensão) e dois federados; 8 listas novas em `TestNativeThrows_MatchOfficialAPI`; `TestExceptionForService_LookupMappings`; `TestThrowsInternal_OnlyRTIinternalError`.
+  - **Mutação:** tirar o mapeamento local do envio da 10.17 faz `TestVAL4Exceptions_HandleLookups` falhar; o arquivo foi restaurado.
+  - **Quarentena:** os 4 testes novos falham pelo motivo esperado.
+  - **Suíte:** `scripts\test-all.bat` com código 0 (0 avisos do vet, 0 data races).
+  - **Cobertura:** `pkg/crc` de 1518/3512 (43,22%) para 1713/3506 (48,86%).
+- **Matriz e plano (textos aprovados pelo desenvolvedor):** as linhas 9.2, 10.11, 10.17 e 10.30 da `CONFORMANCE-MATRIX.md` passaram a citar os quatro testes em quarentena; o motor de 10.11 e 10.17 passou de ✅ para 🟡 (9.2 e 10.30 já eram 🟡); resumo do motor: 33/37/102/26/3. A Sprint 5 do `PLANO-HLA-EVOLVED.md` ganhou o item de 9.2 e 10.30, e a Sprint 8, o de 10.11 e 10.17. Com a citação, `scripts\test-conformance-pending.bat` termina com 0 violações.
+- **Seção 3 do plano (textos aprovados pelo desenvolvedor):** entraram a regra do inglês e a regra de commits ("o assistente faz os commits somente na main, somente depois da aprovação explícita do desenvolvedor para cada tarefa, e apenas com os arquivos da tarefa; nunca faz push"), que substitui a linha antiga "Não fazer commits".

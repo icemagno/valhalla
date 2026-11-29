@@ -92,6 +92,14 @@ func TestNativeThrows_MatchOfficialAPI(t *testing.T) {
 		{"8.8", "timeAdvanceRequest", throwsTimeAdvanceRequest},
 		{"8.10", "nextMessageRequest", throwsNextMessageRequest},
 		{"8.12", "flushQueueRequest", throwsFlushQueueRequest},
+		{"9.2", "createRegion", throwsCreateRegion},
+		{"9.8", "subscribeObjectClassAttributesWithRegions", throwsSubscribeObjectClassAttributesWithRegions},
+		{"10.6", "getObjectClassHandle", throwsGetObjectClassHandle},
+		{"10.11", "getAttributeHandle", throwsGetAttributeHandle},
+		{"10.15", "getInteractionClassHandle", throwsGetInteractionClassHandle},
+		{"10.17", "getParameterHandle", throwsGetParameterHandle},
+		{"10.25", "getDimensionHandle", throwsGetDimensionHandle},
+		{"10.30", "setRangeBounds", throwsSetRangeBounds},
 	}
 	for _, c := range cases {
 		t.Run(c.clause+"_"+c.method, func(t *testing.T) {
@@ -152,6 +160,8 @@ func TestExceptionFor_MapsEngineErrors(t *testing.T) {
 		{"time advance in progress", common.ErrTimeAdvanceAlreadyInProgress, common.ExcInTimeAdvancingState},
 		{"in time advancing state", common.ErrInTimeAdvancingState, common.ExcInTimeAdvancingState},
 		{"TSO queue full", core.ErrTSOQueueFull, common.ExcRTIinternalError},
+		{"region not found", ErrRegionNotFound, common.ExcInvalidRegion},
+		{"invalid range bounds", ErrInvalidRangeBounds, common.ExcInvalidRangeBound},
 		{"FDD não localizado", fmt.Errorf("x: %w", ErrFDDNotFound), common.ExcCouldNotOpenFDD},
 		{"FDD inválido", fmt.Errorf("x: %w", ErrFDDInvalid), common.ExcErrorReadingFDD},
 		{"FDD inconsistente", fmt.Errorf("x: %w", ErrFDDInconsistent), common.ExcInconsistentFDD},
@@ -216,5 +226,34 @@ func TestExceptionForService_LocalMappings(t *testing.T) {
 	// Mapeamento local fora do throws do serviço também vira RTIinternalError.
 	if got := exceptionForService(core.ErrNotPublished, localSendInteraction, throwsUpdateAttributeValues...); got != common.ExcRTIinternalError {
 		t.Errorf("local fora do throws: %s", got.Name())
+	}
+}
+
+// Handle lookups by name: an unknown name is NameNotFound, also for parameters, which the OMT
+// reports with ErrAttributeNotFound (TM-030).
+func TestExceptionForService_LookupMappings(t *testing.T) {
+	cases := []struct {
+		name     string
+		local    []errException
+		declared []common.ExceptionCode
+	}{
+		{"10.11", localGetAttributeHandle, throwsGetAttributeHandle},
+		{"10.17", localGetParameterHandle, throwsGetParameterHandle},
+	}
+	for _, c := range cases {
+		err := fmt.Errorf("%w: 'nope' in hierarchy", common.ErrAttributeNotFound)
+		if got := exceptionForService(err, c.local, c.declared...); got != common.ExcNameNotFound {
+			t.Errorf("%s: %s, want NameNotFound", c.name, got.Name())
+		}
+	}
+}
+
+// Internal VAL4 messages without a service of the standard declare only RTIinternalError (TM-030).
+func TestThrowsInternal_OnlyRTIinternalError(t *testing.T) {
+	if len(throwsInternal) != 1 || throwsInternal[0] != common.ExcRTIinternalError {
+		t.Fatalf("throwsInternal = %v, want only RTIinternalError", codeNames(throwsInternal))
+	}
+	if got := exceptionFor(common.ErrFederateNotExecutionMember, throwsInternal...); got != common.ExcRTIinternalError {
+		t.Fatalf("internal message, not joined: %s", got.Name())
 	}
 }

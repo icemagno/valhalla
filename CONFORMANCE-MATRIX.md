@@ -29,7 +29,7 @@ Serviços e callbacks da norma: 201 (150 + 51).
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | CRC: mensagem | 47 | 4 | 121 | 26 | 3 |
 | CRC: handler | 45 | 6 | 121 | 26 | 3 |
-| CRC: motor | 35 | 35 | 102 | 26 | 3 |
+| CRC: motor | 33 | 37 | 102 | 26 | 3 |
 
 ## 4. Gerenciamento de Federação
 
@@ -187,7 +187,7 @@ Serviços e callbacks da norma: 201 (150 + 51).
 
 | Cláusula | Serviço | SDK Java | SDK C++ | LRC | CRC: mensagem | CRC: handler | CRC: motor | Observação sobre o CRC |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| 9.2 | `createRegion` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | `audit3` 3.7: ignora as dimensões |
+| 9.2 | `createRegion` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | `audit3` 3.7: ignora as dimensões; dimensão desconhecida não é rejeitada com `InvalidDimensionHandle` (`pkg/crc/models.go:531`); teste em quarentena `TestVAL4Pending_CreateRegion_InvalidDimensionHandle` (TM-030, destino Sprint 5) |
 | 9.3 | `commitRegionModifications` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
 | 9.4 | `deleteRegion` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
 | 9.5 | `registerObjectInstanceWithRegions` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
@@ -215,13 +215,13 @@ Serviços e callbacks da norma: 201 (150 + 51).
 | 10.8 | `getKnownObjectClassHandle` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
 | 10.9 | `getObjectInstanceHandle` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
 | 10.10 | `getObjectInstanceName` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
-| 10.11 | `getAttributeHandle` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
+| 10.11 | `getAttributeHandle` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | classe desconhecida responde `NameNotFound`, em vez de `InvalidObjectClassHandle` (`pkg/crc/core/omt_registry.go:793`); teste em quarentena `TestVAL4Pending_GetAttributeHandle_InvalidObjectClassHandle` (TM-030, destino Sprint 8) |
 | 10.12 | `getAttributeName` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
 | 10.13 | `getUpdateRateValue` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
 | 10.14 | `getUpdateRateValueForAttribute` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
 | 10.15 | `getInteractionClassHandle` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
 | 10.16 | `getInteractionClassName` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
-| 10.17 | `getParameterHandle` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
+| 10.17 | `getParameterHandle` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | interação desconhecida responde `NameNotFound`, em vez de `InvalidInteractionClassHandle` (`pkg/crc/core/omt_registry.go:813`); teste em quarentena `TestVAL4Pending_GetParameterHandle_InvalidInteractionClassHandle` (TM-030, destino Sprint 8) |
 | 10.18 | `getParameterName` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
 | 10.19 | `getOrderType` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
 | 10.20 | `getOrderName` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
@@ -234,7 +234,7 @@ Serviços e callbacks da norma: 201 (150 + 51).
 | 10.27 | `getDimensionUpperBound` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
 | 10.28 | `getDimensionHandleSet` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
 | 10.29 | `getRangeBounds` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
-| 10.30 | `setRangeBounds` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | `audit3` 3.7: handles 0..3; sem commit |
+| 10.30 | `setRangeBounds` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | `audit3` 3.7: handles 0..3; sem commit; região de outro federado é aceita, em vez de `RegionNotCreatedByThisFederate` (`pkg/crc/models.go:565`); teste em quarentena `TestVAL4Pending_SetRangeBounds_RegionNotCreatedByThisFederate` (TM-030, destino Sprint 5) |
 | 10.31 | `normalizeFederateHandle` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC/SDK, não envolve o CRC |
 | 10.32 | `normalizeServiceGroup` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC/SDK, não envolve o CRC |
 | 10.33 | `enableObjectClassRelevanceAdvisorySwitch` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |

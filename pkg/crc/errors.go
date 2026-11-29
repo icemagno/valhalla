@@ -17,4 +17,8 @@ var (
 	ErrFDDNotFound     = errors.New("hla crc: could not locate FOM module indicated by supplied designator") // CouldNotOpenFDD
 	ErrFDDInvalid      = errors.New("hla crc: invalid FOM module")                                           // ErrorReadingFDD
 	ErrFDDInconsistent = errors.New("hla crc: inconsistent FOM module")                                      // InconsistentFDD
+
+	// DDM region errors (IEEE 1516.1-2010 9 and 10.30; TM-030).
+	ErrRegionNotFound     = errors.New("hla crc: region not found")                    // InvalidRegion
+	ErrInvalidRangeBounds = errors.New("hla crc: invalid range bounds: lower > upper") // InvalidRangeBound
 )

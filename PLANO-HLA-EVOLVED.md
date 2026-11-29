@@ -45,7 +45,8 @@ Consequências:
 - Proibido stub silencioso. Método da norma ainda não implementado lança a exceção declarada pela norma para aquele método (em geral `RTIinternalError`) com a mensagem `NOT IMPLEMENTED`, e é marcado `// NOT IMPLEMENTED: Planned for future release`. Nunca retornar sucesso falso nem fabricar callback.
 - Evidência obrigatória ao fim de cada tarefa: `go vet ./...`, `go test -race -count=1 ./...`, `scripts\test-all.bat` e, quando houver Java/C++, o build e os testes deles, com a saída mostrada.
 - Cada teste cita a cláusula da IEEE 1516.1-2010 ou da IEEE 1516.2-2010 que verifica.
-- Não fazer commits: o desenvolvedor (Carlos Magno, @icemagno) faz os commits.
+- Commits: o assistente faz os commits somente na main, somente depois da aprovação explícita do desenvolvedor para cada tarefa, e apenas com os arquivos da tarefa. Nunca faz push; o push é do desenvolvedor.
+- **Todo o software em inglês:** nomes, comentários, mensagens de log e de erro, textos e nomes de testes, saídas e cabeçalhos de scripts e ferramentas, e as palavras-chave da quarentena (`Clause:` e `Target:`). Os documentos de gestão (`PLANO-HLA-EVOLVED.md`, `CONFORMANCE-MATRIX.md`, `TECHNICAL-MEMORY.md` e `sprints/`) continuam em português por enquanto. O código anterior à regra é traduzido na T0.4.0.10 da Sprint 0, e o `test-all` passa a impedir português no código.
 
 ## 4. Arquitetura alvo
 
@@ -231,6 +232,7 @@ O assistente interrompe o trabalho e consulta o desenvolvedor quando:
 - **T5.1 Oráculo de sobreposição:** no teste, um oráculo de força bruta conforme a cláusula 9 da 1516.1-2010 (intervalos `[lower, upper)` dimensão a dimensão e a regra normativa para dimensões ausentes). No mínimo 10.000 pares de regiões aleatórias (seed fixa) comparando o motor com o oráculo: zero divergências.
 - **T5.2 Dimensões arbitrárias do FOM:** 1 a 6 dimensões, espaciais ou não. Acima de 3 dimensões (ou sem mapeamento espacial), verificação exata por intervalos. O Morton só acelera, nunca muda o resultado.
 - **T5.3** Todos os serviços da cláusula 9 e os de apoio (`getDimensionHandleSet`, `getDimensionUpperBound`, `getAvailableDimensionsFor…`, `getRangeBounds`, `setRangeBounds`, `commitRegionModifications`, `deleteRegion`), com todas as exceções normativas. Corrige o `audit3` 3.7.
+- Exceções da cláusula 9 e da 10.30 já identificadas: `createRegion` com dimensão desconhecida (`InvalidDimensionHandle`) e `setRangeBounds` em região de outro federado (`RegionNotCreatedByThisFederate`), tirando da quarentena os dois testes correspondentes de `pkg/crc/native_ddm_pending_test.go` (TM-030).
 - **T5.4** Remover do CRC `NativeMsgSetMetricBounds` e `NativeMsgUpdateAttributesSpatial`; o motor deriva o Morton das regiões. `EncodeECEF` e funções Morton restritas ao motor.
 - **T5.5** Benchmarks com 1.000 e 10.000 regiões, números reais publicados.
 - `audit3` 6.3f: remoção das regiões no `resign`, a verificar.
@@ -251,6 +253,7 @@ O assistente interrompe o trabalho e consulta o desenvolvedor quando:
 ### Sprint 8: serviços de suporte e chaves (cláusula 10)
 
 - Consultas de nome e handle, normalizações, as 8 chaves de advisory (relevância e escopo), diretiva de resign automático.
+- `getAttributeHandle` (10.11) e `getParameterHandle` (10.17) com handle de classe desconhecido lançam `InvalidObjectClassHandle` e `InvalidInteractionClassHandle`, em vez de `NameNotFound`; o OMT passa a reportar parâmetro desconhecido com erro próprio, e não com `ErrAttributeNotFound`; tirando da quarentena os dois testes correspondentes de `pkg/crc/native_ddm_pending_test.go` (TM-030).
 
 ### Sprint 9: MOM
 
