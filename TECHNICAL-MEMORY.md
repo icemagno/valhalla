@@ -526,3 +526,9 @@ Abaixo, só os marcos antigos que ainda descrevem o código atual do CRC. Cada u
 - **Evidência:**
   - **Teste ao vivo:** `scripts\test-live-portico.bat` com `VALHALLA_LIVE_PORTICO_ADDR=192.168.1.160:52295`, código 0. `TestIntegration_LivePortico_HandshakeAndProbe` passou contra o Portico 3.0.0 (build 0) real: handshake ("Portico Router (3.0.0 (build 0)): Your ID2"), join na `ExampleFederation` (FedHandle 1, FederateHandle 2), `SyncPointAchieved` e resign com `ControlResponseOK`.
   - **Suítes:** `scripts\test-all.bat` com código 0 (0 avisos do vet, 0 data races); `scripts\test-conformance-pending.bat` com 11 testes em quarentena falhando como esperado, 0 violações e código 0.
+
+## TM-028 · 29/11/2026 · Conteúdo de ../hla-rti-docs (corrige a TM-027)
+
+- **Correção:** o desenvolvedor apagou de `../hla-rti-docs/docs/` as cópias de `audit3.md` e das pastas `1516.1-2010_downloads` e `1516.2-2010_downloads`, que já estão no repositório. A TM-027 continua como está; esta entrada a substitui nesse ponto.
+- **Conteúdo conferido:** `../hla-rti-docs` tem `FedProClient/` (com `java/client_evolved` e `cpp`), `cert/`, `docs/` e `portico-3.0-homolog/`. Em `docs/` ficaram só os PDFs: `196708.pdf`, `IEEE Draft Standard for Distributed Interactive Simulation - Application Protocols.pdf`, `IEEE-Std-1516-1-2010.pdf`, `IEEE-Std-1516-2-2010.pdf`, `SISO-STD-001.1-2015 RPR FOM.pdf` e `siso-ref-066-2021_version_1.pdf`. Os cinco PDFs citados pelo `PLANO-HLA-EVOLVED.md` existem no caminho relativo. `audit3.md` e as pastas `*_downloads` ficam só em `docs/` do repositório.
+- **Evidência:** listagem de `../hla-rti-docs` e de `../hla-rti-docs/docs`; `test -f` dos cinco PDFs citados pelo plano.
