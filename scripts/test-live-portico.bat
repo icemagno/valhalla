@@ -16,7 +16,9 @@ rem      (bin\rtiexec.bat of this installation points to jre\, a Java 11 runtime
 rem      run on Windows; the command above is the rtiexec command with this machine's JDK). Listens on
 rem      SITE_LOCAL:52295 (installation RTI.rid). Port 52295 is also the valhalla-crc default: do not
 rem      run both at the same time.
-rem   2. Federation ExampleFederation: in portico-3.0-homolog\ieee1516e, "windows.bat execute Federate1".
+rem   2. Federation ExampleFederation: example federate of the Portico installation, from
+rem      C:\Magno\Projetos\portico\portico-2.2.0\examples\java\ieee1516e, "windows.bat execute Federate1"
+rem      (JAVA_HOME must point to a Windows JDK; java-ieee1516e.jar ships compiled, "windows.bat compile" rebuilds it).
 rem      The federate creates the federation, registers the ReadyToRun point and waits for Enter;
 rem      do not press Enter before the test finishes.
 rem   3. set VALHALLA_LIVE_PORTICO_ADDR=<SITE_LOCAL address of this machine>:52295 and run this script.

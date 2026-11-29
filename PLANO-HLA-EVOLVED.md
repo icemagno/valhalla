@@ -3,10 +3,10 @@
 > Documento de passagem de contexto para o assistente que vai executar o trabalho.
 > Leia antes, nesta ordem: `gemini.md` (diretiva obrigatória), este plano (em especial a seção 6, protocolo de execução), `CONFORMANCE-MATRIX.md`.
 >
-> **Norma no repositório:**
+> **Norma:**
 > - Textos normativos (consultar por seção, nunca ler inteiros; extrair páginas com `pdftotext -f <página> -l <página>`; só as capas saem ilegíveis):
->   - `docs/IEEE-Std-1516-1-2010.pdf`: Federate Interface Specification (378 páginas): semântica de todos os serviços, callbacks e do MOM
->   - `docs/IEEE-Std-1516-2-2010.pdf`: Object Model Template (112 páginas): estrutura e fusão de FOMs, tipos de dados e regras de codificação
+>   - `../hla-rti-docs/docs/IEEE-Std-1516-1-2010.pdf` (fora do repositório): Federate Interface Specification (378 páginas): semântica de todos os serviços, callbacks e do MOM
+>   - `../hla-rti-docs/docs/IEEE-Std-1516-2-2010.pdf` (fora do repositório): Object Model Template (112 páginas): estrutura e fusão de FOMs, tipos de dados e regras de codificação
 > - Arquivos oficiais em `docs/1516.2-2010_downloads/`: esquemas `IEEE1516-OMT-2010.xsd` e `IEEE1516-DIF-2010.xsd`, FOM e SOM de exemplo (Restaurant)
 > - Arquivos oficiais em `docs/1516.1-2010_downloads/`:
 >   - `IEEE1516-2010_Java_API/java/src/hla/rti1516e/`: API Java oficial (150 serviços, 51 callbacks; pacotes `encoding`, `time`, `exceptions`)
@@ -35,7 +35,7 @@ Consequências:
 - **Somente a API do HLA Evolved** (`hla.rti1516e` em Java, headers `RTI/` em C++) nesta fase. O HLA-4 é a fase seguinte (seção 9).
 - **Nada proprietário visível ao federado:** nenhum método, sobrecarga, parâmetro, tipo, pacote auxiliar ou "extensão Valhalla". Nenhum SDK C, API Go ou SDK Web próprio como produto.
 - O motor próprio (Euler Tour, bitsets, Morton, Merkle, SSZ) existe apenas dentro do CRC e do LRC, atrás de chamadas agnósticas.
-- Federados, exemplos e SDKs antigos do próprio projeto (inclusive `cert/`) não são restrição.
+- Federados, exemplos e SDKs antigos do próprio projeto (inclusive `cert/`, hoje só no repositório `valhalla-legacy`) não são restrição.
 
 ## 3. Regras de trabalho (resumo do `gemini.md`)
 
@@ -305,13 +305,13 @@ Depois da aceitação do HLA Evolved:
 
 | Fonte | Uso | Peso |
 | :--- | :--- | :--- |
-| IEEE 1516.1-2010 (`docs/IEEE-Std-1516-1-2010.pdf`) e arquivos oficiais em `docs/1516.1-2010_downloads/` | Fonte de verdade dos serviços, callbacks e MOM | Normativa |
-| IEEE 1516.2-2010 (`docs/IEEE-Std-1516-2-2010.pdf`) e esquemas em `docs/1516.2-2010_downloads/` | Fonte de verdade do FOM, da fusão de módulos e da codificação | Normativa |
+| IEEE 1516.1-2010 (`../hla-rti-docs/docs/IEEE-Std-1516-1-2010.pdf`, fora do repositório) e arquivos oficiais em `docs/1516.1-2010_downloads/` | Fonte de verdade dos serviços, callbacks e MOM | Normativa |
+| IEEE 1516.2-2010 (`../hla-rti-docs/docs/IEEE-Std-1516-2-2010.pdf`, fora do repositório) e esquemas em `docs/1516.2-2010_downloads/` | Fonte de verdade do FOM, da fusão de módulos e da codificação | Normativa |
 | OpenRTI e CERTI | Referência de como um processo servidor central (análogo ao CRC) implementa os serviços | Referência secundária, só para desempate |
-| SISO-STD-001.1-2015 (RPR-FOM, `docs/`) e IEEE 1278.1-2012 (DIS, `docs/`) | Contexto do RPR-FOM, usado nos testes de FOM e nos federados de aceitação; não regem o RTI | Contexto |
+| SISO-STD-001.1-2015 (RPR-FOM, `../hla-rti-docs/docs/SISO-STD-001.1-2015 RPR FOM.pdf`; módulos em `test/resources/rpr-fom-v2.0/`) e IEEE 1278.1-2012 (DIS, `../hla-rti-docs/docs/IEEE Draft Standard for Distributed Interactive Simulation - Application Protocols.pdf`) | Contexto do RPR-FOM, usado nos testes de FOM e nos federados de aceitação; não regem o RTI | Contexto |
 | FedProClient da Pitch (`client_evolved`) | Codificadores, tempo lógico e handles (R6); a fachada serve só como referência de leitura | Prática de fabricante |
 | Portico | Comparar interpretações de serviços do HLA Evolved e testar federações mistas; ler código não impõe obrigação de licença, copiar trechos impõe | Referência secundária |
-| `docs/196708.pdf` (TCC de Linköping, 2025) | Contexto sobre HLA-4 e bibliografia; propõe extensões fora da norma, que não podem ser adotadas como API | Não normativa |
+| `../hla-rti-docs/docs/196708.pdf` (TCC de Linköping, 2025, fora do repositório) | Contexto sobre HLA-4 e bibliografia; propõe extensões fora da norma, que não podem ser adotadas como API | Não normativa |
 
 ## 11. Ambiente do desenvolvedor
 

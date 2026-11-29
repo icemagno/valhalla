@@ -1,0 +1,55 @@
+Valhalla
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This repository includes the following third-party material, distributed under the terms stated by
+its owners. These terms apply to the listed files, not to the Apache License of the rest of the
+project.
+
+--------------------------------------------------------------------------------------------------
+IEEE 1516.1-2010 and IEEE 1516.2-2010 official files
+--------------------------------------------------------------------------------------------------
+
+Location:
+  docs/1516.1-2010_downloads/  (HLAstandardMIM.xml, IEEE1516-FDD-2010.xsd, hla1516e.wsdl,
+                                IEEE1516-2010_Java_API/, IEEE1516-2010_C++_API/)
+  docs/1516.2-2010_downloads/  (IEEE1516-DIF-2010.xsd, IEEE1516-OMT-2010.xsd,
+                                RestaurantFOMmodule.xml, RestaurantSOMmodule.xml)
+
+The IEEE grants a general, royalty-free license to copy, distribute, display and make derivative
+works from this material, for all purposes, provided that any use of the material contains the
+following attribution:
+
+  "Reprinted with permission from IEEE 1516.1(TM)-2010" (files from IEEE 1516.1-2010)
+  "Reprinted with permission from IEEE 1516.2(TM)-2010" (files from IEEE 1516.2-2010)
+
+For additional information, contact the Manager, Standards Intellectual Property, IEEE Standards
+Association. The files are kept unmodified, with their original notices.
+
+--------------------------------------------------------------------------------------------------
+Restaurant FOM modules (test FOMs)
+--------------------------------------------------------------------------------------------------
+
+Location:
+  test/foms/  (RestaurantFood.xml, RestaurantDrinks.xml, RestaurantSoup.xml,
+               RestaurantProcesses.xml)
+
+Derived from the Restaurant example of IEEE 1516.2-2010 ("Used as an example in the HLA
+IEEE1516.2-2010 specification"), in the version split into modules that is distributed with the
+Portico RTI examples.
+
+  "Reprinted with permission from IEEE 1516.2(TM)-2010"
+
+--------------------------------------------------------------------------------------------------
+SISO-STD-001.1-2015 Real-time Platform Reference FOM (RPR-FOM) 2.0
+--------------------------------------------------------------------------------------------------
+
+Location:
+  test/resources/rpr-fom-v2.0/  (14 FOM modules, RPR-*_v2.0.xml)
+
+Copyright (C) 2015 by the Simulation Interoperability Standards Organization, Inc.
+P.O. Box 781238, Orlando, FL 32878-1238, USA. All rights reserved.
+
+SISO grants a general, royalty-free license to copy, distribute, display, and make derivative works
+from this material, for all purposes, provided that any use of the material contains the following
+attribution: "Reprinted with permission from SISO Inc." The modules are distributed free of charge,
+with the copyright notice of each file kept unmodified.

@@ -14,8 +14,10 @@
 #      (o bin/rtiexec.bat da instalação aponta para jre/, que é uma JRE 11 para Linux e não roda no
 #      Windows; o comando acima é o mesmo do rtiexec, com o JDK da máquina). Escuta em SITE_LOCAL:52295
 #      (RTI.rid da instalação). A porta 52295 é também a padrão do valhalla-crc: não rode os dois juntos.
-#   2. Federação ExampleFederation: em portico-3.0-homolog/ieee1516e, "windows.bat execute Federado1"
-#      (ou linux.sh). O federado cria a federação, registra o ponto ReadyToRun e espera Enter;
+#   2. Federação ExampleFederation: federado de exemplo da instalação do Portico, a partir de
+#      C:\Magno\Projetos\portico\portico-2.2.0\examples\java\ieee1516e, "windows.bat execute Federado1"
+#      (ou linux.sh; JAVA_HOME aponta para um JDK da máquina; o java-ieee1516e.jar já vem compilado e
+#      "windows.bat compile" o refaz). O federado cria a federação, registra o ponto ReadyToRun e espera Enter;
 #      não pressione Enter antes de o teste terminar.
 #   3. VALHALLA_LIVE_PORTICO_ADDR=<endereço SITE_LOCAL da máquina>:52295 e este script.
 #   4. Depois: Enter no federado (ele conclui e destrói a federação) e encerre o rtiexec.

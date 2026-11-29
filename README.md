@@ -146,7 +146,7 @@ After HLA Evolved: HLA 4 (IEEE 1516-2025), including its new services and the Fe
 ## Repository layout
 
 ```
-hla-rti/
+valhalla/
 ├── cmd/valhalla-crc/        CRC server entry point
 ├── pkg/
 │   ├── crc/                 CRC: sessions, dialect handlers, domain services
@@ -156,13 +156,15 @@ hla-rti/
 │   ├── metamodel/           FOM parser
 │   └── logger/              asynchronous logger
 ├── test/                    integration tests and FOM test resources
-├── portico-3.0-homolog/     Portico example federates used for interoperability tests
 ├── scripts/                 build, test and verification scripts; development tools in scripts/tools/
 ├── sprints/                 sprint decompositions, baselines and reports
 ├── docs/                    official machine-readable files of IEEE 1516.1-2010 and 1516.2-2010
+├── start-portico.sh/.bat    starts the reference Portico executive for interoperability tests
 ├── PLANO-HLA-EVOLVED.md     project plan
 ├── CONFORMANCE-MATRIX.md    standard services vs. current implementation
-└── TECHNICAL-MEMORY.md      engineering log
+├── TECHNICAL-MEMORY.md      engineering log
+├── LICENSE                  Apache License 2.0
+└── NOTICE                   third-party material and attributions
 ```
 
 ---
