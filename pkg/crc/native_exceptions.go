@@ -50,6 +50,19 @@ var engineExceptions = []errException{
 	{common.ErrObjectInstanceNameInUse, common.ExcObjectInstanceNameInUse},
 	{core.ErrNotAttributeOwner, common.ExcAttributeNotOwned},
 	{common.ErrAttributeNotOwned, common.ExcAttributeNotOwned},
+	// Clause 8: time. A federate that the session considers joined, but that the authoritative state
+	// of the federation does not know, is not a member of the execution (TM-029).
+	{common.ErrFederateNotFound, common.ExcFederateNotExecutionMember},
+	{ErrFederateNotFound, common.ExcFederateNotExecutionMember},
+	{common.ErrTimeRegulationAlreadyEnabled, common.ExcTimeRegulationAlreadyEnabled},
+	{common.ErrTimeRegulationNotEnabled, common.ExcTimeRegulationIsNotEnabled},
+	{common.ErrTimeConstrainedAlreadyEnabled, common.ExcTimeConstrainedAlreadyEnabled},
+	{common.ErrTimeConstrainedNotEnabled, common.ExcTimeConstrainedIsNotEnabled},
+	{common.ErrInvalidLookahead, common.ExcInvalidLookahead},
+	{common.ErrInvalidLogicalTime, common.ExcInvalidLogicalTime},
+	{common.ErrLogicalTimeAlreadyPassed, common.ExcLogicalTimeAlreadyPassed},
+	{common.ErrTimeAdvanceAlreadyInProgress, common.ExcInTimeAdvancingState},
+	{common.ErrInTimeAdvancingState, common.ExcInTimeAdvancingState},
 }
 
 // Mapeamentos que dependem do serviço: core.ErrNotPublished ("não publicado") vira a exceção própria
@@ -183,6 +196,38 @@ var (
 		common.ExcRestoreInProgress, common.ExcFederateNotExecutionMember, common.ExcNotConnected,
 		common.ExcRTIinternalError,
 	}
+
+	// 8.2 enableTimeRegulation
+	throwsEnableTimeRegulation = []common.ExceptionCode{
+		common.ExcInvalidLookahead, common.ExcInTimeAdvancingState, common.ExcRequestForTimeRegulationPending,
+		common.ExcTimeRegulationAlreadyEnabled, common.ExcSaveInProgress, common.ExcRestoreInProgress,
+		common.ExcFederateNotExecutionMember, common.ExcNotConnected, common.ExcRTIinternalError,
+	}
+	// 8.4 disableTimeRegulation
+	throwsDisableTimeRegulation = []common.ExceptionCode{
+		common.ExcTimeRegulationIsNotEnabled, common.ExcSaveInProgress, common.ExcRestoreInProgress,
+		common.ExcFederateNotExecutionMember, common.ExcNotConnected, common.ExcRTIinternalError,
+	}
+	// 8.5 enableTimeConstrained
+	throwsEnableTimeConstrained = []common.ExceptionCode{
+		common.ExcInTimeAdvancingState, common.ExcRequestForTimeConstrainedPending,
+		common.ExcTimeConstrainedAlreadyEnabled, common.ExcSaveInProgress, common.ExcRestoreInProgress,
+		common.ExcFederateNotExecutionMember, common.ExcNotConnected, common.ExcRTIinternalError,
+	}
+	// 8.7 disableTimeConstrained
+	throwsDisableTimeConstrained = []common.ExceptionCode{
+		common.ExcTimeConstrainedIsNotEnabled, common.ExcSaveInProgress, common.ExcRestoreInProgress,
+		common.ExcFederateNotExecutionMember, common.ExcNotConnected, common.ExcRTIinternalError,
+	}
+	// 8.8 timeAdvanceRequest, 8.10 nextMessageRequest and 8.12 flushQueueRequest declare the same throws.
+	throwsTimeAdvanceRequest = []common.ExceptionCode{
+		common.ExcInvalidLogicalTime, common.ExcLogicalTimeAlreadyPassed, common.ExcInTimeAdvancingState,
+		common.ExcRequestForTimeRegulationPending, common.ExcRequestForTimeConstrainedPending,
+		common.ExcSaveInProgress, common.ExcRestoreInProgress, common.ExcFederateNotExecutionMember,
+		common.ExcNotConnected, common.ExcRTIinternalError,
+	}
+	throwsNextMessageRequest = throwsTimeAdvanceRequest
+	throwsFlushQueueRequest  = throwsTimeAdvanceRequest
 )
 
 // exceptionFor devolve a exceção da norma para err, se ela estiver entre as declaradas pelo serviço;

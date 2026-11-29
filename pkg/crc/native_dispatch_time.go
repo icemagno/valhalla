@@ -11,40 +11,35 @@ func (ctx *nativeContext) handleTimeManagement(hdr NativeHeader, payload []byte)
 	switch hdr.MsgType {
 	case NativeMsgEnableTimeRegulation:
 		if ctx.currentFed == nil || ctx.federateID <= 0 {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 403, common.ErrFederateNotExecutionMember); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcFederateNotExecutionMember, common.ErrFederateNotExecutionMember); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		var timeReq common.TimeFloat64Payload
-		if err := timeReq.UnmarshalBinary(payload); err != nil || timeReq.Time < 0 {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 400, common.ErrInvalidLookahead); err != nil {
+		if err := timeReq.UnmarshalBinary(payload); err != nil {
+			// An invalid lookahead (negative, NaN, infinite) is checked by the engine: InvalidLookahead.
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcRTIinternalError, errors.New("invalid enable time regulation payload")); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		if _, exists := ctx.currentFed.GetFederate(ctx.federateID); !exists {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 404, common.ErrFederateNotFound); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcFederateNotExecutionMember, common.ErrFederateNotFound); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		if err := ctx.currentFed.TimeManager().EnableTimeRegulation(common.FederateHandle(ctx.federateID), timeReq.Time); err != nil {
-			if errors.Is(err, common.ErrTimeRegulationAlreadyEnabled) {
-				if err := sendNativeError(ctx.session, hdr.ReqID, 409, err); err != nil {
-					return true, err
-				}
-			} else {
-				if err := sendNativeError(ctx.session, hdr.ReqID, 400, err); err != nil {
-					return true, err
-				}
+			if err := sendNativeException(ctx.session, hdr.ReqID, exceptionFor(err, throwsEnableTimeRegulation...), err); err != nil {
+				return true, err
 			}
 			return true, nil
 		}
 		status, _ := ctx.currentFed.TimeManager().GetStatus(common.FederateHandle(ctx.federateID))
 		respData, err := common.TimeFloat64Payload{Time: status.CurrentTime}.MarshalBinary()
 		if err != nil {
-			if sendErr := sendNativeError(ctx.session, hdr.ReqID, 500, err); sendErr != nil {
+			if sendErr := sendNativeException(ctx.session, hdr.ReqID, common.ExcRTIinternalError, err); sendErr != nil {
 				return true, sendErr
 			}
 			return true, nil
@@ -67,14 +62,14 @@ func (ctx *nativeContext) handleTimeManagement(hdr NativeHeader, payload []byte)
 
 	case NativeMsgDisableTimeRegulation:
 		if ctx.currentFed == nil || ctx.federateID <= 0 {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 403, common.ErrFederateNotExecutionMember); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcFederateNotExecutionMember, common.ErrFederateNotExecutionMember); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		grants, err := ctx.currentFed.TimeManager().DisableTimeRegulation(common.FederateHandle(ctx.federateID))
 		if err != nil {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 400, err); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, exceptionFor(err, throwsDisableTimeRegulation...), err); err != nil {
 				return true, err
 			}
 			return true, nil
@@ -96,26 +91,20 @@ func (ctx *nativeContext) handleTimeManagement(hdr NativeHeader, payload []byte)
 
 	case NativeMsgEnableTimeConstrained:
 		if ctx.currentFed == nil || ctx.federateID <= 0 {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 403, common.ErrFederateNotExecutionMember); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcFederateNotExecutionMember, common.ErrFederateNotExecutionMember); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		if _, exists := ctx.currentFed.GetFederate(ctx.federateID); !exists {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 404, common.ErrFederateNotFound); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcFederateNotExecutionMember, common.ErrFederateNotFound); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		if err := ctx.currentFed.TimeManager().EnableTimeConstrained(common.FederateHandle(ctx.federateID)); err != nil {
-			if errors.Is(err, common.ErrTimeConstrainedAlreadyEnabled) {
-				if err := sendNativeError(ctx.session, hdr.ReqID, 409, err); err != nil {
-					return true, err
-				}
-			} else {
-				if err := sendNativeError(ctx.session, hdr.ReqID, 400, err); err != nil {
-					return true, err
-				}
+			if err := sendNativeException(ctx.session, hdr.ReqID, exceptionFor(err, throwsEnableTimeConstrained...), err); err != nil {
+				return true, err
 			}
 			return true, nil
 		}
@@ -123,7 +112,7 @@ func (ctx *nativeContext) handleTimeManagement(hdr NativeHeader, payload []byte)
 		status, _ := ctx.currentFed.TimeManager().GetStatus(common.FederateHandle(ctx.federateID))
 		respData, err := common.TimeFloat64Payload{Time: status.CurrentTime}.MarshalBinary()
 		if err != nil {
-			if sendErr := sendNativeError(ctx.session, hdr.ReqID, 500, err); sendErr != nil {
+			if sendErr := sendNativeException(ctx.session, hdr.ReqID, common.ExcRTIinternalError, err); sendErr != nil {
 				return true, sendErr
 			}
 			return true, nil
@@ -146,14 +135,14 @@ func (ctx *nativeContext) handleTimeManagement(hdr NativeHeader, payload []byte)
 
 	case NativeMsgDisableTimeConstrained:
 		if ctx.currentFed == nil || ctx.federateID <= 0 {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 403, common.ErrFederateNotExecutionMember); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcFederateNotExecutionMember, common.ErrFederateNotExecutionMember); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		grants, err := ctx.currentFed.TimeManager().DisableTimeConstrained(common.FederateHandle(ctx.federateID))
 		if err != nil {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 400, err); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, exceptionFor(err, throwsDisableTimeConstrained...), err); err != nil {
 				return true, err
 			}
 			return true, nil
@@ -175,21 +164,21 @@ func (ctx *nativeContext) handleTimeManagement(hdr NativeHeader, payload []byte)
 
 	case NativeMsgTimeAdvanceRequest:
 		if ctx.currentFed == nil || ctx.federateID <= 0 {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 403, common.ErrFederateNotExecutionMember); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcFederateNotExecutionMember, common.ErrFederateNotExecutionMember); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		var tarReq common.TimeFloat64Payload
 		if err := tarReq.UnmarshalBinary(payload); err != nil {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 400, errors.New("invalid time advance request")); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcRTIinternalError, errors.New("invalid time advance request")); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		grants, err := ctx.currentFed.TimeManager().TimeAdvanceRequest(common.FederateHandle(ctx.federateID), tarReq.Time)
 		if err != nil {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 400, err); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, exceptionFor(err, throwsTimeAdvanceRequest...), err); err != nil {
 				return true, err
 			}
 			return true, nil
@@ -212,21 +201,21 @@ func (ctx *nativeContext) handleTimeManagement(hdr NativeHeader, payload []byte)
 
 	case NativeMsgNextMessageRequest:
 		if ctx.currentFed == nil || ctx.federateID <= 0 {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 403, common.ErrFederateNotExecutionMember); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcFederateNotExecutionMember, common.ErrFederateNotExecutionMember); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		var nmrReq common.TimeFloat64Payload
 		if err := nmrReq.UnmarshalBinary(payload); err != nil {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 400, errors.New("invalid next message request")); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcRTIinternalError, errors.New("invalid next message request")); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		grants, err := ctx.currentFed.TimeManager().NextMessageRequest(common.FederateHandle(ctx.federateID), nmrReq.Time)
 		if err != nil {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 400, err); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, exceptionFor(err, throwsNextMessageRequest...), err); err != nil {
 				return true, err
 			}
 			return true, nil
@@ -249,21 +238,21 @@ func (ctx *nativeContext) handleTimeManagement(hdr NativeHeader, payload []byte)
 
 	case NativeMsgFlushQueueRequest:
 		if ctx.currentFed == nil || ctx.federateID <= 0 {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 403, common.ErrFederateNotExecutionMember); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcFederateNotExecutionMember, common.ErrFederateNotExecutionMember); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		var flushReq common.TimeFloat64Payload
 		if err := flushReq.UnmarshalBinary(payload); err != nil {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 400, errors.New("invalid flush queue request")); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcRTIinternalError, errors.New("invalid flush queue request")); err != nil {
 				return true, err
 			}
 			return true, nil
 		}
 		grants, err := ctx.currentFed.TimeManager().FlushQueueRequest(common.FederateHandle(ctx.federateID), flushReq.Time)
 		if err != nil {
-			if err := sendNativeError(ctx.session, hdr.ReqID, 400, err); err != nil {
+			if err := sendNativeException(ctx.session, hdr.ReqID, exceptionFor(err, throwsFlushQueueRequest...), err); err != nil {
 				return true, err
 			}
 			return true, nil

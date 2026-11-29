@@ -29,7 +29,7 @@ Serviços e callbacks da norma: 201 (150 + 51).
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | CRC: mensagem | 47 | 4 | 121 | 26 | 3 |
 | CRC: handler | 45 | 6 | 121 | 26 | 3 |
-| CRC: motor | 36 | 34 | 102 | 26 | 3 |
+| CRC: motor | 35 | 35 | 102 | 26 | 3 |
 
 ## 4. Gerenciamento de Federação
 
@@ -159,7 +159,7 @@ Serviços e callbacks da norma: 201 (150 + 51).
 
 | Cláusula | Serviço | SDK Java | SDK C++ | LRC | CRC: mensagem | CRC: handler | CRC: motor | Observação sobre o CRC |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| 8.2 | `enableTimeRegulation` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ | tempo em `double` |
+| 8.2 | `enableTimeRegulation` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | tempo em `double`; com um avanço de tempo em curso, o motor habilita a regulação em vez de lançar `InTimeAdvancingState` (`pkg/crc/core/time_manager.go:201`); teste em quarentena `TestVAL4Pending_EnableTimeRegulation_InTimeAdvancingState` (TM-029, destino Sprint 6) |
 | 8.3 | `timeRegulationEnabled` † | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
 | 8.4 | `disableTimeRegulation` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
 | 8.5 | `enableTimeConstrained` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |

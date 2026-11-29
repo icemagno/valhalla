@@ -239,6 +239,7 @@ O assistente interrompe o trabalho e consulta o desenvolvedor quando:
 
 - `HLAfloat64Time` e `HLAinteger64Time` de ponta a ponta (o motor hoje só usa `double`: provável mudança estrutural).
 - Regulação e restrição com callbacks, `timeAdvanceRequest(Available)`, `nextMessageRequest(Available)`, `flushQueueRequest`, entrega assíncrona, `queryGALT`, `queryLogicalTime`, `queryLITS`, `modifyLookahead`, `queryLookahead`, `retract` + `requestRetraction`, mudança de tipo de ordem, variantes com tempo de atualização, interação e exclusão (TSO).
+- Rejeitar `enableTimeRegulation` com `InTimeAdvancingState` quando houver avanço de tempo em curso (8.2), tirando da quarentena `TestVAL4Pending_EnableTimeRegulation_InTimeAdvancingState` (TM-029).
 - `audit3` (pendentes do tempo): 4.1e, `GetStatus` com erro ignorado (`native_dispatch_time.go:44`, `:123`; `portico_dispatch_time.go:117`); 5.2, `core.TSOMessage` acoplado ao opcode e ao SSZ nativo; 6.3c, complexidade do `TimeManager`; 8.2.7, `time_manager_test.go` ignora erros no teste de corrida.
 
 ### Sprint 7: ownership completo (cláusula 7)

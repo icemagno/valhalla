@@ -532,3 +532,34 @@ Abaixo, só os marcos antigos que ainda descrevem o código atual do CRC. Cada u
 - **Correção:** o desenvolvedor apagou de `../hla-rti-docs/docs/` as cópias de `audit3.md` e das pastas `1516.1-2010_downloads` e `1516.2-2010_downloads`, que já estão no repositório. A TM-027 continua como está; esta entrada a substitui nesse ponto.
 - **Conteúdo conferido:** `../hla-rti-docs` tem `FedProClient/` (com `java/client_evolved` e `cpp`), `cert/`, `docs/` e `portico-3.0-homolog/`. Em `docs/` ficaram só os PDFs: `196708.pdf`, `IEEE Draft Standard for Distributed Interactive Simulation - Application Protocols.pdf`, `IEEE-Std-1516-1-2010.pdf`, `IEEE-Std-1516-2-2010.pdf`, `SISO-STD-001.1-2015 RPR FOM.pdf` e `siso-ref-066-2021_version_1.pdf`. Os cinco PDFs citados pelo `PLANO-HLA-EVOLVED.md` existem no caminho relativo. `audit3.md` e as pastas `*_downloads` ficam só em `docs/` do repositório.
 - **Evidência:** listagem de `../hla-rti-docs` e de `../hla-rti-docs/docs`; `test -f` dos cinco PDFs citados pelo plano.
+
+## TM-029 · 29/11/2026 · T0.4.0.6 · Exceções do gerenciamento de tempo (cláusula 8) no VAL4
+
+- **O que foi feito:** os 24 envios de `pkg/crc/native_dispatch_time.go` (7 serviços: 8.2, 8.4, 8.5, 8.7, 8.8, 8.10 e 8.12) passaram para `sendNativeException`. Ficaram 22 chamadas, porque os dois pares `if/else` (409/400) de 8.2 e 8.5 viraram uma chamada cada, com `exceptionFor`. Em `pkg/crc/native_exceptions.go` entraram:
+  - 7 listas `throws*`, conferidas com o oficial; 8.8, 8.10 e 8.12 declaram o mesmo throws;
+  - os mapeamentos dos erros de tempo do `TimeManager` (`pkg/crc/core/time_manager.go:201-345`): `ErrTimeRegulationAlreadyEnabled`, `ErrTimeRegulationNotEnabled` (`TimeRegulationIsNotEnabled`), `ErrTimeConstrainedAlreadyEnabled`, `ErrTimeConstrainedNotEnabled` (`TimeConstrainedIsNotEnabled`), `ErrInvalidLookahead`, `ErrInvalidLogicalTime`, `ErrLogicalTimeAlreadyPassed`, e `ErrTimeAdvanceAlreadyInProgress` e `ErrInTimeAdvancingState` (`InTimeAdvancingState`).
+- **Interpretação:** `ErrFederateNotFound` (de `common` e de `pkg/crc`) vira `FederateNotExecutionMember`. Ele aparece quando a sessão julga ter feito join, mas o estado autoritativo da federação (ou do `TimeManager`) não conhece o federado; nesse estado, o federado não é membro da execução. O mesmo vale para a verificação prévia do handler, que antes respondia 404. `core.ErrTSOQueueFull` vira `RTIinternalError`.
+- **Mudança de lógica no handler da 8.2:** o payload malformado e o lookahead negativo deixaram de responder juntos o 400 com `ErrInvalidLookahead`. Malformado agora é `RTIinternalError`; o lookahead inválido (negativo, NaN ou infinito) é verificado pelo motor (`pkg/crc/core/time_manager.go:212`) e responde `InvalidLookahead`.
+- **Mapeamento por envio:**
+
+  | Situação | Exceção |
+  | :--- | :--- |
+  | Sem join (os 7 serviços) | `FederateNotExecutionMember` |
+  | Federado ausente da federação (8.2, 8.5) | `FederateNotExecutionMember` |
+  | Payload malformado (8.2, 8.8, 8.10, 8.12) | `RTIinternalError` |
+  | Falha ao montar a resposta (8.2, 8.5) | `RTIinternalError` |
+  | Erro do motor | `exceptionFor` com o throws do serviço |
+
+- **Divergência encontrada (já existente, em quarentena pela 6.6, destino Sprint 6):** a 8.2 declara `InTimeAdvancingState`, mas o motor habilita a regulação com um avanço de tempo em curso (`pkg/crc/core/time_manager.go:201`, sem verificar o estado) e responde `TimeRegulationEnabled`. Teste: `TestVAL4Pending_EnableTimeRegulation_InTimeAdvancingState`, em `pkg/crc/native_time_pending_test.go`. Na 8.5 o caso equivalente não foi testado: para ter avanço pendente o federado precisa já estar restrito, e então `TimeConstrainedAlreadyEnabled` se aplica antes.
+- **Cláusulas usadas:** IEEE 1516.1-2010 8.2, 8.4, 8.5, 8.7, 8.8, 8.10 e 8.12 (API Java oficial, `RTIambassador.java`, throws).
+- **Decisões pela regra 2:** nenhuma.
+- **Tamanho:** 45 linhas de produção em `native_exceptions.go` e 26 adicionadas e 37 removidas no handler, dentro da estimativa de cerca de 110.
+- **Evidência:**
+  - **Red:** sem compilar e depois, com as listas e os mapeamentos declarados, os testes de ponta a ponta da cláusula 8 falhando com o código 403.
+  - **Green:** 5 testes de ponta a ponta contra o CRC real com dois federados: `TestVAL4Exceptions_EnableTimeRegulation`, `_DisableTimeRegulation`, `_EnableTimeConstrained`, `_DisableTimeConstrained` e `_TimeAdvanceServices`, este com subtestes 8.8, 8.10 e 8.12 que cobrem sem join, payload malformado, tempo NaN, tempo já passado e avanço em curso (B regulador com lookahead 1, A restrito pedindo 10). Também 7 listas novas em `TestNativeThrows_MatchOfficialAPI` e 12 casos novos em `TestExceptionFor_MapsEngineErrors`.
+  - **Mutação:** passar a lista da 8.7 no envio da 8.4 faz `TestVAL4Exceptions_DisableTimeRegulation` falhar; o arquivo foi restaurado.
+  - **Quarentena:** o teste novo falha pelo motivo esperado (resposta `TimeRegulationEnabled`).
+  - **Suíte:** `scripts\test-all.bat` com código 0 (0 avisos do vet, 0 data races).
+  - **Cobertura:** `pkg/crc` de 1411/3518 (40,11%) para 1518/3512 (43,22%).
+- **Matriz e plano (textos aprovados pelo desenvolvedor):** a linha 8.2 da `CONFORMANCE-MATRIX.md` passou a citar `TestVAL4Pending_EnableTimeRegulation_InTimeAdvancingState`, com o motor de ✅ para 🟡 (resumo do motor: 35/35/102/26/3), e a Sprint 6 do `PLANO-HLA-EVOLVED.md` ganhou o item de rejeitar a 8.2 com avanço em curso. Com a citação, `scripts	est-conformance-pending.bat` termina com 0 violações.
+- **Regra do inglês (decisão do desenvolvedor, nesta tarefa):** o código novo desta tarefa foi traduzido para o inglês antes do commit, só no texto (comentários, nomes de casos e mensagens dos testes), sem mudar lógica nem asserções: `native_exceptions_clause8_test.go`, `native_time_pending_test.go` e as partes novas de `native_exceptions.go`, `native_exceptions_test.go` e `native_dispatch_time.go`. As palavras-chave da quarentena (`Cláusula:` e `Destino:`) continuam em português, porque `scripts/tools/pendingsuite` ainda as exige; viram `Clause:` e `Target:` na tarefa de tradução.
