@@ -1,0 +1,507 @@
+# Memória técnica: Valhalla (HLA Evolved, IEEE 1516-2010)
+
+> Registro obrigatório do portão de cada tarefa (`PLANO-HLA-EVOLVED.md`, seção 6.3, item 8).
+> Uma entrada por tarefa, em ordem cronológica. Entradas aprovadas não são reescritas; correções entram como entrada nova que cita a anterior.
+
+## Formato das entradas
+
+```
+## TM-NNN · <data> · <tarefa> · <título>
+
+- **O que foi feito:**
+- **Decisões tomadas:**
+- **Cláusulas usadas:** IEEE 1516.1-2010 / 1516.2-2010 (seção e página do PDF quando consultado)
+- **Decisões pela regra 2 do plano (prática de fabricante):** lacuna da norma, prática adotada, fonte. "Nenhuma" quando não houver.
+- **Interpretações:** pontos em que a norma admitia mais de uma leitura e a leitura escolhida.
+- **Evidência:** comandos executados e onde está a saída.
+```
+
+---
+
+## TM-001 · 29/11/2026 · T0.0 · Histórico anterior e marcos que ainda descrevem o CRC
+
+**Histórico completo:** a memória técnica anterior (56 marcos, em inglês) está no commit `55bc12d` (`git show 55bc12d:TECHNICAL-MEMORY.md`); o conteúdo é idêntico no commit `5a8d9b6`. Ela descreve também o LRC, os SDKs, a C-ABI, o SDK Web e o roteiro de criptografia pós-quântica, todos removidos, e contém afirmações contestadas pelo `audit3` (seção 3.10). **Não é fonte de verdade do estado atual.**
+
+Abaixo, só os marcos antigos que ainda descrevem o código atual do CRC. Cada um foi conferido contra o código nesta data, com o `arquivo:linha` que o comprova. Os números de desempenho do documento antigo **não** foram repetidos: não foram medidos de novo e não valem como evidência (o novo `BENCHMARK.md` é da Sprint 12).
+
+| Marco antigo | O que ainda vale | Evidência no código atual |
+| :--- | :--- | :--- |
+| 7, 18 (fluxos separados) | Uma única porta TCP (`:52295` por padrão) atende dialetos diferentes: o CRC detecta o dialeto pela espiada dos primeiros bytes (preâmbulo `VAL4` para o nativo) e entrega todos ao mesmo motor pela interface `Session`/`DomainEventSink`, que serializa cada evento no formato do dialeto. A conversão "SSZ ↔ buffer IEEE sob demanda" descrita no marco 7 não foi conferida e não está registrada aqui. | `pkg/crc/multiplexer.go:14`, `:39`; `pkg/common/handles.go:45-47`; `pkg/crc/models.go:24-38`; `cmd/valhalla-crc/main.go:58` |
+| 14, 15, 16, 20, 31 (motor JOS) | Codificador e decodificador de Java Object Serialization em Go puro, sem JVM: `STREAM_MAGIC 0xACED`, `TC_ENUM`, `TC_ARRAY`, `TC_BLOCKDATA`/`TC_BLOCKDATALONG` (com limite de alocação), classes com `SC_WRITE_METHOD` (`CustomOnly`). | `pkg/crc/portico/wire/jos_decoder.go:48`, `:144-150`, `:203-206`, `:470-480`; `pkg/crc/portico/wire/jos_encoder.go:140`, `:375` |
+| 17 (WelcomePack) | Leitura e síntese do `WelcomePack` do Portico (handles da federação e do federado, nomes e tipo). | `pkg/crc/portico/wire/jos_portico.go:86`; `pkg/crc/portico/wire/metamodel/portico_welcome_pack.go:101`; `pkg/crc/portico/wire/templates.go:48` |
+| 22, 51 (VAL4) | Protocolo nativo VAL4 com cabeçalho de 56 bytes (24 alinhados + raiz Merkle de 32), payloads com serializador SSZ próprio e verificação de tamanho com estouro (`CheckedSSZSize`); mensagens de introspecção de handles 120 a 129. A afirmação antiga de "conformidade estrita com IEEE 1516-2025" não vale: o VAL4 é protocolo interno (R4). | `pkg/common/protocol.go:13`, `:20-100`; `pkg/common/ssz.go:153` |
+| 23 (OMT e roteamento) | Registro OMT com codificação de intervalos por Euler Tour para teste polimórfico de herança, e roteador de interesse com bitsets de 64 bits (`bits.TrailingZeros64`). | `pkg/crc/core/omt_registry.go:65`, `:93`, `:102`; `pkg/crc/core/interest_matcher.go:21`, `:56`; `pkg/crc/core/bitset.go:12`, `:147` |
+| 23 (raízes pré-carregadas) | O OMT nasce com `HLAobjectRoot`, o atributo `HLAprivilegeToDeleteObject` (handle 1) e `HLAinteractionRoot`. **Isto não é o MIM completo** (`HLAmanager`); a carga do MIM é verificada na T0.4.8. | `pkg/crc/core/omt_registry.go:150`, `:174`; `pkg/common/handles.go:32-37` |
+| 24 (objetos) | Descoberta de recuperação ("catch-up") para assinaturas tardias; exclusão sem privilégio rejeitada com `ErrDeletePrivilegeNotHeld` (validade contestada pelo `audit3` 3.5, verificada na T0.3/T0.4.4). | `pkg/crc/domain_service.go:148`; `pkg/crc/models.go:460`; `pkg/common/errors.go:24` |
+| 24 (Merkle) | Árvore de estado da federação com SHA-256, geração e verificação de prova. Interna ao CRC; o `audit3` 2.4 (raiz forjada pelo cliente) é verificado na T0.3. | `pkg/common/merkle.go:59`, `:233`, `:271` |
+| 27 (tempo) | Gerenciador de tempo com estados de regulação e restrição, LBTS sobre os reguladores, filas TSO em min-heap e expulsão de federados parados do cálculo do LBTS (anti-stall, via watchdog). Tempo em `double` (risco da seção 8 do plano). | `pkg/crc/core/time_manager.go:4`, `:127`, `:188`, `:409-455`, `:675`; `pkg/crc/watchdog.go:57` |
+| 31, 33, 51 (FOM) | Parser de FOM modular de 2010 (`ParseFOMFile`, `ParseFOMXML`) e criação de federação com lista de módulos, pelo mesmo caminho para todos os dialetos; os arquivos são procurados só em `./foms`. | `pkg/metamodel/xml_parser.go:74`, `:84`; `pkg/crc/federation_manager.go:29`; `pkg/crc/fom_service.go:17-19` |
+| 33 (nomes qualificados no Portico) | O sintetizador do modelo de objetos para o Portico preenche `vsafeQualifiedName` e `qualifiedName`, porque o Portico compara nomes sem o prefixo `HLAobjectRoot.`. | `pkg/crc/portico/wire/fom_synthesizer.go:122`, `:200` |
+| 34 (faixa de handles do MOM) | O Portico reserva os handles 1 a 500 para o MOM (`MAX_MOM_HANDLE = 500`); por isso os geradores de handles de classe, atributo, interação e parâmetro do OMT começam em 1001. Vale para todos os dialetos, porque o OMT é único. | `pkg/crc/core/omt_registry.go:143-146` |
+| 37 (`MessageType` do Portico) | Os identificadores de mensagem do dialeto Portico seguem o `MessageType.java` do Portico (ex.: `RegisterObject = 60`, `UpdateAttributes = 254`). | `pkg/crc/portico/wire/header.go:43`, `:81`, `:91` |
+| 39, 40 (logger) | Logger assíncrono próprio (`pkg/logger`): fila em canal de 10.000 entradas, escrita em goroutine dedicada, descarte contado quando a fila enche (não bloqueia o chamador), `Flush`/`FlushTimeout`. A palavra "lock-free" do texto antigo não vale: há mutex por escritor. | `pkg/logger/logger.go:131`, `:137`, `:218-241`, `:331-334` |
+| 46 (Morton e ownership) | Codificação Morton 3D (21 bits por eixo) e mapeamento ECEF, hoje expostos pelo VAL4 (a remover na T5.4); gerenciador de ownership só com atribuição inicial, divestitura incondicional e aquisição (riscos da seção 8). | `pkg/crc/core/morton.go:15`, `:53`, `:91`; `pkg/crc/core/ownership.go:23`, `:83`, `:94`, `:116` |
+
+**Marcos antigos não trazidos:** 1 a 6, 8 a 13, 19, 21, 25, 26, 28 a 30, 32, 35, 36, 38, 41 a 45, 47 a 50 e 52 a 56. Tratam de contexto, decisões de produto superadas pelo plano novo, LRC/SDK/C-ABI/Web removidos, testes ao vivo de uma época ou auditorias anteriores; continuam disponíveis no histórico.
+
+- **Decisões tomadas:** D1 da Sprint 0 (memória nova, histórico por referência ao commit).
+- **Cláusulas usadas:** nenhuma.
+- **Decisões pela regra 2:** nenhuma.
+- **Interpretações:** nenhuma.
+- **Evidência:** `git show 55bc12d:TECHNICAL-MEMORY.md`; `git diff --stat 55bc12d HEAD -- TECHNICAL-MEMORY.md` (sem diferença); buscas `grep` por símbolo nos pacotes `pkg/` e `cmd/` para cada linha da tabela.
+
+---
+
+## TM-002 · 29/11/2026 · T0.0 · Ambiente de referência do Portico
+
+- **O que foi registrado:** o executivo Portico usado como referência de interoperabilidade (teste ao vivo da T0.1.3 e portões das Sprints 4 e 13) está em `C:\Magno\Projetos\portico\portico-2.2.0`. É o `RTI_HOME` fixado em `portico-3.0-homolog\ieee1516e\windows.bat` (linha 9).
+- **Versão:** Portico **2.2.0**, conforme o manifesto de `lib\portico.jar` (`Product-Version: 2.2.0`, `Implementation-Version: 2.2.0 (build 0) November 24 2026`, compilado com Java 11). O `Changelog.md` da instalação termina na v2.1.0.
+- **Divergência de nomes:** a pasta de homologação do repositório se chama `portico-3.0-homolog`, mas o executivo de referência é o 2.2.0. A informação inicial de que a instalação seria a 3.0 foi corrigida pelo desenvolvedor em 29/11/2026, que adotou a versão do manifesto.
+- **Decisões tomadas:** Q4 da Sprint 0.
+- **Cláusulas usadas:** nenhuma.
+- **Decisões pela regra 2:** nenhuma.
+- **Interpretações:** nenhuma.
+- **Evidência:** `portico-3.0-homolog/ieee1516e/windows.bat:9`; `unzip -p lib/portico.jar META-INF/MANIFEST.MF`; `head Changelog.md`.
+
+---
+
+## TM-003 · 29/11/2026 · T0.0 · Registro documental das decisões da Sprint 0
+
+- **O que foi feito:**
+  - `PLANO-HLA-EVOLVED.md`: nova seção 6.6 (quarentena `conformance_pending`, com as exceções para regressões e achados de segurança); item novo no portão 6.4 (os itens seguintes foram renumerados de 2–4 para 3–5); linha de portão com o teste ao vivo do Portico nas Sprints 4 e 13; linha sobre o cabeçalho "HLA-4 RTI" dos scripts na Sprint 12.
+  - Este arquivo, criado do zero (TM-001 a TM-003).
+- **Decisões tomadas:** D1, D2, D5, D6 e Q3/Q4 da Sprint 0, conforme `sprints/SPRINT-00.md`.
+- **Cláusulas usadas:** nenhuma.
+- **Decisões pela regra 2:** nenhuma.
+- **Interpretações:** nenhuma.
+- **Evidência:** `git diff PLANO-HLA-EVOLVED.md`; `go build ./...` (nenhum código alterado).
+
+---
+
+## TM-004 · 29/11/2026 · T0.1.1 · Scripts de verificação sem `./pkg/cabi`
+
+- **O que foi feito:** `scripts/test-all.sh` e `scripts/test-all.bat` reduzidos a três passos: `go vet ./...`, `go build ./...`, `go test -race -count=1 -cover ./...`. Removidos os passos de `./pkg/cabi`, pacote que não existe mais. O cabeçalho "HLA-4 RTI" foi mantido (D6, Sprint 12). Final de linha LF preservado (`.gitattributes`: `* text=auto eol=lf`).
+- **Decisões tomadas:** nenhuma além do escopo aprovado.
+- **Cláusulas usadas:** nenhuma.
+- **Decisões pela regra 2:** nenhuma.
+- **Interpretações:** nenhuma.
+- **Observação de medição:** `cmd /c "script.bat & echo %errorlevel%"` mostra o código errado, porque o `cmd` expande `%errorlevel%` antes de executar a linha. O código de saída do `.bat` deve ser medido pelo chamador (ex.: `$LASTEXITCODE` no PowerShell).
+- **Evidência:** antes da mudança, os dois scripts falhavam no passo 2 (`pattern ./pkg/cabi/...: GetFileAttributesEx .\pkg\cabi\: The system cannot find the file specified.`), com código de saída 1. Depois da mudança, os três passos rodam: `vet` sem avisos, `build` sem erros, e a suíte falha em `test/integration` (`TestHLA4_WebProfile_11Stages`: `createFederationExecution failed with status ERROR: file does not exist`), com código de saída 1 nos dois scripts. Causa: o teste usa `crc.CanonicalFOMDir = "../../examples/java-federate/foms"` (`test/integration/web_gateway_test.go:147`), pasta removida no commit `93eb07f`. A falha foi encaminhada para a triagem da T0.2, conforme o escopo da T0.1.1.
+
+---
+
+## TM-005 · 29/11/2026 · T0.1.1 (pós-aprovação) · Correção do TM-001 (marcos 33 e 34)
+
+- O TM-001 atribuía ao Portico dois comportamentos internos (reserva dos handles 1 a 500 para o MOM, `MAX_MOM_HANDLE = 500`; comparação de nomes sem o prefixo `HLAobjectRoot.`). O código atual não comprova nenhum dos dois: ficam **não verificados** e deixam de valer como registro.
+- Verificado no código: os geradores de handles de classe de objeto, atributo, classe de interação, parâmetro **e dimensão** começam em 1001 (`pkg/crc/core/omt_registry.go:143-147`); o sintetizador do modelo Portico preenche `qualifiedName` e `vsafeQualifiedName` (`pkg/crc/portico/wire/fom_synthesizer.go:120-122`, `:231`).
+- O motivo da faixa a partir de 1001 será verificado por teste contra o Portico 2.2.0 de referência na T0.1.3 ou no portão da Sprint 4. Só depois disso volta a ser registrado.
+- A faixa de handles a partir de 1001 será reavaliada na Sprint 9, quando o MOM for implementado, porque as classes do MIM também recebem handles.
+- **Decisões tomadas:** regra do desenvolvedor de 29/11/2026: conhecimento sobre o CRC só é registrado depois de verificado no código atual, com arquivo e linha.
+- **Cláusulas usadas:** nenhuma.
+- **Decisões pela regra 2:** nenhuma.
+- **Interpretações:** nenhuma.
+- **Evidência:** leitura de `pkg/crc/core/omt_registry.go:138-148` e `pkg/crc/portico/wire/fom_synthesizer.go:118-123`, `:231-243`; `grep -rnE 'MAX_MOM|500'` em `pkg/` sem ocorrência relacionada a handles.
+
+---
+
+## TM-006 · 29/11/2026 · T0.1.2 · Executor e verificador da suíte `conformance_pending`
+
+- **O que foi feito:**
+  - Ferramenta interna `scripts/tools/pendingsuite` (Go, `package main`): descobre os testes em quarentena, verifica as regras da 6.6, roda `go vet -tags conformance_pending ./...` e só os testes em quarentena (`go test -race -count=1 -json -tags conformance_pending -run '^(...)$'`, pacote por pacote) e imprime um relatório determinístico.
+  - Invólucros `scripts/test-conformance-pending.sh` e `.bat` (com `go run`, sem gerar binário).
+  - Guarda de distribuição `scripts/tools/distguard` (só testes): nenhum pacote de `cmd/` ou `pkg/`, nem seus testes, importa `scripts/`; os `build-crc.*` só compilam pacotes de `cmd/`; binários em `scripts/tools/*/` são ignorados pelo git e os fontes e fixtures não.
+  - `.gitignore`: `/scripts/tools/*/*`, com reinclusão de `*.go` e `testdata/`.
+- **Decisões tomadas (formato mecânico da regra 6.6.2):** o comentário que precede cada teste em quarentena precisa ter uma linha `Cláusula: IEEE 1516.1-2010 n.m` (ou `1516.2-2010`; uma ou mais) e uma linha `Destino: Sprint N` ou `Destino: TN.M`; o nome do teste precisa aparecer como palavra inteira na `CONFORMANCE-MATRIX.md`.
+- **Decisões tomadas (isolamento):** um arquivo está em quarentena quando compila com a tag e não compila sem ela, na plataforma atual (`go/build.Context.MatchFile`, a mesma regra do `go`). São violações: a tag não isola o arquivo da suíte padrão (ex.: `conformance_pending || x`); arquivo com a tag que nunca compila nesta plataforma (a quarentena não pode depender de plataforma); `// +build` sem `//go:build`; `//go:build` e `// +build` divergentes. Arquivos com `!conformance_pending` pertencem à suíte padrão.
+- **Decisões tomadas (códigos de saída):** 0 quando as regras valem e tudo compila (falha de teste em quarentena é esperada; teste que passa inesperadamente é destacado, sem falhar, conforme 6.6.4); 1 em violação, erro de compilação, falha do vet, teste pulado ou sem resultado (um pânico deixa os testes seguintes do pacote sem resultado); 2 em erro de operação. Pelo `go run`, todo código diferente de 0 chega como 1.
+- **Lição registrada:** `cmd.exe` interpreta mal UTF-8 multibyte em arquivos `.bat` com final LF: a primeira versão do invólucro, com comentários acentuados, entrou em laço (`'uarentena' não é reconhecido...`). Os `.bat` do projeto devem ser só ASCII; o invólucro registra isso no próprio cabeçalho.
+- **Cláusulas usadas:** nenhuma da IEEE (ferramenta de processo).
+- **Decisões pela regra 2:** nenhuma.
+- **Interpretações:** nenhuma.
+- **Evidência:** ver o relatório da T0.1.2 (Red com o pacote sem compilar e `TestToolsAreNotBuiltIntoRepo` falhando; Red dos dois testes de erro de escrita; Green de 20 + 4 testes com `-race`; 100 execuções no repositório com saída idêntica; `scripts\test-all.bat`).
+
+---
+
+## TM-007 · 29/11/2026 · T0.1.2 (pós-aprovação) · Tamanho da T0.1.2, regra de estimativa e repetições de determinismo
+
+- **Tamanho:** a T0.1.2 entregou 824 linhas de produção sem comentários e linhas em branco (963 no total: `discover.go` 384, `runner.go` 158, `main.go` 125, `report.go` 117, `rules.go` 40), acima do limite de cerca de 500 da seção 6.1. A tarefa deveria ter sido dividida; o desenvolvedor aceitou a entrega como está.
+- **Regra nova do desenvolvedor:** cada tarefa da decomposição traz uma estimativa de linhas de produção; acima de cerca de 500, a tarefa é dividida antes de começar. Aplicada já na `sprints/SPRINT-00.md` (T0.5 dividida em T0.5.1 e T0.5.2).
+- **Repetições de determinismo:** a regra das 100 execuções com saída idêntica (seção 6.3, item 5) vale só para serialização e protocolo. Nas ferramentas de apoio: `TestReport_Deterministic10` (10 montagens do relatório com as entradas embaralhadas) e `TestExecute_RepeatedRunsIdentical` (2 execuções completas). Retiradas as 100 execuções previstas para a T0.5.
+- **Rastreabilidade:** os nomes reais dos testes da T0.1.2, com o nome previsto quando mudou, estão na `sprints/SPRINT-00.md`.
+- **Cláusulas usadas:** nenhuma.
+- **Decisões pela regra 2:** nenhuma.
+- **Interpretações:** nenhuma.
+- **Evidência:** contagem por arquivo com `grep -vE '^\s*(//|$)'`; `go test -race -count=1 ./scripts/tools/...` verde depois do ajuste das repetições.
+
+---
+
+## TM-008 · 29/11/2026 · T0.1.3 · Comando documentado para o teste ao vivo com Portico
+
+- **O que foi feito:** `scripts/test-live-portico.sh` e `.bat` rodam `TestIntegration_LivePortico_*` (`test/integration/live_portico_test.go`) com `PORTICO_LIVE_TEST=true` e o endereço de `VALHALLA_LIVE_PORTICO_ADDR`. Saem com 2 sem a variável e com 1 se o teste falhar, for pulado ou nenhum teste ao vivo passar; nunca terminam em 0 sem o teste ter rodado. O cabeçalho dos dois documenta a preparação.
+- **Ambiente verificado nesta tarefa:**
+  - A JRE embutida em `C:\Magno\Projetos\portico\portico-2.2.0\jre` é uma JRE para Linux (`jre/bin/java`: ELF 64-bit, `IMPLEMENTOR="Ubuntu"`, `JAVA_VERSION="11.0.19"` no arquivo `jre/release`). Por isso o `bin\rtiexec.bat` da instalação falha no Windows (`'...\jre\bin\java' não é reconhecido`).
+  - O executivo roda com o comando do próprio `rtiexec` e o JDK 22 da máquina, a partir da pasta da instalação: `"%JAVA_HOME%\bin\java" -jar lib\portico.jar rti`. Ele lê o `.\RTI.rid` da instalação e escuta em `SITE_LOCAL:52295`, que nesta máquina é `192.168.1.160:52295`.
+  - A federação `ExampleFederation`, que o teste exige, é criada pelo federado de exemplo de `portico-3.0-homolog/ieee1516e` (`ieee1516e.ExampleFederate`, `java-ieee1516e.jar` + `lib\portico.jar`), que fica parado no ponto `ReadyToRun` esperando Enter.
+- **Decisões tomadas:** usar o JDK 22 da máquina (`JAVA_HOME`) no lugar da JRE embutida, que não roda no Windows. O jar do Portico é o mesmo.
+- **Cláusulas usadas:** nenhuma.
+- **Decisões pela regra 2:** nenhuma.
+- **Interpretações:** nenhuma.
+- **Evidência:** cenário 1 (sem variável): `.sh` e `.bat` com código 2. Cenário 2 (`127.0.0.1:1`): conexão recusada, `--- FAIL`, código 1 nos dois. Cenário 3 (executivo real em `192.168.1.160:52295`): `--- PASS: TestIntegration_LivePortico_HandshakeAndProbe`, com `JoinFederation`, `SyncPointAchieved` e `ResignFederation` respondidos com `ControlResponseOK(3)` e `WelcomePack` de 33.512 bytes; código 0 nos dois. Depois do teste, os processos Java do executivo e do federado foram encerrados e a porta 52295 ficou livre. `scripts\test-all.bat`: só a falha anterior `TestHLA4_WebProfile_11Stages` (T0.2).
+
+---
+
+## TM-009 · 29/11/2026 · T0.1.3 (pós-aprovação) · Correção do TM-002 (versão do Portico)
+
+- O executivo de referência é o **Portico 3.0.0 (build 0)**, segundo o próprio código em execução: banner do executivo (`Portico Version: 3.0.0 (build 0)`), log do LRC (`Portico version: 3.0.0 (build 0)`) e resposta de handshake (`Portico Router (3.0.0 (build 0))`), observados na T0.1.3.
+- O manifesto de `lib\portico.jar` (`Product-Version: 2.2.0`) e o nome da pasta `portico-2.2.0` não correspondem à versão. O nome da pasta `portico-3.0-homolog` corresponde.
+- Onde o TM-002 e o TM-005 dizem "2.2.0", vale 3.0.0.
+- **Decisões tomadas:** aprovado pelo desenvolvedor em 29/11/2026; assunto encerrado.
+- **Cláusulas usadas:** nenhuma.
+- **Decisões pela regra 2:** nenhuma.
+- **Interpretações:** nenhuma.
+- **Evidência:** logs do executivo e do federado de exemplo e saída do `TestIntegration_LivePortico_HandshakeAndProbe` na T0.1.3 (TM-008).
+
+---
+
+## TM-010 · 29/11/2026 · T0.1.4 · Todos os `.bat` do repositório só em ASCII
+
+- **O que foi feito:** pacote só de testes `scripts/tools/scriptguard`. `TestBatchFilesAreASCII` lista os `.bat`/`.cmd` com `git ls-files --cached --others --exclude-standard` (versionados e novos fora do `.gitignore`, em todo o repositório) e falha com `arquivo:linha:coluna` e o valor do primeiro byte ≥ 0x80. `TestBatchFilesAreASCII_FindsFiles` impede que uma listagem vazia passe em silêncio. `TestBatchFilesAreASCII_DetectsNonASCII` cobre ASCII com LF e CRLF, vazio, comentário acentuado, BOM UTF-8, byte 0xFF isolado e controles ASCII. `TestIsBatchFile` cobre a extensão sem diferenciar maiúsculas.
+- **Decisões tomadas:** caracteres de controle ASCII (< 0x80) são aceitos; a regra é só "nenhum byte ≥ 0x80".
+- **Cláusulas usadas:** nenhuma.
+- **Decisões pela regra 2:** nenhuma.
+- **Interpretações:** nenhuma.
+- **Evidência:** Red com o pacote sem compilar (funções inexistentes) e com o arquivo de prova não versionado `scripts/_red_probe.bat` (comentário acentuado): `scripts/_red_probe.bat:2:11: byte 0xC3 fora do ASCII`; arquivo apagado em seguida. Green com `-race`; `scripts\test-all.bat` com só a falha anterior da T0.2.
+
+---
+
+## TM-011 · 29/11/2026 · T0.1.5 · Scripts na raiz para iniciar o executivo Portico
+
+- **O que foi feito:** `start-portico.bat` e `start-portico.sh` na raiz. `RTI_HOME` (padrão `C:\Magno\Projetos\portico\portico-2.2.0`) e `JAVA_HOME` (padrão `C:\jdk-22`) configuráveis por variável de ambiente; saída 2 com mensagem se `lib\portico.jar`, `RTI.rid` ou o `java` não existirem ou se a porta do `tcp-server` não estiver no `RTI.rid`; saída 1 se a porta já estiver em escuta. Executam `java -jar lib\portico.jar rti` a partir de `RTI_HOME` e, quando a porta entra em escuta, mostram `VALHALLA_LIVE_PORTICO_ADDR=<endereço>:<porta>`.
+- **Lição registrada:** com final LF (imposto pelo `.gitattributes`), o `cmd.exe` não encontrou um rótulo chamado por `call "%~f0" :announce` ("O sistema não pode localizar o rótulo em lote especificado - announce"). O `start-portico.bat` não usa rótulos: só blocos `if`/`for`, e o auxiliar que espera a porta é um comando PowerShell disparado com `start /b`. Os outros `.bat` com `goto` (`test-all.bat`, `test-live-portico.bat`) funcionaram nos testes, mas o risco é o mesmo; ver a proposta no relatório da T0.1.5.
+- **Observação:** quando a entrada padrão do executivo é fechada, o console do Portico (`rti />`) imprime `NullPointerException ... "commandline" is null`. Só acontece com a entrada redirecionada, não em uso interativo.
+- **Cláusulas usadas:** nenhuma.
+- **Decisões pela regra 2:** nenhuma.
+- **Interpretações:** nenhuma.
+- **Evidência:** (1) `RTI_HOME` inexistente: mensagem e código 2 nos dois. (2) `JAVA_HOME` inexistente: mensagem e código 2 nos dois. (3) Executivo iniciado pelo `.bat` e pelo `.sh`: `executive listening at 192.168.1.160:52295` e `VALHALLA_LIVE_PORTICO_ADDR=192.168.1.160:52295`. (4) Com o executivo do `.bat` e o federado de exemplo, `scripts/test-live-portico.sh` passou (código 0). (5) Segunda instância com a porta ocupada: mensagem e código 1 nos dois. (6) `TestBatchFilesAreASCII` cobre o `start-portico.bat`. Processos Java encerrados ao final; porta livre. `scripts\test-all.bat` com só a falha anterior da T0.2.
+
+---
+
+## TM-012 · 29/11/2026 · T0.1.6 · `.bat` e `.cmd` com final de linha CRLF
+
+- **Causa:** o `cmd.exe` procura rótulos (`:nome`, usados por `goto` e `call :nome`) lendo o arquivo em blocos, e com final de linha só LF essa busca pode errar a posição e não achar o rótulo. Foi o que aconteceu na T0.1.5: `call "%~f0" :announce` falhou com "O sistema não pode localizar o rótulo em lote especificado - announce" (TM-011). O `.gitattributes` impunha LF a todos os arquivos (`* text=auto eol=lf`).
+- **O que foi feito:** `.gitattributes` com `*.bat text eol=crlf` e `*.cmd text eol=crlf`. `git add --renormalize .` não mudou o conteúdo dos `.bat` no índice (o repositório continua guardando LF; o git converte para CRLF na árvore de trabalho); os 8 `.bat` foram recriados a partir do índice e estão com CRLF. `scriptguard` ganhou `TestBatchFilesUseCRLF` (nenhum LF sem CR na árvore de trabalho), `TestBatchFilesHaveCRLFAttribute` (`git check-attr eol` = `crlf`) e `TestFirstBareLF` (detector).
+- **Decisões tomadas:** o `start-portico.bat` continua sem rótulos (dupla proteção).
+- **Cláusulas usadas:** nenhuma.
+- **Decisões pela regra 2:** nenhuma.
+- **Interpretações:** nenhuma.
+- **Evidência:** Red: os 8 `.bat` reportados com LF na linha 1 e atributo `eol=lf`. Green com `-race`. Todos os `.bat` executados depois da mudança: `test-all.bat` (só a falha anterior da T0.2), `test-conformance-pending.bat` (OK, código 0), `test-live-portico.bat` (cenários 1, 2 e 3: códigos 2, 1 e 0), `start-portico.bat` (endereço `192.168.1.160:52295`; segunda instância recusada com código 1), `build-crc.bat` (dois binários gerados; `dist/` removida em seguida), `make-icons.bat` (`.syso` regerados idênticos aos versionados), `portico-3.0-homolog\ieee1516e\windows.bat` e `portico-3.0-homolog\aditional\windows.bat` (uso, código 0; `execute Federado1` usado como federado no teste ao vivo).
+
+---
+
+## TM-013 · 29/11/2026 · T0.2 · Linha de base da suíte do CRC
+
+- **O que foi feito:** medição sem alteração de código, no commit `05317fc` (Go 1.25.4, windows/amd64). Resultado completo em `sprints/SPRINT-00-baseline.md`.
+- **Resultado:** `go vet` e `go build` limpos; `go test -race -count=1 -cover ./...` idêntico em 3 execuções (13 pacotes passam, `test/integration` falha); `-count=20` em `pkg/crc`, `pkg/crc/portico/transport` e `test/integration` sem nenhuma instabilidade; 0 data races.
+- **Triagem:** uma falha, `TestHLA4_WebProfile_11Stages`, causada por recurso de teste removido na reestruturação: o teste usa `CanonicalFOMDir = "../../examples/java-federate/foms"` (`test/integration/web_gateway_test.go:147`), pasta removida no commit `93eb07f`. Não é defeito do CRC (verificado em `pkg/crc/fom_service.go:41-50`). Proposta T0.2.1: apontar para `../foms`, onde o arquivo está desde o commit `37cf82b`.
+- **Verificado no código (para T0.3):** `pkg/crc/fom_service.go:60` descarta o erro de `filepath.WalkDir` (`_ =`) e o callback descarta o erro de cada entrada (`:61-63`). `pkg/crc/portico/wire/testdata/*.bin` não são lidos por nenhum teste.
+- **Cobertura mais baixa:** `pkg/crc` com 30,3%.
+- **Cláusulas usadas:** nenhuma.
+- **Decisões pela regra 2:** nenhuma.
+- **Interpretações:** nenhuma.
+- **Evidência:** `sprints/SPRINT-00-baseline.md` (saídas completas das 3 execuções e resumo das 60 repetições).
+
+---
+
+## TM-014 · 29/11/2026 · T0.2.1 · Caminho do FOM no `TestHLA4_WebProfile_11Stages`
+
+- **O que foi feito:** `test/integration/web_gateway_test.go:147`: `crc.CanonicalFOMDir` de `"../../examples/java-federate/foms"` (pasta removida no commit `93eb07f`) para `"../foms"` (`test/foms/ValhallaAdvanced.xml`). Só o caminho do recurso; nenhuma asserção, estágio ou dado do teste mudou.
+- **Decisões tomadas:** mudança de recurso aprovada pelo desenvolvedor.
+- **Cláusulas usadas:** nenhuma (o teste exercita o gateway Web em JSON, fora da norma; decisão A3 em aberto).
+- **Decisões pela regra 2:** nenhuma.
+- **Interpretações:** nenhuma.
+- **Evidência:** Red: falha no estágio 2 (`createFederationExecution failed with status ERROR: file does not exist`). Green: os 11 estágios passam. `scripts\test-all.bat` com código 0 (14 pacotes, 0 avisos do vet, 0 data races); `scripts\test-conformance-pending.bat` OK. Cobertura de `pkg/crc` inalterada (30,3%), sem mudança de código de produção.
+
+---
+
+## TM-015 · 29/11/2026 · Plano · Divisão da Sprint 2 em 2a e 2b
+
+- **O que foi feito:** a Sprint 2 (LRC, ponte interna e transporte) foi dividida, por decisão do desenvolvedor, porque criar o LRC, a ponte e a integração numa única sprint era grande demais para o protocolo da seção 6.
+  - **Sprint 2a, LRC em Go:** só o LRC (T2a.1, a antiga T2.1), como pacote Go comum, testado diretamente contra o CRC real por testes em Go, sem Java e sem DLL.
+  - **Sprint 2b, ponte interna e integração:** T2b.1 (compilar o LRC como biblioteca nativa, DLL no Windows e .so no Linux, com a ponte C estritamente interna, R5); T2b.2 (a antiga T2.2, ponte interna e decisão A5 por benchmark); T2b.3 (backend do SDK pela ponte); T2b.4 (a antiga T2.3, `connect`, `disconnect` e `connectionLost` ponta a ponta).
+- **Arquivos alterados:** `PLANO-HLA-EVOLVED.md` (seção 5, observação da A5: "Sprint 2b"; seção 7, Sprint 2 substituída pelas Sprints 2a e 2b; seção 8, risco da ponte na Sprint 2b); `sprints/SPRINT-00.md` (critério de aceite da T0.3: lição para a T2a.1). A `CONFORMANCE-MATRIX.md` não cita a Sprint 2.
+- **Consequência:** o verificador da quarentena passou a aceitar destinos `Sprint Na` e `TNa.M` (commit `e4cd74c`, `TestDiscover_TargetAcceptsSprintSuffix`).
+- **Cláusulas usadas:** nenhuma.
+- **Decisões pela regra 2:** nenhuma.
+- **Interpretações:** nenhuma.
+- **Evidência:** `git diff` das seções alteradas.
+
+---
+
+## TM-016 · 29/11/2026 · T0.3 · Triagem do `audit3` para o CRC
+
+- **O que foi feito:** `docs/audit3.md` recuperado do commit `55bc12d` sem modificação, com aviso de documento histórico no topo. Triagem completa em `sprints/SPRINT-00-audit3-triage.md`, conferida contra o código atual com arquivo e linha.
+- **Resultado:** nenhum achado de segurança pendente no CRC: os P0 (2.1, 2.3, 2.4, 2.9) e as corridas do 6.1 estão corrigidos e provados por teste. 35 testes citados como prova executados com `-race`: 35 passaram. Parciais: 3.6 (atributo sem dono e nunca divestido ainda pode ser atualizado), 3.7 (DDM com handles legados 0..3 e eixo pelo nome da dimensão), 3.9 (caminho legado de `ParseWelcomePack`, sintetizador do modelo Portico com valores fixos, nomes padrão inventados), 4.1 (erros ainda descartados, inclusive sucessos falsos em `mustSerializeControl`, `RegisterAndBroadcastObject` e `DeleteAndBroadcastObject`). Achados de LRC, SDKs, C-ABI e documentação removidos: não aplicáveis, com a lição apontada para as tarefas que reconstroem cada parte.
+- **Decisões do desenvolvedor:** Q-T0.3-a (erros engolidos agendados na sprint que toca o código, sem quarentena; sucessos falsos como primeira tarefa da Sprint 4); Q-T0.3-b (reforço do `TestJOSDecoder_Adversarial_BlockDataLongBounds` na T0.3.1); Q-T0.3-c (cada sprint verifica seus itens "não verificado"); texto da seção 7 do plano aprovado e aplicado (Sprints 2a, 3, 4, 5, 6, 7 e 12).
+- **Regra nova no plano (seção 6.3, item 10):** toda tarefa que alterar código de produção de `pkg/crc` (e de seus subpacotes) aumenta a cobertura de cada pacote alterado e nunca a reduz; se não puder aumentar, aplica-se a regra de parada.
+- **Verificado no código (correções desta triagem):** o 3.8 no CRC está corrigido (`pkg/crc/portico_session.go:345-362`); o teste citado para 3.2 é parcialmente circular (decodifica com o próprio decodificador); `TestJOSDecoder_Adversarial_BlockDataLongBounds` aceita qualquer erro (nota N1).
+- **Observação para a Sprint 4:** o item "Corrigir no motor os achados do `audit3` sobre publicação sem validação e privilégio de exclusão" (3.4 e 3.5) descreve problemas que a triagem encontrou corrigidos com teste; na Sprint 4 resta confirmá-los por VAL4 e pela integração.
+- **Cláusulas usadas:** 1516.1-2010 cláusulas 5, 6, 7, 9 e 10.30 (classificação dos achados 3.4 a 3.7).
+- **Decisões pela regra 2:** nenhuma.
+- **Interpretações:** "atributo sem dono" no 3.6 entendido como atributo que nenhum federado possui (6.10 exige posse para atualizar, `AttributeNotOwned`).
+- **Evidência:** `sprints/SPRINT-00-audit3-triage.md`; saída dos 35 testes; `git diff PLANO-HLA-EVOLVED.md`.
+
+---
+
+## TM-017 · 29/11/2026 · T0.3.1 · Reforço de `TestJOSDecoder_Adversarial_BlockDataLongBounds`
+
+- **O que foi feito:** `pkg/crc/portico/wire/jos_security_adversarial_test.go`: cada comprimento inválido de `TC_BLOCKDATALONG` (`-1`, `MinInt32`, `MaxInt32`, `maxJOSAllocation + 1`) passa a exigir o erro de limite (`TC_BLOCKDATALONG length … out of bounds`, `jos_decoder.go:229-230`), e não qualquer erro; dois casos de controle (0 e 3 bytes presentes) continuam aceitos e são decodificados com o conteúdo certo. Nenhum código de produção alterado.
+- **Prova de que o reforço discrimina:** numa cópia do commit `a6661f7` fora do repositório (`git archive`), com a checagem de limite removida de `ReadObject` (comportamento do `audit3` 2.1): o teste original **passava** em `MaxInt32_2GiB` e `ExceedsMaxAllocation` (alocava e falhava depois por `EOF`); o reforçado **falha** nesses dois (`expected bounds rejection … got: EOF`). Nos casos negativos, os dois falham por `panic: makeslice`. No código atual, o reforçado passa nos quatro casos e nos controles. A cópia foi apagada.
+- **Decisões tomadas:** Q-T0.3-b.
+- **Cláusulas usadas:** nenhuma (dialeto Portico).
+- **Decisões pela regra 2:** nenhuma.
+- **Interpretações:** nenhuma.
+- **Evidência:** saídas das execuções na cópia e no repositório; `scripts\test-all.bat` com código 0; cobertura de `pkg/crc/portico/wire` de 65,2% para 65,5%.
+
+---
+
+## TM-018 · 29/11/2026 · Plano · Decisão R7 (gateway Web em JSON) e texto da Sprint 4
+
+- **Decisão R7 (antiga A3, opção c):** o gateway Web em JSON (`pkg/crc/web_*`) deixa de ser forma de acesso de federados, porque não faz parte da norma. O painel web (`web_dashboard.html`) fica só como ferramenta de operação e monitoramento, somente leitura, sem agir como federado; a partir da Sprint 9 obtém os dados pelo MOM. A remoção do acesso de federados e do `test/integration/web_gateway_test.go` é feita na Sprint 12, com testes novos que cubram o painel e provem que ele não age como federado.
+- **Arquivos alterados:** `PLANO-HLA-EVOLVED.md` (R7 na seção 5, A3 retirada das decisões em aberto, linha nova na Sprint 9, Sprint 12 com R7 e a linha de remoção); `CONFORMANCE-MATRIX.md` ("Sobrando no CRC": ação da R7); `sprints/SPRINT-00-audit3-triage.md` (destino do 8.2.6).
+- **Sprint 4:** o item sobre os achados 3.4 e 3.5 do `audit3` passa a pedir a confirmação, pelo VAL4 e na integração, das correções já existentes (TM-016).
+- **Registros históricos:** o `sprints/SPRINT-00-baseline.md` e o TM-014 citam a "decisão A3 em aberto"; valem para o momento em que foram escritos. A A3 é a R7 a partir desta entrada.
+- **Cláusulas usadas:** nenhuma.
+- **Decisões pela regra 2:** nenhuma.
+- **Interpretações:** nenhuma.
+- **Evidência:** `git diff` das seções alteradas.
+
+---
+
+## TM-019 · 29/11/2026 · T0.4.1 (levantamento) · Correção da matriz: `connect`, `disconnect` e `connectionLost`
+
+- **Erro encontrado:** a `CONFORMANCE-MATRIX.md` marcava `connect` (4.2) e `disconnect` (4.3) com ✅ nas três colunas do CRC. O código atual não trata as mensagens VAL4 `NativeMsgConnect` (1) e `NativeMsgDisconnect` (2), definidas em `pkg/common/protocol.go:20-21` e usadas em nenhum outro lugar: uma mensagem de tipo 1 recebe `unknown message type: 0x01` (`pkg/crc/native_handler.go`, fim do laço de despacho). No CRC, conectar é abrir a sessão TCP com o preâmbulo `VAL4`, e desconectar é fechá-la; ao detectar o fim da sessão, o CRC faz o resign do federado (`native_handler.go:120-126`).
+- **Decisão do desenvolvedor (29/11/2026):** `connect` e `disconnect` são implícitos no VAL4. O LRC (Sprint 2a) controla localmente os estados conectado e em federação e lança `AlreadyConnected`, `NotConnected`, `FederateIsExecutionMember` e `ConnectionFailed`; `connectionLost` também é gerado pelo LRC. Os tipos 1 e 2 são removidos do VAL4 (T0.4.0.8).
+- **Correção:** linhas 4.2, 4.3 e 4.4 da matriz com ➖ nas três colunas do CRC (local ao LRC), com o motivo; resumo do CRC ajustado nessas três linhas.
+- **Decisão relacionada:** exceções da norma identificadas por código numérico próprio no VAL4, numa tabela fechada e gerada a partir das 110 exceções oficiais; os códigos de estilo HTTP deixam de existir (T0.4.0).
+- **Cláusulas usadas:** IEEE 1516.1-2010 4.2, 4.3, 4.4.
+- **Decisões pela regra 2:** nenhuma.
+- **Interpretações:** nenhuma.
+- **Evidência:** busca por `NativeMsgConnect`/`NativeMsgDisconnect` em `pkg/`, `cmd/` e `test/` (só a definição); leitura do laço de despacho em `native_handler.go`.
+
+---
+
+## TM-020 · 29/11/2026 · T0.4.0.1 · Tabela de códigos de exceção do VAL4
+
+- **O que foi feito:** ferramenta `scripts/tools/exccodes` (lê as exceções oficiais e gera a tabela; modo `-check`) e tabela gerada `pkg/common/hla_exceptions_gen.go`, com `ExceptionCode`, as faixas e as 110 constantes `Exc*`; funções escritas à mão em `pkg/common/hla_exceptions.go` (`IsValid`, `Name`, `ExceptionCodeByName`, `Exceptions2010`) e a diretiva `go:generate go run ../../scripts/tools/exccodes -root ../..`.
+- **Fonte:** `docs/1516.1-2010_downloads/IEEE1516-2010_Java_API/java/src/hla/rti1516e/exceptions/` (110 arquivos versionados): 109 classes estendem `RTIexception`, e `RTIexception` estende `Exception`. `RTIexception` não é abstrata e entra na tabela.
+- **Faixas de códigos (decisão I-1):** `0` = sem exceção (nunca enviado como erro); `1` a `999` = IEEE 1516.1-2010, de 1 a 110 em ordem alfabética do nome da classe; a partir de `1001` = reservado para a IEEE 1516.1-2025. A ordem alfabética é a ordem de bytes (`sort.Strings`): maiúsculas antes de minúsculas, por exemplo `RTIexception` (90) e `RTIinternalError` (91) antes de `RegionDoesNotContainSpecifiedDimension` (92). Exemplos: `AlreadyConnected` = 1, `RTIinternalError` = 91, `UnsupportedCallbackModel` = 110.
+- **Regras do gerador:** cada `.java` declara exatamente uma classe pública com o nome do arquivo, que estende `RTIexception` (a própria `RTIexception` estende `Exception`); comentários são ignorados; qualquer desvio é erro explícito, nunca lista parcial; mais de 999 nomes é erro; saída determinística e formatada por `go/format`.
+- **Decisões tomadas:** I-1 (faixas), I-3 (gerador próprio; unificação avaliada na T0.5).
+- **Cláusulas usadas:** IEEE 1516.1-2010, API Java oficial, pacote `hla.rti1516e.exceptions`.
+- **Decisões pela regra 2:** nenhuma.
+- **Interpretações:** nenhuma.
+- **Correção de teste durante o Green:** `TestGenerate_CodesSortedContiguous` procurava a constante com um único espaço, mas o `go/format` alinha as colunas; o teste passou a aceitar qualquer espaço entre nome e tipo, exigindo o mesmo nome e o mesmo número. Era teste novo desta tarefa, ainda não aprovado.
+- **Evidência:** Red (pacotes sem compilar); Green: `exccodes` 9 testes, `pkg/common` 3 testes novos, com `-race`; `go run ./scripts/tools/exccodes -check` com código 0; `scripts\test-all.bat` com código 0; cobertura de `pkg/common` de 64,0% para 64,3%; `exccodes` com 85,3%.
+
+## TM-021 · 29/11/2026 · T0.4.0.2 · Código de exceção no ErrorResponsePayload
+
+- **O que foi feito:** `ErrorResponsePayload.ErrorCode` passou de `uint16` para `common.ExceptionCode`, sem mudar o layout (`[ErrorCode:2 LE, Offset0:4 LE]` + `Message`), em `pkg/common/payloads_object_time.go`. Em `pkg/crc/native_handler.go`, nova `sendNativeException(session, reqID, common.ExceptionCode, err)`, que monta e envia o `NativeMsgError`; a `sendNativeError` antiga virou transitória e só repassa para ela com `common.ExceptionCode(code)`.
+- **Mudança de sequência (regra 6.5, aprovada pelo desenvolvedor em 29/11/2026):** a rejeição de 0 e de códigos fora da tabela no `MarshalBinary`/`UnmarshalBinary` passou da T0.4.0.2 para a T0.4.0.8. Motivo: 132 dos 136 envios do CRC ainda usam códigos de estilo HTTP até as T0.4.0.3 a T0.4.0.7, e o codificador estrito agora deixaria a suíte vermelha entre as subtarefas (6.1). Condições registradas no `SPRINT-00.md`: a `sendNativeError` de transição sai obrigatoriamente na T0.4.0.8 e o portão da Sprint 0 não é aprovado enquanto ela existir; a T0.4.0.8 acrescenta um teste que garante que não resta conversão de número solto para `ExceptionCode` (como `ExceptionCode(404)`) fora do arquivo gerado.
+- **Brecha de tipo aberta pela transição:** enquanto a `sendNativeError` existir, um código HTTP (400, 404…) continua chegando ao fio como `ExceptionCode` fora da tabela. Fecha na T0.4.0.8.
+- **Códigos fixados no protocolo:** `TestExceptionCodes_PinnedOnWire` fixa, pelo nome escrito como texto (não pela constante gerada), `AlreadyConnected` = 1 (primeiro), `FederateNotExecutionMember` = 36, `InvalidRegion` = 67, `NotConnected` = 81, `ObjectInstanceNotKnown` = 88, `RTIexception` = 90, `RTIinternalError` = 91, `RegionDoesNotContainSpecifiedDimension` = 92 e `UnsupportedCallbackModel` = 110 (último, com a tabela em 110 códigos), conferindo também os 2 primeiros bytes no fio. Mudar um desses números é mudar o protocolo.
+- **Vetor de bytes fixo:** `{ErrorCode: RTIinternalError, Message: "boom"}` = `5B 00 06 00 00 00 62 6F 6F 6D`; sem mensagem, `AlreadyConnected` = `01 00 06 00 00 00`.
+- **Decisões tomadas:** sequência acima.
+- **Cláusulas usadas:** IEEE 1516.1-2010, API Java oficial, pacote `hla.rti1516e.exceptions` (via TM-020).
+- **Decisões pela regra 2:** nenhuma.
+- **Interpretações:** nenhuma.
+- **Evidência:** Red (os dois pacotes não compilavam: campo `uint16` e `sendNativeException` inexistente); Green: `pkg/common` 3 testes novos (`TestErrorResponsePayload_GoldenVector`, `TestExceptionCodes_PinnedOnWire`, `TestErrorResponsePayload_RejectsMalformed`) e `pkg/crc` 2 (`TestSendNativeException_WritesErrorWithExceptionCode`, `TestSendNativeException_ClosedSessionReturnsError`). Mutação: trocar os nomes 91 e 92 no arquivo gerado faz `TestExceptionCodes_PinnedOnWire` falhar (arquivo restaurado depois). `go run ./scripts/tools/exccodes -check` com código 0; `scripts\test-all.bat` com código 0 (0 avisos do vet, 0 data races). Cobertura: `pkg/common` de 874/1359 (64,31%) para 876/1359 (64,46%); `pkg/crc` de 1064/3508 (30,33%) para 1067/3509 (30,41%).
+
+## TM-022 · 29/11/2026 · T0.4.0.3 · Exceções da cláusula 4 e dos erros de protocolo no VAL4
+
+- **O que foi feito:** novo `pkg/crc/native_exceptions.go`, com:
+  - `engineExceptions`, que associa os erros sentinela do motor (`pkg/crc/errors.go` e `pkg/common/errors.go`) à exceção da norma;
+  - as listas `throws*` dos serviços 4.5, 4.6, 4.9, 4.11 e 4.14 (união das sobrecargas do `RTIambassador.java` oficial);
+  - `exceptionFor(err, declared...)`, que só devolve exceção declarada pelo serviço e, em qualquer outro caso, `RTIinternalError`.
+
+  Os 17 envios de `native_handler.go` (2) e `native_dispatchers.go` (15) passaram para `sendNativeException`; a decomposição contava 3 em `native_handler.go` porque incluía a definição da `sendNativeError`, que continua só como transição (sai na T0.4.0.8).
+- **Mapeamento por envio:**
+
+  | Envio | Exceção |
+  | :--- | :--- |
+  | Bit de PQC; tipo desconhecido (I-2) | `RTIinternalError` |
+  | 4.5 payload malformado ou nome vazio | `RTIinternalError` |
+  | 4.5 federação já existe | `FederationExecutionAlreadyExists` |
+  | 4.5 FDD que não abre | `CouldNotOpenFDD` |
+  | 4.5 FDD que não é XML legível | `ErrorReadingFDD` |
+  | 4.5 conflito ao fundir módulos | `InconsistentFDD` |
+  | 4.6 payload malformado ou nome vazio | `RTIinternalError` |
+  | 4.6 federação não existe | `FederationExecutionDoesNotExist` |
+  | 4.6 federados presentes | `FederatesCurrentlyJoined` |
+  | 4.9 payload malformado ou nome do federado vazio | `RTIinternalError` |
+  | 4.9 federação não existe | `FederationExecutionDoesNotExist` |
+  | 4.9 já membro | `FederateAlreadyExecutionMember` |
+  | 4.9 nome em uso | `FederateNameAlreadyInUse` |
+  | 4.9 falha ao montar a resposta | `RTIinternalError` |
+  | 4.11 e 4.14 sem join | `FederateNotExecutionMember` |
+  | 4.11 e 4.14 payload malformado ou rótulo vazio | `RTIinternalError` |
+  | 4.11 rótulo repetido | `RTIinternalError` (ver divergências) |
+  | 4.14 rótulo não anunciado | `SynchronizationPointLabelNotAnnounced` |
+
+- **Interpretação (classificação dos erros de FDD; a norma dá os nomes, não a fronteira):**
+  - `CouldNotOpenFDD`: arquivo não resolvido ou sem leitura (`fs.ErrNotExist`, `*fs.PathError`);
+  - `ErrorReadingFDD`: conteúdo que não é XML legível (`*xml.SyntaxError`, `xml.UnmarshalError`);
+  - `InconsistentFDD`: conflito ao fundir no OMT módulos já lidos (`ErrDuplicateClass`, `ErrDuplicateAttribute`, `ErrDuplicateInteraction`, `ErrDuplicateParameter`, `ErrInvalidParentClass`);
+  - qualquer outro erro de ingestão: `RTIinternalError`.
+
+  É a mesma separação que os nomes das exceções sugerem (abrir, ler, consistência entre módulos). `InconsistentFDD` só é coberta por teste unitário de `exceptionFor`: não encontrei FDD real que leve o motor a esse erro, porque o `Ensure*` do OMT reaproveita classes e atributos existentes.
+- **Divergências encontradas (não corrigidas aqui; destino Sprint 3, cláusula 4):**
+  - **4.11, rótulo repetido:** a norma não declara exceção, e o resultado vai só pelo callback 4.12 (`synchronizationPointRegistrationFailed`). O CRC envia o callback e também uma resposta de erro, hoje `RTIinternalError`.
+  - **4.9, nome do federado vazio:** a 1516-2010 tem sobrecargas de join sem nome do federado (o RTI atribui). O CRC rejeita, hoje com `RTIinternalError`.
+  - **4.9, nome de federação `""`, `"*"` ou `"auto"`:** o CRC entra na primeira federação existente (`native_dispatchers.go`, `GetFirstFederation`). É comportamento proprietário no caminho visto pelo federado.
+  - **Nomes e rótulos vazios em 4.5, 4.6, 4.11 e 4.14:** a norma não declara exceção para eles; respondem `RTIinternalError`.
+- **Troca de teste aprovada (regras comuns da T0.4.0):** `pkg/crc/server_test.go:460` passou a esperar `RTIinternalError` (91) em vez de 400 no bit de PQC, mantendo a verificação do texto "post-quantum cryptography".
+- **Cláusulas usadas:** IEEE 1516.1-2010 4.5, 4.6, 4.9, 4.11, 4.12 e 4.14 (API Java oficial, `RTIambassador.java`, throws); decisão I-2.
+- **Decisões pela regra 2:** nenhuma.
+- **Tamanho:** cerca de 128 linhas de produção (107 em `native_exceptions.go`, com comentários, e 21 alteradas nos dois handlers), acima da estimativa de cerca de 90 e abaixo do limite de 500.
+- **Evidência:**
+  - **Red:** os testes não compilavam sem as funções; depois, com as funções e os envios ainda em HTTP, falharam com os códigos 400 e 403 nos 6 testes `TestVAL4Exceptions_*` e em `TestServer_NativeRejectPQCFlag`.
+  - **Green:** `TestNativeThrows_MatchOfficialAPI` compara cada lista com o throws lido do arquivo oficial; `TestExceptionFor_MapsEngineErrors` (24 casos); `TestExceptionFor_OnlyDeclaredExceptions`; 6 testes de ponta a ponta contra o CRC real (`TestVAL4Exceptions_ProtocolErrors`, `_CreateFederationExecution`, `_DestroyFederationExecution`, `_JoinFederationExecution`, `_RegisterFederationSynchronizationPoint`, `_SynchronizationPointAchieved`).
+  - **Mutações:** tirar `FederatesCurrentlyJoined` da lista da 4.6 e trocar a exceção de um envio fizeram os testes falharem; os arquivos foram restaurados.
+  - **Suíte:** `scripts\test-all.bat` com código 0 (0 avisos do vet, 0 data races).
+  - **Cobertura:** `pkg/crc` de 1067/3509 (30,41%) para 1181/3527 (33,48%), com todos os blocos de `native_exceptions.go` cobertos.
+
+## TM-023 · 29/11/2026 · T0.4.0.3 · Matriz: divergências das linhas 4.9 e 4.11
+
+- **O que foi feito:** as divergências registradas na TM-022 entraram na `CONFORMANCE-MATRIX.md`, com o texto aprovado pelo desenvolvedor.
+  - **4.9 `joinFederationExecution`:** mensagem, handler e motor do CRC de ✅ para 🟡. A mensagem não leva módulos FOM adicionais (4.9.1 d), então o caso de `InconsistentFDD` (4.9.5 e) não é alcançável. O handler rejeita nome do federado vazio (`pkg/crc/native_dispatchers.go:77`), contra a 4.9.1 a): "If not provided, the RTI shall assign a unique name."; o motor não atribui nome (`pkg/crc/models.go:203`). Nome de federação `""`, `"*"` ou `"auto"` entra na primeira federação existente (`pkg/crc/native_dispatchers.go:89`).
+  - **4.11 `registerFederationSynchronizationPoint`:** handler de ✅ para 🟡. No rótulo repetido, além do callback 4.12, o handler responde erro (`pkg/crc/native_dispatchers.go:197`), e a 4.11 não declara exceção para esse caso. A 4.12 continua ✅, porque o callback é enviado.
+  - **Resumo do CRC:** mensagem 47/4/121/26/3; handler 45/6/121/26/3; motor 47/23/102/26/3. Os números foram conferidos recontando as 201 linhas da tabela.
+- **Destino:** Sprint 3. O teste de ponta a ponta do join com módulo FOM adicional conflitante (4.9.5 e) também fica para a Sprint 3, porque exige o campo novo na mensagem de join e a detecção de conflito da 4.1.4.1 no motor.
+- **Cláusulas usadas:** IEEE 1516.1-2010 4.9, 4.9.1, 4.9.5, 4.11 e 4.12.
+- **Evidência:** `git diff CONFORMANCE-MATRIX.md`; recontagem das colunas do CRC a partir da tabela (201 linhas).
+
+## TM-024 · 29/11/2026 · T0.4.0.3.1 · Exceções de FDD pela norma (corrige a interpretação da TM-022)
+
+- **Correção:** a TM-022 tratou a fronteira entre as três exceções de FDD como interpretação e dizia que a norma dá os nomes, mas não o critério. A norma dá o critério:
+  - **`CouldNotOpenFDD`:** 4.5.5 c) e 4.9.5 f), "Could not locate FOM module indicated by supplied designator.": o módulo não pode ser localizado nem aberto.
+  - **`ErrorReadingFDD`:** 4.5.5 b) e 4.9.5 d), "Invalid FOM module.". A 4.1.4 diz que a criação e o join "shall reject, issuing an exception, any entity that is not a compliant FOM module", o que inclui XML bem formado que não é módulo OMT, e não só XML ilegível.
+  - **`InconsistentFDD`:** 4.9.5 e), "Inconsistent FOM module.". A 4.9 diz que os módulos adicionais "shall not conflict with the current FDD"; a 4.1.4.1 aplica as regras de combinação também na criação e exige rejeição com exceção quando os módulos não podem ser combinados.
+
+  A TM-022 continua como está; esta entrada a substitui nesse ponto.
+- **Interpretação (divergência entre o texto e a API, decisão do desenvolvedor):** na criação, um conflito entre módulos é `InconsistentFDD`. Fundamentos:
+  - todas as variantes de `createFederationExecution` na API Java oficial, parte normativa da IEEE 1516.1-2010, declaram `InconsistentFDD`;
+  - a 4.1.4.1 aplica as regras de combinação na criação e exige rejeição com exceção;
+  - `ErrorReadingFDD` descreve um módulo inválido em si, não um conflito entre módulos válidos.
+
+  A ausência de "Inconsistent FOM module" na lista da 4.5.5 é tratada como omissão editorial. Verificação pela regra 2 na Sprint 3: criar federação com módulos conflitantes contra o Portico 3.0 real e comparar a exceção lançada.
+- **O que foi feito:**
+  - `pkg/crc/errors.go`: sentinelas `ErrFDDNotFound`, `ErrFDDInvalid` e `ErrFDDInconsistent`.
+  - `IngestFOMIntoFederation` (`pkg/crc/fom_service.go`) classifica na fronteira da ingestão:
+    - designador não resolvido ou arquivo que não abre: `ErrFDDNotFound` (o não resolvido continua reconhecível também como `os.ErrNotExist`);
+    - erro de um módulo já aberto: `fddParseError`, que dá `ErrFDDInconsistent` para os erros do OMT que indicam conflito (`ErrDuplicateClass`, `ErrDuplicateAttribute`, `ErrDuplicateInteraction`, `ErrDuplicateParameter`, `ErrInvalidParentClass`) e `ErrFDDInvalid` para qualquer outro.
+
+    O arquivo agora é lido com `os.ReadFile` e analisado com `ParseFOMXML`, para separar a abertura da análise sem heurística.
+  - `exceptionFor` passou a mapear os três sentinelas e deixou as heurísticas globais de `fs` e `xml` e o mapeamento direto dos erros do OMT. Fora da ingestão, esses erros não são erros de FDD. Os casos correspondentes de `TestExceptionFor_MapsEngineErrors` foram trocados: os erros crus de `fs`, `xml` e OMT passam a esperar `RTIinternalError`, e os sentinelas de FDD, as três exceções. Era a especificação aprovada na TM-022 corrigida por esta decisão, não um afrouxamento.
+- **Divergência encontrada (já existente, em quarentena pela 6.6):** o motor não detecta conflito da 4.1.4.1. Dois módulos com a mesma classe `A`, um com o atributo `x` e outro com `y`, são fundidos em silêncio, porque os `Ensure*` do OMT reaproveitam o que existe. O caso que eu supunha detectável (nome qualificado `B.A` colidindo com `A`) também é aceito: o motor resolve `B.A` como a `A` existente. Teste em quarentena: `pkg/crc/fom_conflict_pending_test.go`, `TestVAL4Pending_CreateWithConflictingFOMModules` (Cláusula 4.1.4.1 e 4.5.5; Destino Sprint 3). Hoje `InconsistentFDD` só é alcançada pelo teste unitário de `fddParseError`. O teste de ponta a ponta do join com módulo conflitante continua na Sprint 3 (TM-023).
+- **Cláusulas usadas:** IEEE 1516.1-2010 4.1.4, 4.1.4.1, 4.5, 4.5.5, 4.9, 4.9.5; API Java oficial (`RTIambassador.java`, throws de `createFederationExecution` e `joinFederationExecution`).
+- **Decisões pela regra 2:** uma, a ser verificada na Sprint 3 contra o Portico 3.0 (acima).
+- **Tamanho:** 36 linhas de produção adicionadas e 22 removidas (`errors.go`, `fom_service.go`, `native_exceptions.go`), dentro da estimativa de cerca de 60.
+- **Evidência:**
+  - **Red:** sem compilar e depois, com os sentinelas declarados, 9 testes falhando pelo motivo esperado (erro cru em vez do sentinela; `RTIinternalError` em vez da exceção de FDD).
+  - **Green:** `TestIngestFOM_ClassifiesFDDErrors` (inexistente, pasta, XML malformado em arquivo e inline, XML bem formado que não é OMT; módulo válido e módulo que só repete o FDD aceitos), `TestFDDParseError_Classification`, `TestIngestFOM_NotFoundKeepsErrNotExist`, `TestExceptionFor_FDDSentinels` e, de ponta a ponta, `TestVAL4Exceptions_CreateFederationExecution_FDD` (`ErrorReadingFDD` para XML bem formado que não é módulo OMT).
+  - **Quarentena:** o teste falha pelo motivo esperado (resposta de sucesso em vez de `InconsistentFDD`). `scripts\test-conformance-pending.bat`: 1 teste em quarentena, falhando como esperado, e 1 violação (6.6.2, ainda não citado na matriz), que some com a linha 4.5 proposta.
+  - **Suíte:** `scripts\test-all.bat` com código 0 (0 avisos do vet, 0 data races).
+  - **Cobertura:** `pkg/crc` de 1181/3527 (33,48%) para 1186/3528 (33,62%). Sem cobertura no bloco novo só a falha de `os.ReadFile` depois de o caminho resolver, que não tem reprodução portátil.
+- **Matriz e plano (textos aprovados pelo desenvolvedor):** a linha 4.5 da `CONFORMANCE-MATRIX.md` passou a citar `TestVAL4Pending_CreateWithConflictingFOMModules`, com o motor de ✅ para 🟡 (resumo do motor: 46/24/102/26/3). A Sprint 3 do `PLANO-HLA-EVOLVED.md` ganhou dois itens: a combinação de módulos da 4.1.4.1 no `create` e no `join`, com a verificação pela regra 2 contra o Portico 3.0; e as divergências da cláusula 4 das TM-022 e TM-023. Com a citação, `scripts	est-conformance-pending.bat` termina com 0 violações.
+
+## TM-025 · 29/11/2026 · T0.4.0.4 · Exceções da cláusula 5 no VAL4
+
+- **O que foi feito:** os 24 envios de `pkg/crc/native_dispatch_declaration.go` (8 serviços, 3 envios cada) passaram para `sendNativeException`. Em `pkg/crc/native_exceptions.go` entraram:
+  - as listas `throws*` de 5.2 a 5.9, conferidas com o `RTIambassador.java` oficial por `TestNativeThrows_MatchOfficialAPI`;
+  - os mapeamentos de objetos do FOM não definidos: `ErrClassNotFound` e `ErrObjectClassNotDefined` para `ObjectClassNotDefined`; `ErrAttributeNotFound` e `ErrAttributeNotDefined` para `AttributeNotDefined`; `ErrInteractionNotFound` e `ErrInteractionClassNotDefined` para `InteractionClassNotDefined`.
+- **Mapeamento por envio:**
+
+  | Situação (todos os 8 serviços) | Exceção |
+  | :--- | :--- |
+  | Sem join | `FederateNotExecutionMember` |
+  | Payload malformado | `RTIinternalError` |
+  | Erro do motor | `exceptionFor` com o throws do serviço |
+
+  Mensagens e serviços:
+  - Publish e Unpublish Object Class: `publishObjectClassAttributes` e `unpublishObjectClass` (a mensagem de unpublish leva atributos, mas o handler cancela a classe inteira);
+  - Subscribe Object Class Attrs: `subscribeObjectClassAttributes`, com a união das sobrecargas, que inclui `InvalidUpdateRateDesignator`;
+  - Unsubscribe Object Class: `unsubscribeObjectClass`;
+  - Publish, Unpublish, Subscribe e Unsubscribe Interaction Class: 5.4, 5.5, 5.8 e 5.9.
+- **Divergência encontrada (já existente, em quarentena pela 6.6, destino Sprint 4):** os cancelamentos 5.3, 5.5, 5.7 e 5.9 nunca rejeitam classe não definida, embora o throws declare `ObjectClassNotDefined` ou `InteractionClassNotDefined`. O `InterestMatcher` não valida a classe (`pkg/crc/core/interest_matcher.go:105`, `:168`, `:228` e `:361`) e responde sucesso. Testes em `pkg/crc/native_dm_pending_test.go`: `TestVAL4Pending_UnpublishObjectClass_Undefined`, `TestVAL4Pending_UnpublishInteractionClass_Undefined`, `TestVAL4Pending_UnsubscribeObjectClass_Undefined`, `TestVAL4Pending_UnsubscribeInteractionClass_Undefined`.
+- **Cláusulas usadas:** IEEE 1516.1-2010 5.2 a 5.9 (API Java oficial, `RTIambassador.java`, throws).
+- **Decisões pela regra 2:** nenhuma.
+- **Interpretações:** nenhuma.
+- **Tamanho:** 52 linhas de produção em `native_exceptions.go` (listas e mapeamentos) e 24 linhas alteradas no handler, dentro da estimativa de cerca de 110.
+- **Evidência:**
+  - **Red:** sem compilar e depois, com as listas declaradas, os 8 testes `TestVAL4Exceptions_*` da cláusula 5 falhando com o código 403.
+  - **Green:** 8 testes de ponta a ponta contra o CRC real (`TestVAL4Exceptions_PublishObjectClassAttributes`, `_UnpublishObjectClass`, `_PublishInteractionClass`, `_UnpublishInteractionClass`, `_SubscribeObjectClassAttributes`, `_UnsubscribeObjectClass`, `_SubscribeInteractionClass`, `_UnsubscribeInteractionClass`), que cobrem sem join, payload malformado, classe e atributo não definidos e o sucesso; 8 listas novas em `TestNativeThrows_MatchOfficialAPI`; 6 casos novos em `TestExceptionFor_MapsEngineErrors`.
+  - **Mutação:** passar a lista da 5.8 no envio da 5.6 faz `TestVAL4Exceptions_SubscribeObjectClassAttributes` falhar; o arquivo foi restaurado.
+  - **Quarentena:** os 4 testes novos falham pelo motivo esperado (resposta de sucesso).
+  - **Suíte:** `scripts\test-all.bat` com código 0 (0 avisos do vet, 0 data races).
+  - **Cobertura:** `pkg/crc` de 1186/3528 (33,62%) para 1294/3528 (36,68%).
+- **Matriz (texto aprovado pelo desenvolvedor):** as linhas 5.3, 5.5, 5.7 e 5.9 da `CONFORMANCE-MATRIX.md` passaram a citar os quatro testes em quarentena, com o motor de ✅ para 🟡 (resumo do motor: 42/28/102/26/3). Com a citação, `scripts	est-conformance-pending.bat` termina com 0 violações.
+- **Plano (texto aprovado pelo desenvolvedor):** a Sprint 4 do `PLANO-HLA-EVOLVED.md` ganhou o item de validar a classe nos cancelamentos 5.3, 5.5, 5.7 e 5.9, rejeitando classe não definida com `ObjectClassNotDefined` ou `InteractionClassNotDefined` e tirando da quarentena os quatro testes de `pkg/crc/native_dm_pending_test.go`.
+
+## TM-026 · 29/11/2026 · T0.4.0.5 · Exceções dos objetos (cláusula 6) e de parte do ownership (cláusula 7) no VAL4
+
+- **O que foi feito:** os 27 envios de `pkg/crc/native_dispatch_object.go` passaram para `sendNativeException`. O arquivo trata 4 serviços da cláusula 6 (6.8, 6.10, 6.12 e 6.14) e 3 da cláusula 7 (7.2, 7.8 e 7.17); como a decomposição da T0.4.0 é por arquivo, os de ownership entraram aqui.
+- **Em `pkg/crc/native_exceptions.go`:**
+  - o tipo `errException`;
+  - `exceptionForService(err, local, declared...)`, que consulta os mapeamentos próprios do serviço antes dos globais;
+  - 7 listas `throws*`, conferidas com o oficial;
+  - mapeamentos globais novos: `ErrObjectInstanceNotKnown` para `ObjectInstanceNotKnown`; `ErrDeletePrivilegeNotHeld` para `DeletePrivilegeNotHeld`; `ErrObjectInstanceNameNotUnique` e `common.ErrObjectInstanceNameInUse` para `ObjectInstanceNameInUse`; `core.ErrNotAttributeOwner` e `common.ErrAttributeNotOwned` para `AttributeNotOwned`.
+- **Interpretação ("não publicado" depende do serviço):** `core.ErrNotPublished` é o mesmo erro do motor em três serviços.
+  - 6.8: `ObjectClassNotPublished`.
+  - 6.12: `InteractionClassNotPublished`.
+  - 6.10: `AttributeNotOwned`. A 6.10 não declara "não publicado", e um federado só pode possuir atributo que publica, então atualizar atributo não publicado é atualizar atributo não possuído.
+
+  Sem mapeamento local, `core.ErrNotPublished` vira `RTIinternalError`. `ErrMerkleRootMismatch`, detalhe interno do VAL4, também vira `RTIinternalError`.
+- **Mudança de lógica no handler da 6.8:** a classe 0 deixou de ser tratada como payload malformado (`RTIinternalError`) e passou a ser `ObjectClassNotDefined`, como qualquer classe não definida.
+- **Mapeamento por envio:**
+
+  | Situação | Exceção |
+  | :--- | :--- |
+  | Sem join (os 7 serviços) | `FederateNotExecutionMember` |
+  | Payload malformado (os 7 serviços) | `RTIinternalError` |
+  | 6.8 classe 0 ou não definida | `ObjectClassNotDefined` |
+  | 6.8 classe não publicada | `ObjectClassNotPublished` |
+  | 6.14 objeto desconhecido | `ObjectInstanceNotKnown` |
+  | 6.14 sem privilégio de exclusão | `DeletePrivilegeNotHeld` |
+  | 6.10 objeto desconhecido | `ObjectInstanceNotKnown` |
+  | 6.10 atributo de outro federado | `AttributeNotOwned` |
+  | 6.12 classe não definida | `InteractionClassNotDefined` |
+  | 6.12 classe não publicada | `InteractionClassNotPublished` |
+  | 7.2 atributo de outro federado | `AttributeNotOwned` |
+  | 7.8 atributo já possuído por outro | `RTIinternalError` (ver divergências) |
+  | 7.17 falha ao montar a resposta | `RTIinternalError` |
+
+- **Troca de teste aprovada (regras comuns da T0.4.0):** `pkg/crc/error_handling_test.go:117` passou a esperar `ObjectInstanceNotKnown` (88) em vez de 404 na atualização de objeto desconhecido, sem afrouxar a asserção.
+- **Divergências encontradas (já existentes, em quarentena pela 6.6, em `pkg/crc/native_object_pending_test.go`), confirmadas uma a uma rodando o teste:**
+
+  | Serviço | Norma (throws) | CRC hoje | Teste | Destino |
+  | :--- | :--- | :--- | :--- | :--- |
+  | 6.8 com nome não reservado | `ObjectInstanceNameNotReserved` | aceita o nome (`pkg/crc/models.go:352`) | `TestVAL4Pending_RegisterObjectInstance_NameNotReserved` | Sprint 4 |
+  | 6.10 com atributo não definido | `AttributeNotDefined` | `AttributeNotOwned` (`pkg/crc/domain_service.go:228`) | `TestVAL4Pending_UpdateAttributeValues_AttributeNotDefined` | Sprint 4 |
+  | 6.12 com parâmetro não definido | `InteractionParameterNotDefined` | aceita (`pkg/crc/domain_service.go:383`) | `TestVAL4Pending_SendInteraction_ParameterNotDefined` | Sprint 4 |
+  | 7.2 com objeto desconhecido | `ObjectInstanceNotKnown` | `AttributeNotOwned` (`pkg/crc/core/ownership.go:94`) | `TestVAL4Pending_UnconditionalDivestiture_ObjectNotKnown` | Sprint 7 |
+  | 7.8 com objeto desconhecido | `ObjectInstanceNotKnown` | aceita (`pkg/crc/core/ownership.go:116`) | `TestVAL4Pending_AttributeOwnershipAcquisition_ObjectNotKnown` | Sprint 7 |
+  | 7.17 com objeto desconhecido | `ObjectInstanceNotKnown` | responde `AttributeOwnershipResponse` (`pkg/crc/core/ownership.go:144`) | `TestVAL4Pending_QueryAttributeOwnership_ObjectNotKnown` | Sprint 7 |
+
+  Também divergente, sem teste de quarentena: na 7.8, atributo já possuído por outro federado devolve erro (`core.ErrAttributeAlreadyOwned`, hoje `RTIinternalError`). A norma não declara exceção para esse caso: a aquisição negocia com o dono por callbacks, a negociação completa da Sprint 7.
+- **Cláusulas usadas:** IEEE 1516.1-2010 6.8, 6.10, 6.12, 6.14, 7.2, 7.8 e 7.17 (API Java oficial, `RTIambassador.java`, throws).
+- **Decisões pela regra 2:** nenhuma.
+- **Tamanho:** cerca de 108 linhas de produção (80 adicionadas e 3 removidas em `native_exceptions.go`; 31 adicionadas e 53 removidas no handler, que ficou menor), dentro da estimativa de cerca de 120.
+- **Evidência:**
+  - **Red:** sem compilar e depois, com as listas e os mapeamentos declarados, os 7 testes `TestVAL4Exceptions_*` novos falhando com o código 403.
+  - **Correção de teste durante o Green:** o caso de "objeto desconhecido" de `TestExceptionForService_LocalMappings` foi limitado à 6.10, porque a 6.12 não declara `ObjectInstanceNotKnown`. Era teste novo desta tarefa, ainda não aprovado.
+  - **Green:** 7 testes de ponta a ponta contra o CRC real, com FOM inline (classe `A` com `x` e `y`, interação `I` com `p`) e dois federados (`TestVAL4Exceptions_RegisterObjectInstance`, `_DeleteObjectInstance`, `_UpdateAttributeValues`, `_SendInteraction`, `_UnconditionalAttributeOwnershipDivestiture`, `_AttributeOwnershipAcquisition`, `_QueryAttributeOwnership`); 7 listas novas em `TestNativeThrows_MatchOfficialAPI`; 10 casos novos em `TestExceptionFor_MapsEngineErrors`; `TestExceptionForService_LocalMappings`.
+  - **Mutação:** passar o mapeamento local da 6.8 no envio da 6.12 faz `TestVAL4Exceptions_SendInteraction` falhar; o arquivo foi restaurado.
+  - **Quarentena:** os 6 testes novos falham pelo motivo esperado.
+  - **Suíte:** `scripts\test-all.bat` com código 0 (0 avisos do vet, 0 data races).
+  - **Cobertura:** `pkg/crc` de 1294/3528 (36,68%) para 1411/3518 (40,11%).
+- **Matriz e plano (textos aprovados pelo desenvolvedor):** as linhas 6.8, 6.10, 6.12, 7.2, 7.8 e 7.17 da `CONFORMANCE-MATRIX.md` passaram a citar os seis testes em quarentena, com o motor de ✅ para 🟡 (resumo do motor: 36/34/102/26/3). A Sprint 4 do `PLANO-HLA-EVOLVED.md` ganhou o item de validação de 6.8, 6.10 e 6.12, e a Sprint 7, o de objeto desconhecido em 7.2, 7.8 e 7.17 e da negociação na 7.8. Com a citação, `scripts	est-conformance-pending.bat` termina com 0 violações.

@@ -1,0 +1,201 @@
+package crc
+
+// Respostas de erro do VAL4 nos serviços da cláusula 4 e nos erros de protocolo (T0.4.0.3, TM-020):
+// cada envio leva a exceção da norma declarada no throws do serviço, ou RTIinternalError.
+
+import (
+	"io"
+	"net"
+	"testing"
+	"time"
+
+	"github.com/icemagno/valhalla/pkg/common"
+)
+
+type val4TestConn struct {
+	t      *testing.T
+	conn   net.Conn
+	sess   *NativeSession
+	nextID uint16
+}
+
+func newVAL4TestServer(t *testing.T) *Server {
+	t.Helper()
+	srv := NewServer("127.0.0.1:0")
+	if err := srv.Start(); err != nil {
+		t.Fatalf("Server.Start: %v", err)
+	}
+	t.Cleanup(func() { _ = srv.Stop() })
+	return srv
+}
+
+func dialVAL4Test(t *testing.T, srv *Server) *val4TestConn {
+	t.Helper()
+	conn, err := net.Dial("tcp", srv.Addr().String())
+	if err != nil {
+		t.Fatalf("Dial: %v", err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	if _, err := conn.Write([]byte("VAL4")); err != nil {
+		t.Fatalf("preâmbulo: %v", err)
+	}
+	return &val4TestConn{t: t, conn: conn, sess: NewNativeSession(conn), nextID: 100}
+}
+
+// request envia uma mensagem e devolve a resposta com o mesmo ReqID, ignorando notificações (ReqID 0).
+func (c *val4TestConn) request(msgType, flags uint8, payload []byte) (NativeHeader, []byte) {
+	c.t.Helper()
+	c.nextID++
+	reqID := c.nextID
+	hdr := NativeHeader{Magic: NativeHeaderMagic, Version: NativeProtocolVer, Flags: flags, MsgType: msgType, ReqID: reqID}
+	if err := c.sess.SendMessage(hdr, payload); err != nil {
+		c.t.Fatalf("envio do tipo %d: %v", msgType, err)
+	}
+	_ = c.conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	defer func() { _ = c.conn.SetReadDeadline(time.Time{}) }()
+	for {
+		resp, err := ReadNativeHeader(c.conn)
+		if err != nil {
+			c.t.Fatalf("resposta ao tipo %d: %v", msgType, err)
+		}
+		body := make([]byte, resp.PayloadLen)
+		if _, err := io.ReadFull(c.conn, body); err != nil {
+			c.t.Fatalf("payload da resposta ao tipo %d: %v", msgType, err)
+		}
+		if resp.ReqID == reqID {
+			return resp, body
+		}
+	}
+}
+
+func (c *val4TestConn) expectException(clause string, msgType, flags uint8, payload []byte, want common.ExceptionCode) {
+	c.t.Helper()
+	hdr, body := c.request(msgType, flags, payload)
+	if hdr.MsgType != NativeMsgError {
+		c.t.Fatalf("%s: tipo de resposta %d, esperado erro (%d) com %s", clause, hdr.MsgType, NativeMsgError, want.Name())
+	}
+	var resp common.ErrorResponsePayload
+	if err := resp.UnmarshalBinary(body); err != nil {
+		c.t.Fatalf("%s: payload de erro: %v", clause, err)
+	}
+	if resp.ErrorCode != want {
+		c.t.Fatalf("%s: exceção %d (%q), esperado %d (%s); mensagem %q",
+			clause, resp.ErrorCode, resp.ErrorCode.Name(), want, want.Name(), resp.Message)
+	}
+}
+
+func (c *val4TestConn) expectType(clause string, msgType uint8, payload []byte, want uint8) {
+	c.t.Helper()
+	if hdr, _ := c.request(msgType, common.FlagNativeSSZ, payload); hdr.MsgType != want {
+		c.t.Fatalf("%s: tipo de resposta %d, esperado %d", clause, hdr.MsgType, want)
+	}
+}
+
+func mustMarshal(t *testing.T, m interface{ MarshalBinary() ([]byte, error) }) []byte {
+	t.Helper()
+	b, err := m.MarshalBinary()
+	if err != nil {
+		t.Fatalf("MarshalBinary: %v", err)
+	}
+	return b
+}
+
+func (c *val4TestConn) createAndJoin(federation, federate string) {
+	c.t.Helper()
+	c.expectType("4.5", NativeMsgCreateFederation, mustMarshal(c.t, common.FederationExecutionPayload{FederationName: federation}), NativeMsgSuccessOK)
+	c.expectType("4.9", NativeMsgJoin, mustMarshal(c.t, common.JoinFederationPayload{FederateName: federate, FederateType: "t", FederationName: federation}), NativeMsgJoinSuccess)
+}
+
+var malformedPayload = []byte{0xFF}
+
+// Decisão I-2: erros de protocolo (bit de PQC, tipo desconhecido) viram RTIinternalError.
+func TestVAL4Exceptions_ProtocolErrors(t *testing.T) {
+	c := dialVAL4Test(t, newVAL4TestServer(t))
+	c.expectException("I-2 PQC", NativeMsgCreateFederation, common.FlagNativePQC, nil, common.ExcRTIinternalError)
+	c.expectException("I-2 tipo desconhecido", 0xEE, common.FlagNativeSSZ, nil, common.ExcRTIinternalError)
+}
+
+// Cláusula: IEEE 1516.1-2010 4.5 (Create Federation Execution).
+func TestVAL4Exceptions_CreateFederationExecution(t *testing.T) {
+	c := dialVAL4Test(t, newVAL4TestServer(t))
+	c.expectException("4.5 payload malformado", NativeMsgCreateFederation, common.FlagNativeSSZ, malformedPayload, common.ExcRTIinternalError)
+	c.expectException("4.5 nome vazio", NativeMsgCreateFederation, common.FlagNativeSSZ,
+		mustMarshal(t, common.FederationExecutionPayload{}), common.ExcRTIinternalError)
+	ok := mustMarshal(t, common.FederationExecutionPayload{FederationName: "Clause4Create"})
+	c.expectType("4.5", NativeMsgCreateFederation, ok, NativeMsgSuccessOK)
+	c.expectException("4.5 já existe", NativeMsgCreateFederation, common.FlagNativeSSZ, ok, common.ExcFederationExecutionAlreadyExists)
+	c.expectException("4.5 FDD inexistente", NativeMsgCreateFederation, common.FlagNativeSSZ,
+		mustMarshal(t, common.FederationExecutionPayload{FederationName: "Clause4NoFDD", FOMModules: []string{"nao-existe-fdd-t0403.xml"}}),
+		common.ExcCouldNotOpenFDD)
+	c.expectException("4.5 FDD malformado", NativeMsgCreateFederation, common.FlagNativeSSZ,
+		mustMarshal(t, common.FederationExecutionPayload{FederationName: "Clause4BadFDD", FOMModules: []string{"<objectModel><objects>"}}),
+		common.ExcErrorReadingFDD)
+	// Nenhuma das falhas acima criou a federação.
+	c.expectException("4.6 depois de FDD inválido", NativeMsgDestroyFederation, common.FlagNativeSSZ,
+		mustMarshal(t, common.FederationExecutionPayload{FederationName: "Clause4BadFDD"}), common.ExcFederationExecutionDoesNotExist)
+}
+
+// Cláusula: IEEE 1516.1-2010 4.6 (Destroy Federation Execution).
+func TestVAL4Exceptions_DestroyFederationExecution(t *testing.T) {
+	srv := newVAL4TestServer(t)
+	c := dialVAL4Test(t, srv)
+	c.expectException("4.6 payload malformado", NativeMsgDestroyFederation, common.FlagNativeSSZ, malformedPayload, common.ExcRTIinternalError)
+	c.expectException("4.6 nome vazio", NativeMsgDestroyFederation, common.FlagNativeSSZ,
+		mustMarshal(t, common.FederationExecutionPayload{}), common.ExcRTIinternalError)
+	c.expectException("4.6 não existe", NativeMsgDestroyFederation, common.FlagNativeSSZ,
+		mustMarshal(t, common.FederationExecutionPayload{FederationName: "Clause4Nope"}), common.ExcFederationExecutionDoesNotExist)
+	c.createAndJoin("Clause4Destroy", "Joined")
+	other := dialVAL4Test(t, srv)
+	other.expectException("4.6 federados presentes", NativeMsgDestroyFederation, common.FlagNativeSSZ,
+		mustMarshal(t, common.FederationExecutionPayload{FederationName: "Clause4Destroy"}), common.ExcFederatesCurrentlyJoined)
+}
+
+// Cláusula: IEEE 1516.1-2010 4.9 (Join Federation Execution).
+func TestVAL4Exceptions_JoinFederationExecution(t *testing.T) {
+	srv := newVAL4TestServer(t)
+	c := dialVAL4Test(t, srv)
+	c.expectException("4.9 payload malformado", NativeMsgJoin, common.FlagNativeSSZ, malformedPayload, common.ExcRTIinternalError)
+	c.expectException("4.9 nome do federado vazio", NativeMsgJoin, common.FlagNativeSSZ,
+		mustMarshal(t, common.JoinFederationPayload{FederateType: "t", FederationName: "X"}), common.ExcRTIinternalError)
+	c.expectException("4.9 federação não existe", NativeMsgJoin, common.FlagNativeSSZ,
+		mustMarshal(t, common.JoinFederationPayload{FederateName: "A", FederateType: "t", FederationName: "Clause4Nope"}),
+		common.ExcFederationExecutionDoesNotExist)
+	c.createAndJoin("Clause4Join", "A")
+	c.expectException("4.9 já membro", NativeMsgJoin, common.FlagNativeSSZ,
+		mustMarshal(t, common.JoinFederationPayload{FederateName: "B", FederateType: "t", FederationName: "Clause4Join"}),
+		common.ExcFederateAlreadyExecutionMember)
+	other := dialVAL4Test(t, srv)
+	other.expectException("4.9 nome em uso", NativeMsgJoin, common.FlagNativeSSZ,
+		mustMarshal(t, common.JoinFederationPayload{FederateName: "A", FederateType: "t", FederationName: "Clause4Join"}),
+		common.ExcFederateNameAlreadyInUse)
+}
+
+// Cláusula: IEEE 1516.1-2010 4.11 (Register Federation Synchronization Point).
+func TestVAL4Exceptions_RegisterFederationSynchronizationPoint(t *testing.T) {
+	c := dialVAL4Test(t, newVAL4TestServer(t))
+	label := mustMarshal(t, common.RegisterSyncPointPayload{Label: "P1"})
+	c.expectException("4.11 não membro", NativeMsgRegisterSyncPoint, common.FlagNativeSSZ, label, common.ExcFederateNotExecutionMember)
+	c.createAndJoin("Clause4Reg", "A")
+	c.expectException("4.11 payload malformado", NativeMsgRegisterSyncPoint, common.FlagNativeSSZ, malformedPayload, common.ExcRTIinternalError)
+	c.expectException("4.11 rótulo vazio", NativeMsgRegisterSyncPoint, common.FlagNativeSSZ,
+		mustMarshal(t, common.RegisterSyncPointPayload{}), common.ExcRTIinternalError)
+	c.expectType("4.11", NativeMsgRegisterSyncPoint, label, NativeMsgSuccessOK)
+	// Rótulo repetido: a norma não declara exceção (o resultado vem pelo callback 4.12); sem exceção
+	// declarada adequada, RTIinternalError (TM-022).
+	c.expectException("4.11 rótulo repetido", NativeMsgRegisterSyncPoint, common.FlagNativeSSZ, label, common.ExcRTIinternalError)
+}
+
+// Cláusula: IEEE 1516.1-2010 4.14 (Synchronization Point Achieved).
+func TestVAL4Exceptions_SynchronizationPointAchieved(t *testing.T) {
+	c := dialVAL4Test(t, newVAL4TestServer(t))
+	label := mustMarshal(t, common.SyncPointLabelPayload{Label: "P1"})
+	c.expectException("4.14 não membro", NativeMsgAchieveSyncPoint, common.FlagNativeSSZ, label, common.ExcFederateNotExecutionMember)
+	c.createAndJoin("Clause4Achieve", "A")
+	c.expectException("4.14 payload malformado", NativeMsgAchieveSyncPoint, common.FlagNativeSSZ, malformedPayload, common.ExcRTIinternalError)
+	c.expectException("4.14 rótulo vazio", NativeMsgAchieveSyncPoint, common.FlagNativeSSZ,
+		mustMarshal(t, common.SyncPointLabelPayload{}), common.ExcRTIinternalError)
+	c.expectException("4.14 rótulo não anunciado", NativeMsgAchieveSyncPoint, common.FlagNativeSSZ, label,
+		common.ExcSynchronizationPointLabelNotAnnounced)
+	c.expectType("4.11", NativeMsgRegisterSyncPoint, mustMarshal(t, common.RegisterSyncPointPayload{Label: "P1"}), NativeMsgSuccessOK)
+	c.expectType("4.14", NativeMsgAchieveSyncPoint, label, NativeMsgSuccessOK)
+}

@@ -1,0 +1,243 @@
+// Command exccodes gera a tabela de códigos de exceção do VAL4 (pkg/common/hla_exceptions_gen.go) a
+// partir das exceções oficiais da IEEE 1516.1-2010 (API Java, pacote hla.rti1516e.exceptions).
+// Ferramenta interna de desenvolvimento: nunca faz parte de nenhum binário distribuído (garantido
+// pelos testes de scripts/tools/distguard). Decisão T0.4.0 da Sprint 0 (TECHNICAL-MEMORY.md, TM-020).
+//
+// Uso (a partir da raiz do repositório):
+//
+//	go generate ./pkg/common                 (forma normal; chama esta ferramenta)
+//	go run ./scripts/tools/exccodes          (gera o arquivo)
+//	go run ./scripts/tools/exccodes -check   (só confere; código 1 se o arquivo estiver desatualizado)
+//
+// Opções:
+//
+//	-root   raiz do módulo (padrão: diretório atual)
+//	-check  não escreve; compara o arquivo versionado com o que seria gerado
+//
+// Regras:
+//   - Cada arquivo .java da pasta oficial declara exatamente uma classe pública com o nome do arquivo,
+//     que estende RTIexception (a própria RTIexception estende Exception). Qualquer outra forma é erro.
+//   - Códigos da 1516-2010 na faixa 1 a 999: de 1 a N, em ordem alfabética do nome da classe; 0 é
+//     "sem exceção". A faixa a partir de 1001 é reservada para a tabela da 1516-2025.
+//   - Saída determinística, formatada por go/format.
+//
+// Código de saída: 0 ok; 1 arquivo desatualizado (-check); 2 erro de operação.
+package main
+
+import (
+	"bytes"
+	"errors"
+	"flag"
+	"fmt"
+	"go/format"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+)
+
+const (
+	// OfficialDir é a pasta oficial das exceções, relativa à raiz do módulo.
+	OfficialDir = "docs/1516.1-2010_downloads/IEEE1516-2010_Java_API/java/src/hla/rti1516e/exceptions"
+	// GeneratedFile é o arquivo gerado, relativo à raiz do módulo.
+	GeneratedFile = "pkg/common/hla_exceptions_gen.go"
+
+	rootException = "RTIexception"
+	rootBase      = "Exception"
+	maxCode2010   = 999
+)
+
+var (
+	classDeclRe = regexp.MustCompile(`(?m)^\s*public\s+(?:final\s+)?class\s+(\w+)\s+extends\s+(\w+)`)
+	goIdentRe   = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]*$`)
+)
+
+// ReadExceptions lê a pasta oficial e devolve os nomes das exceções em ordem alfabética. Subpastas e
+// arquivos que não são .java são ignorados; qualquer .java fora do padrão é erro.
+func ReadExceptions(dir string) ([]string, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, fmt.Errorf("pasta de exceções %s: %w", dir, err)
+	}
+	var names []string
+	foundRoot := false
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".java") {
+			continue
+		}
+		file := e.Name()
+		want := strings.TrimSuffix(file, ".java")
+		data, err := os.ReadFile(filepath.Join(dir, file))
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", file, err)
+		}
+		decls := classDeclRe.FindAllStringSubmatch(stripComments(string(data)), -1)
+		switch {
+		case len(decls) == 0:
+			return nil, fmt.Errorf("%s: nenhuma declaração 'public class %s extends …'", file, want)
+		case len(decls) > 1:
+			return nil, fmt.Errorf("%s: mais de uma declaração de classe pública", file)
+		}
+		name, base := decls[0][1], decls[0][2]
+		if name != want {
+			return nil, fmt.Errorf("%s: declara a classe %s, esperado %s", file, name, want)
+		}
+		wantBase := rootException
+		if name == rootException {
+			wantBase = rootBase
+			foundRoot = true
+		}
+		if base != wantBase {
+			return nil, fmt.Errorf("%s: %s estende %s, esperado %s", file, name, base, wantBase)
+		}
+		names = append(names, name)
+	}
+	if len(names) == 0 {
+		return nil, fmt.Errorf("pasta %s: nenhuma exceção encontrada", dir)
+	}
+	if !foundRoot {
+		return nil, fmt.Errorf("pasta %s: %s.java ausente", dir, rootException)
+	}
+	sort.Strings(names)
+	return names, nil
+}
+
+// stripComments remove comentários /* */ e // para que a palavra "class" num comentário não conte.
+func stripComments(src string) string {
+	var b strings.Builder
+	for i := 0; i < len(src); {
+		switch {
+		case strings.HasPrefix(src[i:], "/*"):
+			end := strings.Index(src[i+2:], "*/")
+			if end < 0 {
+				return b.String()
+			}
+			i += end + 4
+		case strings.HasPrefix(src[i:], "//"):
+			end := strings.IndexByte(src[i:], '\n')
+			if end < 0 {
+				return b.String()
+			}
+			i += end
+		default:
+			b.WriteByte(src[i])
+			i++
+		}
+	}
+	return b.String()
+}
+
+// Generate produz o arquivo Go da tabela. sourceDir aparece no cabeçalho (caminho com barras).
+func Generate(names []string, sourceDir string) ([]byte, error) {
+	sorted := append([]string(nil), names...)
+	sort.Strings(sorted)
+	for i, n := range sorted {
+		if !goIdentRe.MatchString(n) {
+			return nil, fmt.Errorf("nome de exceção inválido: %q", n)
+		}
+		if i > 0 && sorted[i-1] == n {
+			return nil, fmt.Errorf("exceção duplicada: %s", n)
+		}
+	}
+	if len(sorted) > maxCode2010 {
+		return nil, fmt.Errorf("%d exceções excedem a faixa da 1516-2010 (1 a %d)", len(sorted), maxCode2010)
+	}
+
+	var b bytes.Buffer
+	fmt.Fprintf(&b, "// Code generated by scripts/tools/exccodes from %s; DO NOT EDIT.\n\n", sourceDir)
+	b.WriteString("package common\n\n")
+	b.WriteString(`// ExceptionCode identifica, no VAL4, uma única exceção da norma. O código vai no campo ErrorCode do
+// ErrorResponsePayload; o texto da mensagem é só diagnóstico.
+//
+// Faixas (decisão T0.4.0, I-1):
+//   - 0: sem exceção (nunca enviado como erro);
+//   - 1 a 999: IEEE 1516.1-2010 (HLA Evolved), de 1 a N em ordem alfabética do nome da classe;
+//   - a partir de 1001: reservado para a IEEE 1516.1-2025 (HLA-4).
+type ExceptionCode uint16
+
+// Faixas de códigos.
+const (
+	ExceptionNone      ExceptionCode = 0
+	Exception2010First ExceptionCode = 1
+	Exception2010Last  ExceptionCode = 999
+	Exception2025First ExceptionCode = 1001
+)
+
+// Códigos das exceções da IEEE 1516.1-2010 (hla.rti1516e.exceptions).
+const (
+`)
+	for i, n := range sorted {
+		fmt.Fprintf(&b, "\tExc%s ExceptionCode = %d\n", n, i+1)
+	}
+	b.WriteString(")\n\n")
+	fmt.Fprintf(&b, "// exception2010Count é o número de exceções da IEEE 1516.1-2010.\nconst exception2010Count = %d\n\n", len(sorted))
+	b.WriteString("// exception2010Names associa cada código (índice) ao nome da classe oficial.\nvar exception2010Names = [exception2010Count + 1]string{\n")
+	for i, n := range sorted {
+		fmt.Fprintf(&b, "\t%d: %q,\n", i+1, n)
+	}
+	b.WriteString("}\n")
+
+	out, err := format.Source(b.Bytes())
+	if err != nil {
+		return nil, fmt.Errorf("formatando o arquivo gerado: %w", err)
+	}
+	return out, nil
+}
+
+func normalizeEOL(b []byte) []byte {
+	return bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n"))
+}
+
+func run(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("exccodes", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	root := fs.String("root", ".", "raiz do módulo")
+	check := fs.Bool("check", false, "só confere se o arquivo gerado está atualizado")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if fs.NArg() != 0 {
+		fmt.Fprintf(stderr, "exccodes: argumentos inesperados: %v\n", fs.Args())
+		return 2
+	}
+	names, err := ReadExceptions(filepath.Join(*root, filepath.FromSlash(OfficialDir)))
+	if err != nil {
+		fmt.Fprintf(stderr, "exccodes: %v\n", err)
+		return 2
+	}
+	out, err := Generate(names, OfficialDir)
+	if err != nil {
+		fmt.Fprintf(stderr, "exccodes: %v\n", err)
+		return 2
+	}
+	target := filepath.Join(*root, filepath.FromSlash(GeneratedFile))
+	if *check {
+		cur, err := os.ReadFile(target)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			fmt.Fprintf(stderr, "exccodes: %v\n", err)
+			return 2
+		}
+		if !bytes.Equal(normalizeEOL(cur), out) {
+			fmt.Fprintf(stderr, "exccodes: %s desatualizado; rode go generate ./pkg/common\n", GeneratedFile)
+			return 1
+		}
+		if _, err := fmt.Fprintf(stdout, "exccodes: %s atualizado (%d exceções)\n", GeneratedFile, len(names)); err != nil {
+			return 2
+		}
+		return 0
+	}
+	if err := os.WriteFile(target, out, 0o644); err != nil {
+		fmt.Fprintf(stderr, "exccodes: %v\n", err)
+		return 2
+	}
+	if _, err := fmt.Fprintf(stdout, "exccodes: %s gerado (%d exceções)\n", GeneratedFile, len(names)); err != nil {
+		return 2
+	}
+	return 0
+}
+
+func main() {
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+}

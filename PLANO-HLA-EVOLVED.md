@@ -1,0 +1,318 @@
+# Plano de trabalho: Valhalla 100% aderente ao HLA Evolved (IEEE 1516-2010)
+
+> Documento de passagem de contexto para o assistente que vai executar o trabalho.
+> Leia antes, nesta ordem: `gemini.md` (diretiva obrigatória), este plano (em especial a seção 6, protocolo de execução), `CONFORMANCE-MATRIX.md`.
+>
+> **Norma no repositório:**
+> - Textos normativos (consultar por seção, nunca ler inteiros; extrair páginas com `pdftotext -f <página> -l <página>`; só as capas saem ilegíveis):
+>   - `docs/IEEE-Std-1516-1-2010.pdf`: Federate Interface Specification (378 páginas): semântica de todos os serviços, callbacks e do MOM
+>   - `docs/IEEE-Std-1516-2-2010.pdf`: Object Model Template (112 páginas): estrutura e fusão de FOMs, tipos de dados e regras de codificação
+> - Arquivos oficiais em `docs/1516.2-2010_downloads/`: esquemas `IEEE1516-OMT-2010.xsd` e `IEEE1516-DIF-2010.xsd`, FOM e SOM de exemplo (Restaurant)
+> - Arquivos oficiais em `docs/1516.1-2010_downloads/`:
+>   - `IEEE1516-2010_Java_API/java/src/hla/rti1516e/`: API Java oficial (150 serviços, 51 callbacks; pacotes `encoding`, `time`, `exceptions`)
+>   - `IEEE1516-2010_C++_API/cpp/src/RTI/`: headers C++ oficiais
+>   - `HLAstandardMIM.xml`: modelo do MOM
+>   - `IEEE1516-FDD-2010.xsd`: esquema do FDD
+>   - `hla1516e.wsdl`: API de Web Services da norma
+>
+> Quando a semântica de um serviço não puder ser deduzida das interfaces nem do texto, perguntar ao desenvolvedor.
+
+---
+
+## 1. Ponto de partida (29/11/2026)
+
+- **Existe:** o CRC (`cmd/valhalla-crc`, `pkg/crc`, `pkg/crc/core`, `pkg/crc/portico`), com motor próprio (Euler Tour, bitsets, Morton, Merkle/SSZ, gerenciador de tempo, ownership incondicional), protocolo nativo VAL4 com serializador SSZ, gateway Portico (JOS) e gateway Web em JSON. Pacotes de apoio: `pkg/common`, `pkg/logger`, `pkg/metamodel` (parser de FOM modular de 2010).
+- **Não existe:** LRC e SDKs. Foram removidos e serão reconstruídos. A versão antiga, os documentos antigos e os testes de integração que usavam o LRC antigo estão no commit `55bc12d`.
+- **Cobertura do CRC hoje:** cerca de 50 dos 201 serviços e callbacks da norma (ver `CONFORMANCE-MATRIX.md`). Nada do MOM.
+
+## 2. Regra de precedência (decisão do desenvolvedor)
+
+1. **A norma manda.** Nesta fase, IEEE 1516-2010, 1516.1-2010 e 1516.2-2010 (HLA Evolved). O Valhalla deve ser 100% aderente em toda interface vista pelo federado: pacotes, classes, métodos, assinaturas, tipos, exceções e semântica.
+2. **Onde a norma for omissa**, seguir a prática dos principais fabricantes de RTI (por exemplo, Pitch e MAK). Cada decisão tomada por esta regra é registrada no `TECHNICAL-MEMORY.md`, com a lacuna da norma e a fonte da prática.
+3. **Só depois disso** vale a preferência do Valhalla, e apenas dentro do motor do CRC.
+
+Consequências:
+- **Somente a API do HLA Evolved** (`hla.rti1516e` em Java, headers `RTI/` em C++) nesta fase. O HLA-4 é a fase seguinte (seção 9).
+- **Nada proprietário visível ao federado:** nenhum método, sobrecarga, parâmetro, tipo, pacote auxiliar ou "extensão Valhalla". Nenhum SDK C, API Go ou SDK Web próprio como produto.
+- O motor próprio (Euler Tour, bitsets, Morton, Merkle, SSZ) existe apenas dentro do CRC e do LRC, atrás de chamadas agnósticas.
+- Federados, exemplos e SDKs antigos do próprio projeto (inclusive `cert/`) não são restrição.
+
+## 3. Regras de trabalho (resumo do `gemini.md`)
+
+- TDD estrito: o teste nasce da norma (interfaces oficiais e texto da 1516.1-2010), falha primeiro (Red), depois vem o código (Green), depois a refatoração.
+- Testes adversariais além do caminho feliz: buffers truncados, contagens infladas, handles estranhos, chamadas fora de ordem, concorrência. Proibido teste circular.
+- **Nunca** enfraquecer um teste para ele passar. Todos os testes existentes do CRC continuam passando, exceto os que testam algo removido por este plano (removidos junto, com registro no `TECHNICAL-MEMORY.md`).
+- Proibido stub silencioso. Método da norma ainda não implementado lança a exceção declarada pela norma para aquele método (em geral `RTIinternalError`) com a mensagem `NOT IMPLEMENTED`, e é marcado `// NOT IMPLEMENTED: Planned for future release`. Nunca retornar sucesso falso nem fabricar callback.
+- Evidência obrigatória ao fim de cada tarefa: `go vet ./...`, `go test -race -count=1 ./...`, `scripts\test-all.bat` e, quando houver Java/C++, o build e os testes deles, com a saída mostrada.
+- Cada teste cita a cláusula da IEEE 1516.1-2010 ou da IEEE 1516.2-2010 que verifica.
+- Não fazer commits: o desenvolvedor (Carlos Magno, @icemagno) faz os commits.
+
+## 4. Arquitetura alvo
+
+```
+Federado (código do usuário, Java ou C++)
+        │  chama apenas a API oficial do HLA Evolved
+        ▼
+SDK                                          hla.rti1516e (Java) / RTI/ (C++)
+ ├─ API oficial                              arquivos da IEEE, sem modificação
+ ├─ Tipos de apoio (do FedProClient)         codificadores, tempo lógico, handles, conjuntos, mapas
+ └─ RTIambassador + callbacks (do Valhalla)  fachada dos 150 serviços e entrega ao FederateAmbassador,
+        │                                    escritos para a DLL
+        │  ponte C estritamente interna (FFM ou JNA)
+        ▼
+LRC (DLL em Go)                               sessão, correlação pedido/resposta, fila de callbacks,
+        │                                     HLA_EVOKED / HLA_IMMEDIATE, timeouts, limites
+        │  VAL4 com SSZ (protocolo interno)
+        ▼
+CRC
+ ├─ Mensagem   formato do pedido no VAL4
+ ├─ Handler    valida, chama o domínio, responde ou envia callbacks
+ └─ Motor      implementação concreta e soberana (Euler Tour, bitsets, Morton, Merkle)
+```
+
+As chamadas acima do motor são agnósticas e iguais às de qualquer RTI conforme. Exemplo: `setRangeBounds` e `associateRegionsForUpdates` chegam ao motor só com dados da norma; ali as regiões viram códigos Morton e bitsets.
+
+### Receita para cada serviço (de cima para baixo)
+
+1. Teste no SDK, escrito a partir da interface oficial e da cláusula da norma (Red).
+2. Descer camada por camada até onde o serviço para (ver `CONFORMANCE-MATRIX.md`): backend do SDK → ponte → LRC → mensagem → handler → motor. Cada camada com seus próprios testes, inclusive adversariais.
+3. Teste de integração ponta a ponta SDK → LRC → CRC real (Green).
+4. Atualizar a linha do serviço na matriz.
+
+## 5. Decisões
+
+### Resolvidas
+
+| # | Decisão |
+| :--- | :--- |
+| R1 | **HLA Evolved primeiro.** Somente a API `hla.rti1516e` / `RTI/` de 2010 nesta fase. HLA-4 na fase seguinte, reaproveitando o mesmo CRC e o mesmo LRC. |
+| R2 | **Licença das interfaces oficiais:** os arquivos concedem licença livre de royalties para copiar, distribuir e criar derivados, com a atribuição obrigatória "Reprinted with permission from IEEE 1516.1(TM)-2010". |
+| R3 | Sem SDK C, sem API Go e sem extensões proprietárias como produto. |
+| R4 | **Protocolo LRC ↔ CRC:** VAL4 com o serializador SSZ próprio, interno. A norma não padroniza esse protocolo; ele nunca é visível ao federado. O CRC continua atendendo fluxos separados no mesmo mecanismo de dialetos (VAL4 e Portico/JOS). |
+| R5 | **LRC único em Go**, compilado como biblioteca nativa, para não reimplementar o SSZ em cada linguagem. A ponte C entre o backend do SDK e o LRC é **estritamente interna**: não distribuída como header público, não documentada como API. |
+| R6 | **SDK em meio-termo:** do FedProClient da Pitch (`github.com/Pitch-Technologies/FedProClient`, Apache 2.0, versão Evolved em `java/client_evolved` e `cpp` com a API `HLA_1516-2010`) aproveitam-se **somente** as implementações que dependem das regras da norma e não conversam com a rede: os codificadores (`encoders/`), o tempo lógico (`time/`) e os handles, conjuntos, mapas e infos suplementares (classes `*Impl` hoje dentro de `ClientConverter`, a extrair para pacote próprio, descartando a conversão para protobuf). **São do Valhalla**, escritos do zero para a DLL: a `RtiFactory`, a classe concreta do `RTIambassador` (os 150 serviços), a entrega de callbacks ao `FederateAmbassador` e o backend que chama o LRC. Nada do backend protobuf, da sessão ou do Federate Protocol da Pitch é usado. Obrigações da Apache 2.0 para os arquivos aproveitados: manter `LICENSE` e avisos de copyright, marcar de forma visível os arquivos modificados. A atribuição da IEEE é mantida em todos os arquivos da API. |
+| R7 | **Gateway Web em JSON (antiga A3), opção (c):** o gateway Web em JSON (`pkg/crc/web_*`) deixa de ser forma de acesso de federados, porque não faz parte da norma. O painel web (`web_dashboard.html`) fica apenas como ferramenta de operação e monitoramento, sem agir como federado; quando o MOM existir (Sprint 9), ele passa a obter os dados pelo MOM. A execução fica para a Sprint 12. |
+
+### Em aberto
+
+| # | Decisão | Opções | Observação |
+| :--- | :--- | :--- | :--- |
+| A4 | **Gateway Portico (JOS)** | (a) Manter como rota de interoperabilidade. (b) Remover. | Não expõe nada proprietário do Valhalla e permite federações mistas com o Portico, que é da mesma versão do HLA. Sugestão: manter. |
+| A5 | **Tecnologia da ponte interna** | (a) FFM (Foreign Function & Memory, estável no JDK 22). (b) JNA. | Decidir por benchmark na Sprint 2b. O FFM tende a ter menor custo por chamada. |
+
+---
+
+## 6. Protocolo de execução e portões de qualidade
+
+Este protocolo vale para todas as sprints e prevalece sobre qualquer pressa. Nenhuma tarefa começa antes de a anterior ser aprovada pelo desenvolvedor.
+
+### 6.1 Decomposição antes de cada sprint
+
+Antes de iniciar uma sprint, o assistente decompõe a sprint em tarefas no arquivo `sprints/SPRINT-NN.md`, usando o modelo da seção 6.2, e apresenta ao desenvolvedor. **Nenhum código é escrito antes da aprovação dessa decomposição.** As sprints posteriores são detalhadas só quando chegar a vez delas, porque os achados das anteriores mudam os detalhes.
+
+Regras de tamanho e escopo:
+- Uma tarefa entrega uma única capacidade verificável, cabe em uma revisão (em geral até cerca de 500 linhas de código de produção) e deixa o sistema compilando e com todos os testes verdes.
+- Uma tarefa que não cabe nesse limite é dividida.
+- Nada fora do escopo declarado da tarefa é alterado. Melhorias percebidas no caminho viram propostas de novas tarefas, não mudanças silenciosas.
+
+### 6.2 Modelo de tarefa
+
+```
+### TNN.M <título>
+
+- **Objetivo:** uma frase com a capacidade entregue.
+- **Base normativa:** cláusulas da IEEE 1516.1-2010 / 1516.2-2010 e arquivos oficiais envolvidos.
+- **Camadas e arquivos:** o que pode ser criado ou alterado (e nada além disso).
+- **Depende de:** tarefas que precisam estar aprovadas.
+- **Testes a escrever primeiro:** lista nominal dos testes, incluindo os adversariais, cada um com o comportamento esperado e a cláusula que verifica.
+- **Critérios de aceite:** condições objetivas e verificáveis.
+- **Evidência exigida:** comandos a executar e saídas a apresentar.
+- **Fora de escopo:** o que explicitamente não será feito nesta tarefa.
+- **Riscos e dúvidas normativas:** pontos em que a norma é ambígua (resolver antes de implementar).
+```
+
+### 6.3 Portão de cada tarefa (Definition of Done)
+
+A tarefa só é apresentada como concluída quando todos os itens forem verdadeiros, com evidência:
+
+1. Os testes foram escritos antes do código e **mostrados falhando** (Red).
+2. A implementação faz os testes passarem sem alterar nenhum teste existente (Green), e foi refatorada sem perder nenhum.
+3. `go vet ./...`, `go build ./...`, `go test -race -count=1 ./...` e `scripts\test-all.bat` passam; nas camadas Java e C++, o build e os testes delas também. Saída real apresentada.
+4. Testes adversariais cobrem entradas inválidas, limites, truncamento, contagens infladas, ordem errada de chamadas e concorrência, conforme aplicável.
+5. Para serialização e protocolo: determinismo verificado em pelo menos 100 execuções com saída byte a byte idêntica.
+6. Revisão de autoauditoria: nenhum stub silencioso, nenhum erro engolido (`_ =` sem justificativa), nenhum `TODO` sem tarefa associada, nenhum tipo ou método público fora da norma, nenhum lock mantido durante I/O.
+7. `CONFORMANCE-MATRIX.md` atualizada nas linhas afetadas.
+8. `TECHNICAL-MEMORY.md` com uma entrada: o que foi feito, decisões tomadas, cláusulas usadas e qualquer decisão pela regra 2 (prática de fabricante) ou baseada em interpretação.
+9. Relatório curto ao desenvolvedor: o que mudou, evidências, dúvidas. **O assistente para e espera a aprovação.** O desenvolvedor faz o commit.
+10. **Cobertura de `pkg/crc`:** toda tarefa que alterar código de produção de `pkg/crc` (e de seus subpacotes) aumenta a cobertura de testes de cada pacote alterado, medida por `go test -cover`, e nunca a reduz. A evidência traz a cobertura antes e depois. Se a mudança não puder aumentá-la (por exemplo, remoção de código já coberto), o assistente aplica a regra de parada (6.5).
+
+### 6.4 Portão de cada sprint
+
+Ao fim de cada sprint, antes de decompor a seguinte:
+1. Regressão completa de todas as camadas.
+2. Execução da suíte `conformance_pending` (seção 6.6), com o número de testes falhando e os que passaram inesperadamente; a sprint não é aprovada com um teste passando inesperadamente sem resolução (6.6.4).
+3. **Revisão independente:** uma sessão nova, sem o contexto da implementação, revisa a sprint contra este plano, o `gemini.md` e a norma (prompt de revisão fornecido ao desenvolvedor). Achados corrigidos antes de prosseguir.
+4. Relatório de sprint: tarefas entregues, cobertura de testes por pacote, linhas da matriz que mudaram, riscos novos (seção 8) e débitos.
+5. Aprovação explícita do desenvolvedor.
+
+### 6.5 Regra de parada
+
+O assistente interrompe o trabalho e consulta o desenvolvedor quando:
+- a norma for ambígua ou silenciosa sobre um comportamento necessário à tarefa;
+- a tarefa exigir alterar algo já aprovado em tarefa anterior;
+- um teste existente parecer errado (só a norma justifica mudá-lo);
+- uma decisão de arquitetura não prevista neste plano se tornar necessária.
+
+### 6.6 Quarentena de divergências pré-existentes (`conformance_pending`)
+
+1. A build tag `conformance_pending` é usada apenas para testes escritos conforme a norma que falham por divergência **já existente** no CRC, encontrada em tarefa de levantamento (como a T0.4). Testes da tarefa em andamento nunca entram em quarentena.
+2. Cada teste em quarentena tem, no comentário que o precede, a cláusula da IEEE 1516.1-2010 ou 1516.2-2010 que verifica e a sprint/tarefa que o corrigirá; a linha correspondente da `CONFORMANCE-MATRIX.md` cita o nome do teste.
+3. O teste em quarentena não é alterado para passar. A tarefa que corrige a divergência remove a tag do arquivo e atualiza a matriz.
+4. O portão de cada sprint (6.4) executa a suíte `conformance_pending` e informa quantos testes falham; um teste que passa inesperadamente é reportado ao desenvolvedor. O portão não falha por isso, mas a sprint não pode ser aprovada enquanto esse teste não for explicado e resolvido pela regra de parada (6.5).
+5. Não entram em quarentena: (a) regressões da suíte existente, que são corrigidas por tarefa própria com teste de reprodução; (b) achados de segurança (DoS, panic, data race, corrupção de stream, falsificação), que são defeitos e não divergências da norma: o assistente para e propõe a correção imediata.
+
+## 7. Sprints
+
+> O DDM era a primeira prioridade, mas depende de conexão, federação, publicação e atualização de objetos; por isso vem logo depois desse caminho mínimo (Sprint 5).
+
+### Sprint 0: CRC verde e mapeado
+
+- **T0.1** Ajustar `scripts/test-all.sh` e `scripts/test-all.bat`: remover as etapas de `./pkg/cabi`. Passos restantes: `go vet ./...`, `go build ./...`, `go test -race -count=1 -cover ./...`.
+- **T0.2** Rodar a suíte completa do CRC. Corrigir regressões com teste que reproduza cada falha antes da correção.
+- **T0.3** Recuperar `audit3.md` do commit `55bc12d` (`git show 55bc12d:audit3.md`), listar os achados que tocam o CRC (por exemplo 2.1 e 2.3 DoS no decoder JOS, 2.4 falsificação de raiz Merkle, 3.2 a 3.7, 3.9, 4.1, 6.1 e 6.2) e verificar quais já foram corrigidos. Os pendentes entram nas sprints em que o serviço correspondente for tocado.
+- **T0.4** Confirmar por teste as colunas do CRC na `CONFORMANCE-MATRIX.md`, inclusive os itens ❓, com um cliente de teste mínimo dentro dos testes Go (sem virar produto) que fala VAL4 com o CRC real.
+- **T0.5** Conferir a lista de serviços da matriz contra os headers C++ oficiais.
+- **Pronto quando:** suíte verde com zero data races e zero avisos do `go vet`, achados do `audit3` classificados e matriz do CRC confirmada.
+
+### Sprint 1: SDK Java sem rede (API oficial, tipos de apoio e fachada)
+
+- **T1.1 Teste de superfície (primeiro teste do projeto novo):** por reflexão, comparar todas as classes, interfaces, métodos, tipos de parâmetro, retornos e exceções declaradas do pacote `hla.rti1516e` no jar com os arquivos oficiais em `docs/1516.1-2010_downloads/`. Falha com qualquer diferença. Segundo teste: nenhum tipo público fora dos pacotes da norma (as implementações ficam em pacote interno, não exportado).
+- **T1.2 API oficial:** copiar `docs/1516.1-2010_downloads/IEEE1516-2010_Java_API/` sem modificação, com a atribuição da IEEE (R2).
+- **T1.3 Tipos de apoio do FedProClient (R6):** trazer de `java/client_evolved` os codificadores, o tempo lógico e as classes `*Impl` de handles, conjuntos, mapas e infos suplementares, extraídas do `ClientConverter` para um pacote interno do Valhalla, sem nenhuma dependência de protobuf. Cumprir as obrigações da Apache 2.0.
+- **T1.4 Verificar o que veio da Pitch, sem confiança cega:** testes próprios para codificadores, com vetores derivados das regras de representação de dados da IEEE 1516.2-2010 (layout de bytes, alinhamento, padding e casos adversariais: buffer truncado, contagem inflada, bytes sobrando), tempo lógico (aritmética, comparação, limites, overflow) e handles (igualdade, hash, `encode`/`decode`, `decode` adversarial, handle estranho ou `null` → exceção `Invalid…Handle`). Definir e testar a codificação dos handles compatível com os inteiros do VAL4.
+- **T1.5 Fachada própria:** `RtiFactory` (descoberta via `RtiFactoryFactory` padrão e `META-INF/services`), classe concreta do `RTIambassador` e despachante de callbacks para o `FederateAmbassador`, escritos pelo Valhalla. Nesta sprint, todos os 150 serviços lançam `NOT IMPLEMENTED` pela exceção declarada; um teste confirma isso para cada método. Usar o `RTIambassadorClientAdapter` da Pitch apenas como referência de leitura, sem copiar.
+
+### Sprint 2a: LRC em Go
+
+- **T2a.1** LRC em Go, como pacote Go comum, sem DLL e sem Java: conexão, sessão com o CRC por VAL4, correlação pedido/resposta, fila de callbacks, modos `HLA_EVOKED` e `HLA_IMMEDIATE`, `evokeCallback`, `evokeMultipleCallbacks`, `enableCallbacks`, `disableCallbacks`. Incorporar as lições das auditorias: limite de tamanho antes de alocar, prazos de leitura e escrita, nenhum lock durante I/O, nenhum erro engolido.
+- Testes em Go diretamente contra o CRC real (`crc.NewServer` em porta efêmera), sem Java e sem DLL.
+- `audit3` (pendentes do VAL4): 4.1f, invólucros `Uint16FromBytes`/`Uint32FromBytes` de `pkg/common/ssz.go` devolvem 0 em slice curto (usar só os decodificadores estritos); 4.1g, erros de `SetDeadline` ignorados (o prazo pode não ser aplicado); 6.3e, cabeçalho e payload em duas chamadas `Write` (`native_session.go`, `web_session.go`); 8.1.3 e 8.1.4, testes circulares de `pkg/common/payloads_test.go` e asserções vazias de `ssz_adversarial_test.go`.
+
+### Sprint 2b: ponte interna e integração
+
+- **T2b.1** Compilar o LRC como biblioteca nativa (DLL no Windows, .so no Linux), com a ponte C estritamente interna (R5).
+- **T2b.2** Ponte interna (decisão A5 por benchmark) entre a fachada do `RTIambassador` e o LRC. Teste de empacotamento: o jar não expõe nenhum símbolo da ponte. Gerar o esqueleto da ponte dos 150 serviços por script, a partir da API oficial, em vez de escrever à mão.
+- **T2b.3** Backend do SDK: a fachada do `RTIambassador` (T1.5) passa a chamar o LRC pela ponte.
+- **T2b.4** `connect`, `disconnect` e `connectionLost` ponta a ponta. Testes adversariais no fio: mensagens truncadas, tipos desconhecidos, tamanhos inflados, desconexão abrupta.
+
+### Sprint 3: gerenciamento de federação (cláusula 4, exceto save/restore)
+
+- Fusão de módulos FOM no `create` e no `join` conforme as regras da IEEE 1516.2-2010, validando contra `IEEE1516-OMT-2010.xsd` e `IEEE1516-DIF-2010.xsd`; testes com o FOM Restaurant oficial e o RPR-FOM v2.0.
+- Combinação de módulos (4.1.4.1): rejeitar módulos conflitantes no `create` com `InconsistentFDD` (tira da quarentena `TestVAL4Pending_CreateWithConflictingFOMModules`) e no `join` com módulos adicionais (4.9.5 e), com teste de ponta a ponta do join com módulo conflitante; exige o conjunto de módulos FOM adicionais na mensagem de join (TM-023, TM-024). Verificação pela regra 2: criar federação com módulos conflitantes contra o Portico 3.0 real e comparar a exceção lançada com `InconsistentFDD` (TM-024).
+- Divergências da cláusula 4 registradas na matriz (TM-022, TM-023): nome do federado vazio deve ser aceito com nome único atribuído pelo RTI (4.9.1 a); fim da entrada na primeira federação com nome `""`, `"*"` ou `"auto"`; rótulo de sincronização repetido responde sucesso e informa só pelo callback 4.12.
+- `createFederationExecution` (todas as variantes), `destroyFederationExecution`, `listFederationExecutions`/`reportFederationExecutions`, `joinFederationExecution` (todas as variantes), `resignFederationExecution` (com todas as `ResignAction`), pontos de sincronização completos.
+- Integração: dois federados Java pelo SDK novo na mesma federação.
+- `audit3` (pendentes da federação): 4.1e, `pkg/crc/fom_service.go:60-63` descarta os erros do `WalkDir` e `native_dispatchers.go:193` ignora falha no envio de `SyncPointRegFailed`; 5.5, `GetFederate` devolve o ponteiro interno do `Federate`; 6.3c (carga do OMT em O(N²)) e 6.3f (pontos de sincronização nunca removidos), a verificar; 8.1.2, `test/resources_test.go`.
+
+### Sprint 4: declarações e objetos (cláusulas 5 e 6)
+
+- **Primeira tarefa da sprint:** eliminar os sucessos falsos (`audit3` 4.1d e 4.1e): `mustSerializeControl` (`pkg/crc/portico/wire/templates.go:11-18`) devolve `nil` quando a serialização falha, e `RegisterAndBroadcastObject` e `DeleteAndBroadcastObject` (`pkg/crc/domain_service.go`) devolvem sucesso quando a serialização do aviso falha.
+- Publicação e assinatura completas (inclusive passiva, por subconjunto de atributos e com taxa de atualização), `start/stopRegistrationForObjectClass`, `turnInteractionsOn/Off`.
+- Reserva e liberação de nomes, `registerObjectInstance`, `updateAttributeValues`/`reflectAttributeValues` com `SupplementalReflectInfo`, `sendInteraction`/`receiveInteraction` com `ParameterHandleValueMap` e `SupplementalReceiveInfo`, `deleteObjectInstance`/`removeObjectInstance`, `localDeleteObjectInstance`, `requestAttributeValueUpdate`/`provideAttributeValueUpdate`, `turnUpdatesOn/OffForObjectInstance`, escopo de atributos, tipos de transporte.
+- Confirmar pelo VAL4 e na integração as correções já existentes do `audit3` 3.4 (publicação sem validação) e 3.5 (privilégio de exclusão), conforme a triagem (TM-016).
+- Validar a classe nos cancelamentos 5.3 (`unpublishObjectClass`), 5.5 (`unpublishInteractionClass`), 5.7 (`unsubscribeObjectClass`) e 5.9 (`unsubscribeInteractionClass`): rejeitar classe não definida com `ObjectClassNotDefined` ou `InteractionClassNotDefined`, tirando da quarentena os quatro testes de `pkg/crc/native_dm_pending_test.go` (TM-025).
+- Validar nos serviços de objetos o que o throws declara: nome não reservado no `registerObjectInstance` (6.8, `ObjectInstanceNameNotReserved`, junto com a reserva de nomes), atributo não definido no `updateAttributeValues` (6.10, `AttributeNotDefined`) e parâmetro não definido no `sendInteraction` (6.12, `InteractionParameterNotDefined`), tirando da quarentena os três testes correspondentes de `pkg/crc/native_object_pending_test.go` (TM-026).
+- Integração mista: federado do SDK novo + federado Portico na mesma federação (se A4 = manter).
+- `audit3` (demais pendentes de objetos e do fio Portico): 3.9, caminho legado de `ParseWelcomePack` com deslocamento fixo, sintetizador do modelo Portico com `order`, `transport`, `sharing`, `datatypes` e `spaces` fixos, e nomes padrão inventados em `templates.go`; 4.1c e 4.1e, exclusão no Portico traduz erros para `DeletePrivilegeNotHeld`, mensagem malformada vira `ObjectInstanceNotKnown`, unpublish/unsubscribe ignoram erro, decodificadores JOS ignoram erros de leitura; 6.3d e 6.3f, caminho quente de `UpdateAndRouteAttributes` e crescimento do `InterestMatcher`, a verificar; 8.1.5, 8.1.6 e 8.3, testes fracos do fio Portico.
+- Portão: teste ao vivo com Portico (`scripts/test-live-portico.bat`), com a saída apresentada.
+
+### Sprint 5: DDM canônico, com Morton oculto no motor
+
+- **T5.1 Oráculo de sobreposição:** no teste, um oráculo de força bruta conforme a cláusula 9 da 1516.1-2010 (intervalos `[lower, upper)` dimensão a dimensão e a regra normativa para dimensões ausentes). No mínimo 10.000 pares de regiões aleatórias (seed fixa) comparando o motor com o oráculo: zero divergências.
+- **T5.2 Dimensões arbitrárias do FOM:** 1 a 6 dimensões, espaciais ou não. Acima de 3 dimensões (ou sem mapeamento espacial), verificação exata por intervalos. O Morton só acelera, nunca muda o resultado.
+- **T5.3** Todos os serviços da cláusula 9 e os de apoio (`getDimensionHandleSet`, `getDimensionUpperBound`, `getAvailableDimensionsFor…`, `getRangeBounds`, `setRangeBounds`, `commitRegionModifications`, `deleteRegion`), com todas as exceções normativas. Corrige o `audit3` 3.7.
+- **T5.4** Remover do CRC `NativeMsgSetMetricBounds` e `NativeMsgUpdateAttributesSpatial`; o motor deriva o Morton das regiões. `EncodeECEF` e funções Morton restritas ao motor.
+- **T5.5** Benchmarks com 1.000 e 10.000 regiões, números reais publicados.
+- `audit3` 6.3f: remoção das regiões no `resign`, a verificar.
+
+### Sprint 6: gerenciamento de tempo (cláusula 8)
+
+- `HLAfloat64Time` e `HLAinteger64Time` de ponta a ponta (o motor hoje só usa `double`: provável mudança estrutural).
+- Regulação e restrição com callbacks, `timeAdvanceRequest(Available)`, `nextMessageRequest(Available)`, `flushQueueRequest`, entrega assíncrona, `queryGALT`, `queryLogicalTime`, `queryLITS`, `modifyLookahead`, `queryLookahead`, `retract` + `requestRetraction`, mudança de tipo de ordem, variantes com tempo de atualização, interação e exclusão (TSO).
+- `audit3` (pendentes do tempo): 4.1e, `GetStatus` com erro ignorado (`native_dispatch_time.go:44`, `:123`; `portico_dispatch_time.go:117`); 5.2, `core.TSOMessage` acoplado ao opcode e ao SSZ nativo; 6.3c, complexidade do `TimeManager`; 8.2.7, `time_manager_test.go` ignora erros no teste de corrida.
+
+### Sprint 7: ownership completo (cláusula 7)
+
+- Divestitura negociada, confirmação, aquisição condicional, liberação, cancelamentos, `queryAttributeOwnership` com resposta por callback (`informAttributeOwnership`, `attributeIsNotOwned`, `attributeIsOwnedByRTI`). Máquina de estados no motor. Corrige o `audit3` 3.6.
+- Rejeitar objeto desconhecido com `ObjectInstanceNotKnown` em 7.2, 7.8 e 7.17, tirando da quarentena os três testes correspondentes de `pkg/crc/native_object_pending_test.go`; na 7.8, atributo já possuído por outro federado deixa de ser erro e passa à negociação com o dono (TM-026).
+- `audit3` 6.3c: varreduras completas no `OwnershipManager` sob lock, a verificar.
+
+### Sprint 8: serviços de suporte e chaves (cláusula 10)
+
+- Consultas de nome e handle, normalizações, as 8 chaves de advisory (relevância e escopo), diretiva de resign automático.
+
+### Sprint 9: MOM
+
+- **T9.0 Codificação no CRC:** o CRC, em Go, codifica e decodifica os valores do MOM (`HLAunicodeString`, inteiros, handles, arrays e records) conforme a IEEE 1516.2-2010. Teste cruzado: o mesmo valor codificado pelos codificadores Java do SDK e pelo codificador Go do CRC gera bytes idênticos.
+- Carga do `HLAstandardMIM.xml` em toda federação; objetos `HLAmanager` da federação e dos federados mantidos pelo CRC; interações de relatório, requisição, ajuste e serviço, conforme a cláusula do MOM da IEEE 1516.1-2010.
+- Painel web de operação (R7): passa a obter os dados da federação pelo MOM, sem agir como federado.
+
+### Sprint 10: save e restore (cláusulas 4.16 a 4.32)
+
+### Sprint 11: SDK C++
+
+- Mesmo meio-termo do Java: headers oficiais sem modificação, tipos de apoio do lado C++ do FedProClient (API `HLA_1516-2010`), fachada e callbacks do Valhalla. Teste de superfície contra os headers oficiais, incluindo teste negativo de compilação (criar handle a partir de inteiro não compila).
+
+### Sprint 12: limpeza do CRC e documentação
+
+- Remover ou internalizar tudo da seção "Sobrando no CRC" da matriz, conforme R4, R7 e A4.
+- Gateway Web em JSON (R7): remover o acesso de federados (`pkg/crc/web_dispatchers.go`, `web_dispatch_object_time.go`, e as partes de `web_session.go` e `web_gateway.go` que atendem federados), junto com os testes que dependem dele (`test/integration/web_gateway_test.go`, com registro no `TECHNICAL-MEMORY.md`, seção 3 do plano); manter o painel só para operação. O painel é somente leitura: não aceita nenhum comando que altere a federação. Acrescentar testes que cubram o painel e que provem que ele não age como federado, substituindo a cobertura do `web_gateway_test.go` removido.
+- Reescrever `README.md`, `TECHNICAL-MEMORY.md` e um novo `BENCHMARK.md` com números medidos na arquitetura nova.
+- Corrigir o cabeçalho 'HLA-4 RTI' de `scripts/test-all.*` junto com a revisão de documentação.
+- `audit3` (limpeza): 4.1g, `_ =` sem justificativa em `Close()`; 5.1, 5.3 e 5.4, concentração de responsabilidades em `FederationExecution`, `Server` e dispatchers; 5.5, estado global (`common.Endian`, logger); 7.1 e 7.2, código morto e duplicação; `.bin` sem uso em `pkg/crc/portico/wire/testdata/`.
+
+### Sprint 13: aceitação
+
+- Federados de aceitação novos, escritos só com `hla.rti1516e`, cobrindo herança profunda de classes, recusa de transferência de atributos `NoTransfer` e DDM por atributo.
+- NATO IVCT com as suítes de teste do HLA Evolved.
+- Federação mista com Portico (se A4 = manter).
+- Onde a norma for ambígua, comparar o comportamento com outro RTI 1516e (Portico, OpenRTI e, se houver versão de avaliação, Pitch ou MAK), aplicando a regra 2.
+- Portão: teste ao vivo com Portico (`scripts/test-live-portico.bat`), com a saída apresentada.
+
+---
+
+## 8. Riscos estruturais no motor (verificar cedo)
+
+| Risco | Por quê | Sprint |
+| :--- | :--- | :--- |
+| Tempo lógico só em `double` | A norma exige também `HLAinteger64Time`; `double` perde precisão acima de 2^53 | 6 |
+| DDM pensado para coordenadas espaciais | A norma usa regiões com dimensões arbitrárias do FOM e intervalos inteiros | 5 |
+| Ownership só incondicional | A negociação exige estados intermediários por atributo | 7 |
+| Sem MOM | O CRC precisa manter objetos e responder interações de gerenciamento | 9 |
+| Custo da ponte Java → DLL | Cada chamada de serviço atravessa a fronteira nativa | 2b |
+
+Se uma sprint revelar que um pedaço do motor não comporta a norma, a reescrita daquele pedaço é decidida com evidência e registrada no `TECHNICAL-MEMORY.md`.
+
+## 9. Fase seguinte: HLA-4 (IEEE 1516-2025)
+
+Depois da aceitação do HLA Evolved:
+- Nova API `hla.rti1516_2025`, com os tipos de apoio do `java/client` do FedProClient e fachada própria, sobre o mesmo LRC e CRC.
+- Serviços novos do HLA-4: interações dirigidas, listagem de membros da federação, `federateResigned`, chaves novas, autenticação (`Credentials`, `auth`), MIM de 2025.
+- Federate Protocol como dialeto adicional do CRC.
+- Requer os arquivos oficiais da 1516.1-2025 (gratuitos, na página da norma na IEEE) e, idealmente, o texto normativo da 1516.1-2025.
+
+## 10. Fontes de referência
+
+| Fonte | Uso | Peso |
+| :--- | :--- | :--- |
+| IEEE 1516.1-2010 (`docs/IEEE-Std-1516-1-2010.pdf`) e arquivos oficiais em `docs/1516.1-2010_downloads/` | Fonte de verdade dos serviços, callbacks e MOM | Normativa |
+| IEEE 1516.2-2010 (`docs/IEEE-Std-1516-2-2010.pdf`) e esquemas em `docs/1516.2-2010_downloads/` | Fonte de verdade do FOM, da fusão de módulos e da codificação | Normativa |
+| OpenRTI e CERTI | Referência de como um processo servidor central (análogo ao CRC) implementa os serviços | Referência secundária, só para desempate |
+| SISO-STD-001.1-2015 (RPR-FOM, `docs/`) e IEEE 1278.1-2012 (DIS, `docs/`) | Contexto do RPR-FOM, usado nos testes de FOM e nos federados de aceitação; não regem o RTI | Contexto |
+| FedProClient da Pitch (`client_evolved`) | Codificadores, tempo lógico e handles (R6); a fachada serve só como referência de leitura | Prática de fabricante |
+| Portico | Comparar interpretações de serviços do HLA Evolved e testar federações mistas; ler código não impõe obrigação de licença, copiar trechos impõe | Referência secundária |
+| `docs/196708.pdf` (TCC de Linköping, 2025) | Contexto sobre HLA-4 e bibliografia; propõe extensões fora da norma, que não podem ser adotadas como API | Não normativa |
+
+## 11. Ambiente do desenvolvedor
+
+Windows 11 Pro, Go 1.25+, MinGW-W64 GCC, OpenJDK 22 em `C:\jdk-22` (com `JAVA_TOOL_OPTIONS=--enable-native-access=ALL-UNNAMED`), Maven 3.9.9. Build do CRC: `scripts\build-crc.bat`. Testes: `scripts\test-all.bat`.

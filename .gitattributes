@@ -1,0 +1,20 @@
+# Auto detect text files and perform LF normalization
+* text=auto eol=lf
+
+# Windows batch files need CRLF: with LF line endings cmd.exe may fail to find labels
+# ("cannot find the batch label specified"). See TECHNICAL-MEMORY.md, TM-011 and TM-012.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Preserve exact line endings for Maven metadata and POMs (prevents SHA-1 checksum mismatches)
+*.xml text eol=lf
+*.pom text eol=lf
+*.sha1 text eol=lf
+*.md5 text eol=lf
+
+# Binary files
+*.jar binary
+*.dll binary
+*.so binary
+*.dylib binary
+*.exe binary

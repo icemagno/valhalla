@@ -1,0 +1,307 @@
+# Matriz de conformidade HLA Evolved (IEEE 1516.1-2010)
+
+> **Norma:** interfaces Java oficiais da IEEE 1516.1-2010 em `docs/1516.1-2010_downloads/IEEE1516-2010_Java_API/java/src/hla/rti1516e/`: 150 serviços do `RTIambassador` e 51 callbacks do `FederateAmbassador`, um por linha, com a cláusula da norma. Lista extraída diretamente dos arquivos oficiais. Texto normativo: IEEE 1516.1-2010.
+>
+> **Ponto de partida (29/11/2026):** o LRC e os SDKs antigos foram removidos (preservados no commit `55bc12d`). As colunas **SDK Java**, **SDK C++** e **LRC** começam vazias (⬜ = a construir) e são preenchidas à medida que cada serviço é implementado de cima para baixo. As colunas do **CRC** registram o que já existe, por leitura estática do código; a Sprint 0 do `PLANO-HLA-EVOLVED.md` as confirma por teste.
+>
+> Plano associado: `PLANO-HLA-EVOLVED.md`.
+
+## Legenda
+
+| Símbolo | SDK / LRC | CRC |
+| :---: | :--- | :--- |
+| ⬜ | A construir | — |
+| ✅ | Implementado, conforme à norma e testado ponta a ponta | Existe |
+| 🟡 | Implementado parcialmente | Existe parcialmente ou com semântica divergente da norma |
+| ❌ | — | Ausente |
+| ➖ | — | Não se aplica (serviço local do LRC/SDK) |
+| ❓ | — | Não determinado por leitura estática; verificar por teste |
+
+† = callback (o RTI chama o federado).
+
+**Colunas do CRC:** *mensagem* = formato do pedido no VAL4, protocolo interno entre o LRC do Valhalla e o CRC (`pkg/common`); *handler* = tratamento e resposta (`pkg/crc/native_dispatch_*.go`) ou envio do callback; *motor* = implementação concreta (`pkg/crc/core`, `domain_service.go`).
+
+## Resumo do CRC
+
+Serviços e callbacks da norma: 201 (150 + 51).
+
+| Coluna | ✅ | 🟡 | ❌ | ➖ | ❓ |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| CRC: mensagem | 47 | 4 | 121 | 26 | 3 |
+| CRC: handler | 45 | 6 | 121 | 26 | 3 |
+| CRC: motor | 36 | 34 | 102 | 26 | 3 |
+
+## 4. Gerenciamento de Federação
+
+| Cláusula | Serviço | SDK Java | SDK C++ | LRC | CRC: mensagem | CRC: handler | CRC: motor | Observação sobre o CRC |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| 4.2 | `connect` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC: a conexão é a sessão TCP aberta com o preâmbulo `VAL4`; `AlreadyConnected` e `ConnectionFailed` são lançadas pelo LRC (TM-019) |
+| 4.3 | `disconnect` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC: fecha a sessão; `NotConnected` e `FederateIsExecutionMember` são lançadas pelo LRC; ao detectar o fim da sessão, o CRC faz o resign do federado (`pkg/crc/native_handler.go:120-126`) (TM-019) |
+| 4.4 | `connectionLost` † | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | gerado pelo LRC ao perder a sessão com o CRC (TM-019) |
+| 4.5 | `createFederationExecution` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | verificar variantes com MIM próprio e escolha do tempo lógico; o motor não detecta conflito entre módulos (4.1.4.1): funde em silêncio a mesma classe com outro conjunto de atributos, em vez de rejeitar com `InconsistentFDD`; teste em quarentena `TestVAL4Pending_CreateWithConflictingFOMModules` (TM-024, destino Sprint 3) |
+| 4.6 | `destroyFederationExecution` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
+| 4.7 | `listFederationExecutions` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
+| 4.8 | `reportFederationExecutions` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
+| 4.9 | `joinFederationExecution` | ⬜ | ⬜ | ⬜ | 🟡 | 🟡 | 🟡 | divergências (TM-022, destino Sprint 3): a mensagem não leva o conjunto opcional de módulos FOM adicionais (4.9.1 d), então o caso de `InconsistentFDD` (4.9.5 e) não é alcançável; o handler rejeita nome do federado vazio (`pkg/crc/native_dispatchers.go:77`), mas a 4.9.1 a) diz "If not provided, the RTI shall assign a unique name.", e o motor não atribui nome (`pkg/crc/models.go:203`); nome de federação `""`, `"*"` ou `"auto"` entra na primeira federação existente (`pkg/crc/native_dispatchers.go:89`), comportamento proprietário visto pelo federado |
+| 4.10 | `resignFederationExecution` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
+| 4.11 | `registerFederationSynchronizationPoint` | ⬜ | ⬜ | ⬜ | ✅ | 🟡 | ✅ | sem conjunto de federados; rótulo repetido: além do callback 4.12 `synchronizationPointRegistrationFailed`, o handler responde erro (`RTIinternalError`, `pkg/crc/native_dispatchers.go:197`), mas a 4.11 não declara exceção para esse caso (TM-022, destino Sprint 3) |
+| 4.12 | `synchronizationPointRegistrationSucceeded` † | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
+| 4.12 | `synchronizationPointRegistrationFailed` † | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
+| 4.13 | `announceSynchronizationPoint` † | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
+| 4.14 | `synchronizationPointAchieved` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ | sem indicador de sucesso |
+| 4.15 | `federationSynchronized` † | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ | sem lista de federados que falharam |
+| 4.16 | `requestFederationSave` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ | no caminho Portico o CRC responde `NOT IMPLEMENTED` explícito |
+| 4.17 | `initiateFederateSave` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 4.18 | `federateSaveBegun` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 4.19 | `federateSaveComplete` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 4.19 | `federateSaveNotComplete` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 4.20 | `federationSaved` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 4.20 | `federationNotSaved` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 4.21 | `abortFederationSave` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 4.22 | `queryFederationSaveStatus` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 4.23 | `federationSaveStatusResponse` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 4.24 | `requestFederationRestore` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ | idem |
+| 4.25 | `requestFederationRestoreSucceeded` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 4.25 | `requestFederationRestoreFailed` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 4.26 | `federationRestoreBegun` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 4.27 | `initiateFederateRestore` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 4.28 | `federateRestoreComplete` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 4.28 | `federateRestoreNotComplete` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 4.29 | `federationRestored` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 4.29 | `federationNotRestored` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 4.30 | `abortFederationRestore` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 4.31 | `queryFederationRestoreStatus` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 4.32 | `federationRestoreStatusResponse` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+
+## 5. Gerenciamento de Declarações
+
+| Cláusula | Serviço | SDK Java | SDK C++ | LRC | CRC: mensagem | CRC: handler | CRC: motor | Observação sobre o CRC |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| 5.2 | `publishObjectClassAttributes` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ | `audit3`: publicação sem validação real nas atualizações |
+| 5.3 | `unpublishObjectClass` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | classe não definida não é rejeitada com `ObjectClassNotDefined`: o motor responde sucesso (`pkg/crc/core/interest_matcher.go:105`); teste em quarentena `TestVAL4Pending_UnpublishObjectClass_Undefined` (TM-025, destino Sprint 4) |
+| 5.3 | `unpublishObjectClassAttributes` | ⬜ | ⬜ | ⬜ | ❓ | ❓ | ❓ | verificar se o unpublish existente aceita subconjunto de atributos |
+| 5.4 | `publishInteractionClass` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
+| 5.5 | `unpublishInteractionClass` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | classe não definida não é rejeitada com `InteractionClassNotDefined`: o motor responde sucesso (`pkg/crc/core/interest_matcher.go:228`); teste em quarentena `TestVAL4Pending_UnpublishInteractionClass_Undefined` (TM-025, destino Sprint 4) |
+| 5.6 | `subscribeObjectClassAttributes` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ | sem taxa de atualização |
+| 5.6 | `subscribeObjectClassAttributesPassively` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 5.7 | `unsubscribeObjectClass` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | classe não definida não é rejeitada com `ObjectClassNotDefined`: o motor responde sucesso (`pkg/crc/core/interest_matcher.go:168`); teste em quarentena `TestVAL4Pending_UnsubscribeObjectClass_Undefined` (TM-025, destino Sprint 4) |
+| 5.7 | `unsubscribeObjectClassAttributes` | ⬜ | ⬜ | ⬜ | ❓ | ❓ | ❓ | verificar se o unsubscribe existente aceita subconjunto de atributos |
+| 5.8 | `subscribeInteractionClass` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
+| 5.8 | `subscribeInteractionClassPassively` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 5.9 | `unsubscribeInteractionClass` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | classe não definida não é rejeitada com `InteractionClassNotDefined`: o motor responde sucesso (`pkg/crc/core/interest_matcher.go:361`); teste em quarentena `TestVAL4Pending_UnsubscribeInteractionClass_Undefined` (TM-025, destino Sprint 4) |
+| 5.10 | `startRegistrationForObjectClass` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 5.11 | `stopRegistrationForObjectClass` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 5.12 | `turnInteractionsOn` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 5.13 | `turnInteractionsOff` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+
+## 6. Gerenciamento de Objetos
+
+| Cláusula | Serviço | SDK Java | SDK C++ | LRC | CRC: mensagem | CRC: handler | CRC: motor | Observação sobre o CRC |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| 6.2 | `reserveObjectInstanceName` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 6.3 | `objectInstanceNameReservationSucceeded` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 6.3 | `objectInstanceNameReservationFailed` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 6.4 | `releaseObjectInstanceName` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 6.5 | `reserveMultipleObjectInstanceName` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 6.6 | `multipleObjectInstanceNameReservationSucceeded` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 6.6 | `multipleObjectInstanceNameReservationFailed` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 6.7 | `releaseMultipleObjectInstanceName` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 6.8 | `registerObjectInstance` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | registro com nome não reservado é aceito, em vez de `ObjectInstanceNameNotReserved` (`pkg/crc/models.go:352`); teste em quarentena `TestVAL4Pending_RegisterObjectInstance_NameNotReserved` (TM-026, destino Sprint 4) |
+| 6.9 | `discoverObjectInstance` † | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
+| 6.10 | `updateAttributeValues` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | variante com tempo (TSO) existe no motor; atributo não definido responde `AttributeNotOwned`, em vez de `AttributeNotDefined` (`pkg/crc/domain_service.go:228`); teste em quarentena `TestVAL4Pending_UpdateAttributeValues_AttributeNotDefined` (TM-026, destino Sprint 4) |
+| 6.11 | `reflectAttributeValues` † | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ | verificar campos de `SupplementalReflectInfo` |
+| 6.12 | `sendInteraction` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | variante com tempo: verificar; parâmetro não definido é aceito, em vez de `InteractionParameterNotDefined` (`pkg/crc/domain_service.go:383`); teste em quarentena `TestVAL4Pending_SendInteraction_ParameterNotDefined` (TM-026, destino Sprint 4) |
+| 6.13 | `receiveInteraction` † | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ | verificar campos de `SupplementalReceiveInfo` |
+| 6.14 | `deleteObjectInstance` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ | variante com tempo: verificar; `audit3`: privilégio de exclusão |
+| 6.15 | `removeObjectInstance` † | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
+| 6.16 | `localDeleteObjectInstance` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 6.17 | `attributesInScope` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 6.18 | `attributesOutOfScope` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 6.19 | `requestAttributeValueUpdate` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 6.20 | `provideAttributeValueUpdate` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 6.21 | `turnUpdatesOnForObjectInstance` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 6.22 | `turnUpdatesOffForObjectInstance` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 6.23 | `requestAttributeTransportationTypeChange` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 6.24 | `confirmAttributeTransportationTypeChange` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 6.25 | `queryAttributeTransportationType` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 6.26 | `reportAttributeTransportationType` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 6.27 | `requestInteractionTransportationTypeChange` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 6.28 | `confirmInteractionTransportationTypeChange` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 6.29 | `queryInteractionTransportationType` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 6.30 | `reportInteractionTransportationType` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+
+## 7. Gerenciamento de Propriedade (Ownership)
+
+| Cláusula | Serviço | SDK Java | SDK C++ | LRC | CRC: mensagem | CRC: handler | CRC: motor | Observação sobre o CRC |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| 7.2 | `unconditionalAttributeOwnershipDivestiture` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | objeto desconhecido responde `AttributeNotOwned`, em vez de `ObjectInstanceNotKnown` (`pkg/crc/core/ownership.go:94`); teste em quarentena `TestVAL4Pending_UnconditionalDivestiture_ObjectNotKnown` (TM-026, destino Sprint 7) |
+| 7.3 | `negotiatedAttributeOwnershipDivestiture` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 7.4 | `requestAttributeOwnershipAssumption` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 7.5 | `requestDivestitureConfirmation` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 7.6 | `confirmDivestiture` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 7.7 | `attributeOwnershipAcquisitionNotification` † | ⬜ | ⬜ | ⬜ | ❓ | ❓ | ❓ |  |
+| 7.8 | `attributeOwnershipAcquisition` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | `audit3`: bypass em atributos não possuídos; objeto desconhecido é aceito, em vez de `ObjectInstanceNotKnown` (`pkg/crc/core/ownership.go:116`), e atributo já possuído por outro devolve erro, em vez de negociar com o dono (TM-026); teste em quarentena `TestVAL4Pending_AttributeOwnershipAcquisition_ObjectNotKnown` (TM-026, destino Sprint 7) |
+| 7.9 | `attributeOwnershipAcquisitionIfAvailable` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 7.10 | `attributeOwnershipUnavailable` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 7.11 | `requestAttributeOwnershipRelease` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 7.12 | `attributeOwnershipReleaseDenied` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 7.13 | `attributeOwnershipDivestitureIfWanted` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 7.14 | `cancelNegotiatedAttributeOwnershipDivestiture` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 7.15 | `cancelAttributeOwnershipAcquisition` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 7.16 | `confirmAttributeOwnershipAcquisitionCancellation` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 7.17 | `queryAttributeOwnership` | ⬜ | ⬜ | ⬜ | ✅ | 🟡 | 🟡 | resposta **síncrona**; a norma entrega o resultado por callback; objeto desconhecido responde como atributo sem dono, em vez de `ObjectInstanceNotKnown` (`pkg/crc/core/ownership.go:144`); teste em quarentena `TestVAL4Pending_QueryAttributeOwnership_ObjectNotKnown` (TM-026, destino Sprint 7) |
+| 7.18 | `informAttributeOwnership` † | ⬜ | ⬜ | ⬜ | 🟡 | 🟡 | ✅ | hoje é resposta síncrona (`AttributeOwnershipResponse`) |
+| 7.18 | `attributeIsNotOwned` † | ⬜ | ⬜ | ⬜ | 🟡 | 🟡 | ✅ | idem |
+| 7.18 | `attributeIsOwnedByRTI` † | ⬜ | ⬜ | ⬜ | 🟡 | 🟡 | ✅ | idem |
+| 7.19 | `isAttributeOwnedByFederate` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
+
+## 8. Gerenciamento de Tempo
+
+| Cláusula | Serviço | SDK Java | SDK C++ | LRC | CRC: mensagem | CRC: handler | CRC: motor | Observação sobre o CRC |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| 8.2 | `enableTimeRegulation` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ | tempo em `double` |
+| 8.3 | `timeRegulationEnabled` † | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
+| 8.4 | `disableTimeRegulation` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
+| 8.5 | `enableTimeConstrained` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
+| 8.6 | `timeConstrainedEnabled` † | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
+| 8.7 | `disableTimeConstrained` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
+| 8.8 | `timeAdvanceRequest` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ | tempo em `double`; `HLAinteger64Time` não suportado |
+| 8.9 | `timeAdvanceRequestAvailable` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 8.10 | `nextMessageRequest` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
+| 8.11 | `nextMessageRequestAvailable` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 8.12 | `flushQueueRequest` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
+| 8.13 | `timeAdvanceGrant` † | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
+| 8.14 | `enableAsynchronousDelivery` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 8.15 | `disableAsynchronousDelivery` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 8.16 | `queryGALT` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 8.17 | `queryLogicalTime` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 8.18 | `queryLITS` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 8.19 | `modifyLookahead` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 8.20 | `queryLookahead` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 8.21 | `retract` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 8.22 | `requestRetraction` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 8.23 | `changeAttributeOrderType` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 8.24 | `changeInteractionOrderType` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+
+## 9. Gerenciamento de Distribuição de Dados (DDM)
+
+| Cláusula | Serviço | SDK Java | SDK C++ | LRC | CRC: mensagem | CRC: handler | CRC: motor | Observação sobre o CRC |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| 9.2 | `createRegion` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | `audit3` 3.7: ignora as dimensões |
+| 9.3 | `commitRegionModifications` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 9.4 | `deleteRegion` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 9.5 | `registerObjectInstanceWithRegions` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 9.6 | `associateRegionsForUpdates` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ | peça central do DDM da norma |
+| 9.7 | `unassociateRegionsForUpdates` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 9.8 | `subscribeObjectClassAttributesWithRegions` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | uma região só, sem pares atributos/regiões |
+| 9.8 | `subscribeObjectClassAttributesPassivelyWithRegions` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 9.9 | `unsubscribeObjectClassAttributesWithRegions` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 9.10 | `subscribeInteractionClassWithRegions` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 9.10 | `subscribeInteractionClassPassivelyWithRegions` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 9.11 | `unsubscribeInteractionClassWithRegions` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 9.12 | `sendInteractionWithRegions` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 9.13 | `requestAttributeValueUpdateWithRegions` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+
+## 10. Serviços de Suporte
+
+| Cláusula | Serviço | SDK Java | SDK C++ | LRC | CRC: mensagem | CRC: handler | CRC: motor | Observação sobre o CRC |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| 10.2 | `getAutomaticResignDirective` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 10.3 | `setAutomaticResignDirective` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 10.4 | `getFederateHandle` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
+| 10.5 | `getFederateName` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
+| 10.6 | `getObjectClassHandle` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
+| 10.7 | `getObjectClassName` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
+| 10.8 | `getKnownObjectClassHandle` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
+| 10.9 | `getObjectInstanceHandle` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
+| 10.10 | `getObjectInstanceName` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
+| 10.11 | `getAttributeHandle` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
+| 10.12 | `getAttributeName` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
+| 10.13 | `getUpdateRateValue` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 10.14 | `getUpdateRateValueForAttribute` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 10.15 | `getInteractionClassHandle` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
+| 10.16 | `getInteractionClassName` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
+| 10.17 | `getParameterHandle` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
+| 10.18 | `getParameterName` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
+| 10.19 | `getOrderType` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
+| 10.20 | `getOrderName` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
+| 10.21 | `getTransportationTypeHandle` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
+| 10.22 | `getTransportationTypeName` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
+| 10.23 | `getAvailableDimensionsForClassAttribute` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
+| 10.24 | `getAvailableDimensionsForInteractionClass` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
+| 10.25 | `getDimensionHandle` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
+| 10.26 | `getDimensionName` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
+| 10.27 | `getDimensionUpperBound` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
+| 10.28 | `getDimensionHandleSet` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 10.29 | `getRangeBounds` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 10.30 | `setRangeBounds` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | `audit3` 3.7: handles 0..3; sem commit |
+| 10.31 | `normalizeFederateHandle` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC/SDK, não envolve o CRC |
+| 10.32 | `normalizeServiceGroup` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC/SDK, não envolve o CRC |
+| 10.33 | `enableObjectClassRelevanceAdvisorySwitch` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 10.34 | `disableObjectClassRelevanceAdvisorySwitch` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 10.35 | `enableAttributeRelevanceAdvisorySwitch` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 10.36 | `disableAttributeRelevanceAdvisorySwitch` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 10.37 | `enableAttributeScopeAdvisorySwitch` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 10.38 | `disableAttributeScopeAdvisorySwitch` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 10.39 | `enableInteractionRelevanceAdvisorySwitch` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 10.40 | `disableInteractionRelevanceAdvisorySwitch` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 10.41 | `evokeCallback` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC/SDK, não envolve o CRC |
+| 10.42 | `evokeMultipleCallbacks` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC/SDK, não envolve o CRC |
+| 10.43 | `enableCallbacks` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC/SDK, não envolve o CRC |
+| 10.44 | `disableCallbacks` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC/SDK, não envolve o CRC |
+| 10.44 | `getAttributeHandleFactory` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC/SDK, não envolve o CRC |
+| 10.44 | `getAttributeHandleSetFactory` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC/SDK, não envolve o CRC |
+| 10.44 | `getAttributeHandleValueMapFactory` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC/SDK, não envolve o CRC |
+| 10.44 | `getAttributeSetRegionSetPairListFactory` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC/SDK, não envolve o CRC |
+| 10.44 | `getDimensionHandleFactory` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC/SDK, não envolve o CRC |
+| 10.44 | `getDimensionHandleSetFactory` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC/SDK, não envolve o CRC |
+| 10.44 | `getFederateHandleFactory` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC/SDK, não envolve o CRC |
+| 10.44 | `getFederateHandleSetFactory` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC/SDK, não envolve o CRC |
+| 10.44 | `getInteractionClassHandleFactory` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC/SDK, não envolve o CRC |
+| 10.44 | `getObjectClassHandleFactory` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC/SDK, não envolve o CRC |
+| 10.44 | `getObjectInstanceHandleFactory` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC/SDK, não envolve o CRC |
+| 10.44 | `getParameterHandleFactory` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC/SDK, não envolve o CRC |
+| 10.44 | `getParameterHandleValueMapFactory` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC/SDK, não envolve o CRC |
+| 10.44 | `getRegionHandleSetFactory` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC/SDK, não envolve o CRC |
+| 10.44 | `getTransportationTypeHandleFactory` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC/SDK, não envolve o CRC |
+| 10.44 | `getHLAversion` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC/SDK, não envolve o CRC |
+| 10.44 | `getTimeFactory` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC/SDK, não envolve o CRC |
+
+## MOM: Management Object Model (exigido do RTI)
+
+A norma exige que o RTI publique e atenda os objetos e interações de gerenciamento definidos em `docs/1516.1-2010_downloads/HLAstandardMIM.xml` (árvore `HLAmanager`: objetos da federação e dos federados, interações de relatório, requisição, ajuste e serviço). Não há API própria: os federados usam os serviços normais de publicação, assinatura e interação sobre essas classes.
+
+| Item | CRC |
+| :--- | :---: |
+| Classes de objeto MOM (`HLAmanager.HLAfederation`, `HLAmanager.HLAfederate` e atributos) mantidas pelo RTI | ❌ |
+| Interações MOM (`HLAreport`, `HLArequest`, `HLAadjust`, `HLAservice` e subclasses) | ❌ |
+| Carga automática do MIM na criação da federação | ❓ |
+
+Nenhuma referência a `HLAmanager` foi encontrada no código do CRC.
+
+## Pacotes de apoio da API oficial (todos a construir no SDK)
+
+| Pacote / tipo oficial | Observação |
+| :--- | :--- |
+| `RtiFactory`: `getRtiAmbassador`, `getEncoderFactory`, `rtiName`, `rtiVersion` | |
+| Handles, conjuntos, mapas e fábricas | opacos ao federado; valor interno só no adaptador |
+| `encoding` (30 tipos) | layout de bytes da IEEE 1516.2-2010; codificadores disponíveis no FedProClient (`client_evolved`) |
+| `time` (6 tipos: `HLAfloat64Time`, `HLAinteger64Time`, intervalos e fábricas; `LogicalTime` na raiz) | o motor do CRC hoje usa só `double`; implementações disponíveis no FedProClient |
+| `exceptions` (110 exceções) | |
+
+## Sobrando no CRC: fora da norma
+
+Nada disto pode ser visível ao federado. Remover ou manter estritamente interno:
+
+| Item | Onde | Ação proposta |
+| :--- | :--- | :--- |
+| `NativeMsgSetMetricBounds` (coordenadas ECEF) | `pkg/common`, `pkg/crc` | Remover; o DDM passa a receber só regiões e extensões da norma |
+| `NativeMsgUpdateAttributesSpatial` (x, y, z por atualização) | `pkg/common`, `pkg/crc` | Remover; o Morton é derivado das regiões dentro do motor |
+| `NativeMsgGetMerkleProof` e raiz Merkle no cabeçalho VAL4 | `pkg/common`, `pkg/crc` | Interno ao CRC; sem serviço exposto (`audit3` 2.4: não confiar em raiz enviada pelo cliente) |
+| `NativeMsgHeartbeat` | `pkg/common`, `pkg/crc` | Só como mecanismo interno do protocolo |
+| Gateway Web em JSON e `web_dashboard.html` | `pkg/crc/web_*` | Decisão R7 do plano: remover o acesso de federados na Sprint 12; o painel fica só para operação e, a partir da Sprint 9, usa o MOM |
+| Protocolo VAL4 | `pkg/common`, `pkg/crc/native_*` | Decisão A1 do plano |
+
+## Caminho Portico
+
+O CRC também atende federados Portico pelo protocolo JOS, usando o mesmo motor (decisão A4 do plano). Essa rota não faz parte desta matriz. Save/Restore e mensagens de controle não tratadas respondem `NOT IMPLEMENTED` explicitamente.
