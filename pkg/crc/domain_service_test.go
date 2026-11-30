@@ -1,10 +1,16 @@
 package crc
 
 import (
+	"fmt"
+	"net"
+	"os"
+	"strings"
+	"sync"
 	"testing"
 
 	"github.com/icemagno/valhalla/pkg/common"
 	"github.com/icemagno/valhalla/pkg/crc/core"
+	"github.com/icemagno/valhalla/pkg/logger"
 )
 
 type recordSession struct {
@@ -276,5 +282,102 @@ func TestDomainService_SyncPointAnnounceAndSynchronized(t *testing.T) {
 	}
 	if len(sess2.notifs) != 1 || sess2.notifs[0] != common.NativeMsgFederationSynchronized {
 		t.Fatalf("expected FederationSynchronized on Fed2, got %v", sess2.notifs)
+	}
+}
+
+// lockedBuffer is an io.Writer safe for the logger worker goroutine and the test reading it.
+type lockedBuffer struct {
+	mu sync.Mutex
+	b  strings.Builder
+}
+
+func (w *lockedBuffer) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.b.Write(p)
+}
+
+func (w *lockedBuffer) String() string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.b.String()
+}
+
+// captureDomainLog sends the CRC-Domain log to a buffer until the end of the test.
+func captureDomainLog(t *testing.T) *lockedBuffer {
+	t.Helper()
+	buf := &lockedBuffer{}
+	logCRCDomain.SetOutput(buf)
+	t.Cleanup(func() {
+		logger.Flush()
+		logCRCDomain.SetOutput(os.Stdout)
+	})
+	return buf
+}
+
+// A federate whose connection is already closed makes the FederationSynchronized send fail every time
+// (TM-039). The CRC must log the failure, keep notifying the other federates and keep the federation
+// consistent.
+func TestDomainService_FederationSynchronizedSendFailure(t *testing.T) {
+	logBuf := captureDomainLog(t)
+	fed := NewFederationExecution(1, "SyncSendFailure")
+
+	healthySess := &recordSession{id: 1, proto: ProtocolNative}
+	serverSide, clientSide := net.Pipe()
+	_ = clientSide.Close()
+	_ = serverSide.Close()
+	brokenSess := NewNativeSession(serverSide)
+
+	healthy, err := fed.Join("Healthy", "native", ProtocolNative, healthySess)
+	if err != nil {
+		t.Fatalf("Join Healthy: %v", err)
+	}
+	broken, err := fed.Join("Broken", "native", ProtocolNative, brokenSess)
+	if err != nil {
+		t.Fatalf("Join Broken: %v", err)
+	}
+	if _, err := fed.RegisterSyncPoint("P1", nil, healthy.ID); err != nil {
+		t.Fatalf("RegisterSyncPoint: %v", err)
+	}
+	if synced, err := fed.AchieveSyncPoint("P1", healthy.ID); err != nil || synced {
+		t.Fatalf("AchieveSyncPoint Healthy: synced=%v err=%v, want false and nil", synced, err)
+	}
+	if synced, err := fed.AchieveSyncPoint("P1", broken.ID); err != nil || !synced {
+		t.Fatalf("AchieveSyncPoint Broken: synced=%v err=%v, want true and nil", synced, err)
+	}
+
+	if err := fed.BroadcastFederationSynchronized("P1"); err != nil {
+		t.Fatalf("BroadcastFederationSynchronized: %v", err)
+	}
+
+	logger.Flush()
+	logged := logBuf.String()
+	if want := fmt.Sprintf("failed to dispatch FederationSynchronized to federate %d:", broken.ID); !strings.Contains(logged, want) {
+		t.Fatalf("missing warning %q in the log:\n%s", want, logged)
+	}
+	if other := fmt.Sprintf("failed to dispatch FederationSynchronized to federate %d:", healthy.ID); strings.Contains(logged, other) {
+		t.Fatalf("unexpected warning for the healthy federate:\n%s", logged)
+	}
+
+	// The healthy federate still receives the notification, with the label.
+	if len(healthySess.notifs) != 1 || healthySess.notifs[0] != common.NativeMsgFederationSynchronized {
+		t.Fatalf("healthy federate notifications %v, want one FederationSynchronized", healthySess.notifs)
+	}
+	var got common.SyncPointLabelPayload
+	if err := got.UnmarshalBinary(healthySess.payloads[0]); err != nil || got.Label != "P1" {
+		t.Fatalf("FederationSynchronized payload: label %q, err %v; want P1", got.Label, err)
+	}
+
+	// The federation stays consistent: both federates still joined and the point stays synchronized.
+	if n := len(fed.GetAllFederates()); n != 2 {
+		t.Fatalf("%d federates after the failed send, want 2", n)
+	}
+	for _, f := range []*Federate{healthy, broken} {
+		if _, ok := fed.GetFederate(f.ID); !ok {
+			t.Fatalf("federate %d missing after the failed send", f.ID)
+		}
+	}
+	if synced, err := fed.AchieveSyncPoint("P1", healthy.ID); err != nil || synced {
+		t.Fatalf("P1 after the broadcast: synced=%v err=%v, want an already synchronized point (false, nil)", synced, err)
 	}
 }

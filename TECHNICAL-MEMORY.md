@@ -831,3 +831,41 @@ Abaixo, só os marcos antigos que ainda descrevem o código atual do CRC. Cada u
 
   Como alternativa ou complemento, o teste pode ficar determinístico: ler o aviso `FederationSynchronized` antes de terminar. Isso deixaria o bloco sempre sem cobertura e a medida estável em 1713. Seria uma mudança de teste, que fortalece em vez de enfraquecer, e só com aprovação.
 - **Regra para as T0.4.0.10.5b e 5c (decisão do desenvolvedor):** a revisão completa de todos os comentários e de todos os textos entre aspas passa a fazer parte do fechamento de cada subtarefa, não só o filtro. O relatório informa as duas contagens: quantas linhas o filtro pegou e quantas só a revisão achou. Na 5a, o filtro pegou 302 linhas e só a revisão achou cerca de 45; esses números alimentam a T0.4.0.10.6.
+
+## TM-039 · 30/11/2026 · T0.4.0.10.5a.1 · Cobertura determinística de dois trechos que oscilam
+
+- **Origem:** a TM-038 registrou que a cobertura de `pkg/crc` variava sem mudança de código. Por decisão do desenvolvedor:
+  - o critério proposto na TM-038 vale como provisório para a Sprint 0 e entra na seção 6 do plano no portão da Sprint 0;
+  - até lá, cada trecho da lista de trechos que oscilam precisa ter causa e plano de correção; a lista não pode virar estoque;
+  - esperar o envio no teste existente não bastava sozinho, porque deixaria o caminho de falha sempre descoberto.
+- **`domain_service.go:509-511` (aviso de falha ao enviar `FederationSynchronized`):**
+  - **Teste existente mais exigente:** `TestVAL4Exceptions_SynchronizationPointAchieved` agora lê a notificação `FederationSynchronized` (4.15), com o rótulo P1, antes de terminar. Para isso, ganhou o auxiliar `expectNotification`, que exige uma notificação (ReqID 0) do tipo pedido. Nenhuma verificação foi removida.
+  - **Teste novo:** `TestDomainService_FederationSynchronizedSendFailure` junta à federação um federado cuja `NativeSession` usa uma conexão já fechada, de modo que o envio falha toda vez. Ele confere quatro coisas:
+    - o aviso no log, só para esse federado (o log do `CRC-Domain` vai para um buffer durante o teste e volta para a saída padrão no fim);
+    - a notificação ao outro federado, com o rótulo;
+    - os dois federados ainda na federação;
+    - o ponto ainda sincronizado.
+  - **Red:** sem o aviso, o teste novo falhou com código 1 ("missing warning ..."). Sem o envio da notificação no despachante VAL4, o teste existente falhou com código 1, por timeout ao esperar a 4.15. Os dois arquivos de produção foram restaurados, sem diferença.
+- **`multiplexer.go:92-95` (caminho de tolerância do preâmbulo `VAL4` fragmentado):** o trecho reapareceu na primeira série de medições desta tarefa (duas vezes 1713), e foi tratado pela regra do desenvolvedor.
+  - **Causa confirmada:** `TestMultiplexer_SegmentedNativePreamble_Success` envia os quatro bytes com 5 ms de intervalo e uma espera de 15 ms. Pela granularidade do timer do Windows, às vezes os quatro bytes chegam na primeira espera, e o caminho de tolerância não roda. Sozinho, o teste cobriu o trecho em 19 de 20 execuções.
+  - **Teste novo:** `pkg/crc/multiplexer_scripted_test.go` usa uma conexão roteirizada, em que cada leitura devolve dados ou um timeout predefinidos, sem depender do tempo. Cobre os dois resultados do caminho: preâmbulo completado ("VAL", timeout, "4") e preâmbulo incompleto ("VAL", timeout, timeout).
+  - **O teste existente fica:** `TestMultiplexer_SegmentedNativePreamble_Success` continua como estava, sem nenhuma mudança (`git diff` de `multiplexer_test.go` vazio). O arquivo roteirizado o complementa e não o substitui.
+  - **Red:** com a condição de sucesso forçada a falsa, o teste do preâmbulo completado falhou com código 1. Com o retorno de `ErrIncompletePreamble` trocado por `ProtocolPortico`, o teste do preâmbulo incompleto falhou com código 1. A produção foi restaurada, sem diferença.
+- **Cobertura de `pkg/crc` (15 medições depois, todas com código 0):** 12 em 1715/3505 e 3 em 1714/3505, todas em 1714 ou acima. As 15 medições de antes, feitas na T0.4.0.10.5a com a mesma produção, deram 10 em 1714 e 5 em 1713.
+  - **O bloco a mais:** `models.go:324-326`, o ponto já sincronizado. É coberto sempre pela verificação de consistência do teste novo.
+  - **Referência:** a nova moda, 1715, passa a ser a referência.
+  - **Item 2 do critério:** comparando os blocos, nenhum dos 1129 blocos cobertos em todas as 15 medições de antes ficou descoberto em todas as 15 de depois.
+  - **Os dois trechos tratados:** não oscilaram mais.
+- **Lista de trechos que oscilam (substitui a lista da TM-038):** os dois trechos tratados saíram. Entraram dois que apareceram nas medições de depois e não tinham aparecido nas 15 da T0.4.0.10.5a. Cada teste foi achado rodando sozinho, uma vez, cada um dos 88 testes de `pkg/crc`. A causa provável ainda não está confirmada pelo código.
+  - **`domain_service.go:74-76`** (aviso de falha ao enviar `TimeAdvanceGrant`), por `TestVAL4Exceptions_TimeAdvanceServices`. O teste termina com um avanço de A pendente. Quando a conexão de B fecha, o CRC concede o avanço a A, cuja conexão pode já estar fechada.
+  - **`server.go:446-448`** (log de término com erro na porta nativa dedicada), por `TestServer_DedicatedNativePort_ZeroLatency`. `HandleNativeConnection` termina com erro ou sem erro conforme quem fecha primeiro, o cliente ou o `Stop` do servidor.
+  - **Plano:** a T0.4.0.10.5a.2, antes da 5b. Começa por um levantamento completo (a suíte 20 vezes e cada teste sozinho 20 vezes), com causa confirmada pelo código para cada trecho, e uma correção pela causa, não teste a teste.
+- **Tamanho:** só testes; 199 linhas inseridas e nenhuma removida (`domain_service_test.go` 103, `multiplexer_scripted_test.go` 71, `native_exceptions_clause4_test.go` 25). Nenhum arquivo de produção mudou.
+- **Revisão de textos:** todos os comentários e textos entre aspas novos estão em inglês.
+- **Matriz:** sem mudança.
+- **Cláusulas usadas:** IEEE 1516.1-2010 4.14 e 4.15, só para o teste existente esperar a notificação de federação sincronizada.
+- **Decisões pela regra 2:** nenhuma.
+- **Interpretações:** nenhuma.
+- **Evidência (veredito pelo código de saída e pela saída completa):**
+  - **Verificações:** `gofmtcheck` e `go vet ./pkg/crc/...` com código 0.
+  - **Suítes:** `scripts\test-all.bat` e `bash scripts/test-all.sh` com código 0, sem nenhuma linha FAIL e sem data race na saída completa; `scripts\test-conformance-pending.bat` com código 0, 16 testes falhando como esperado e "Result: OK".

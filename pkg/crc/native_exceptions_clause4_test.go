@@ -84,6 +84,25 @@ func (c *val4TestConn) expectException(clause string, msgType, flags uint8, payl
 	}
 }
 
+// expectNotification reads the next message and requires a notification (ReqID 0) of the given type.
+func (c *val4TestConn) expectNotification(clause string, want uint8) []byte {
+	c.t.Helper()
+	_ = c.conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	defer func() { _ = c.conn.SetReadDeadline(time.Time{}) }()
+	hdr, err := ReadNativeHeader(c.conn)
+	if err != nil {
+		c.t.Fatalf("%s: notification of type %d: %v", clause, want, err)
+	}
+	body := make([]byte, hdr.PayloadLen)
+	if _, err := io.ReadFull(c.conn, body); err != nil {
+		c.t.Fatalf("%s: payload of the notification of type %d: %v", clause, want, err)
+	}
+	if hdr.ReqID != 0 || hdr.MsgType != want {
+		c.t.Fatalf("%s: message type %d with ReqID %d, want notification %d with ReqID 0", clause, hdr.MsgType, hdr.ReqID, want)
+	}
+	return body
+}
+
 func (c *val4TestConn) expectType(clause string, msgType uint8, payload []byte, want uint8) {
 	c.t.Helper()
 	if hdr, _ := c.request(msgType, common.FlagNativeSSZ, payload); hdr.MsgType != want {
@@ -198,4 +217,10 @@ func TestVAL4Exceptions_SynchronizationPointAchieved(t *testing.T) {
 		common.ExcSynchronizationPointLabelNotAnnounced)
 	c.expectType("4.11", NativeMsgRegisterSyncPoint, mustMarshal(t, common.RegisterSyncPointPayload{Label: "P1"}), NativeMsgSuccessOK)
 	c.expectType("4.14", NativeMsgAchieveSyncPoint, label, NativeMsgSuccessOK)
+	// The only federate achieved P1: the CRC must send Federation Synchronized (4.15) before the test ends
+	// (TM-039; otherwise the connection may close before the send).
+	var synced common.SyncPointLabelPayload
+	if err := synced.UnmarshalBinary(c.expectNotification("4.15", NativeMsgFederationSynchronized)); err != nil || synced.Label != "P1" {
+		t.Fatalf("4.15: label %q, err %v; want P1", synced.Label, err)
+	}
 }
