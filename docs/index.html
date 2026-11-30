@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project Valhalla: an HLA RTI built to the letter of the standard</title>
+<meta name="description" content="Valhalla is a High Level Architecture run-time infrastructure written in Go, built strictly to IEEE 1516-2010. Pre-alpha. This page shows exactly how far it has come.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --fog: #E6ECE8;
+    --paper: #F4F7F5;
+    --ink: #0E2F26;
+    --moss: #2F6B55;
+    --signal: #D94E00;
+    --rule: #A9BAB1;
+    --muted: #4B635A;
+    --display: "Archivo", "Arial Narrow", Arial, sans-serif;
+    --text: "Source Serif 4", Georgia, "Times New Roman", serif;
+    --measure: 66ch;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--fog);
+    color: var(--ink);
+    font-family: var(--text);
+    font-size: 1.125rem;
+    line-height: 1.6;
+    font-optical-sizing: auto;
+  }
+  a { color: var(--moss); text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
+  a:hover { color: var(--ink); text-decoration-thickness: 2px; }
+  :focus-visible { outline: 3px solid var(--signal); outline-offset: 3px; border-radius: 2px; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 clamp(1.25rem, 4vw, 3rem); }
+
+  /* Header */
+  .masthead { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-top: 1.75rem; }
+  .brand { display: flex; align-items: center; gap: 0.75rem; text-decoration: none; color: var(--ink); }
+  .brand svg { width: 44px; height: 44px; flex: none; }
+  .brand span {
+    font-family: var(--display); font-weight: 800; font-stretch: 112%;
+    font-size: 1.25rem; letter-spacing: 0.01em;
+  }
+  .masthead nav { display: flex; gap: 1.5rem; font-family: var(--display); font-stretch: 100%; font-size: 0.95rem; }
+  .masthead nav a { color: var(--ink); text-decoration: none; }
+  .masthead nav a:hover { text-decoration: underline; }
+
+  /* Hero */
+  .hero { padding: clamp(3rem, 8vw, 6rem) 0 2.5rem; }
+  .hero h1 {
+    font-family: var(--display);
+    font-weight: 850; font-stretch: 125%;
+    font-size: clamp(2.3rem, 6.2vw, 4.9rem);
+    line-height: 0.98; letter-spacing: -0.01em;
+    margin: 0; max-width: 15ch;
+  }
+  .hero .lede { margin: 1.75rem 0 0; max-width: 56ch; font-size: 1.25rem; color: var(--ink); }
+  .status-line {
+    display: inline-block; margin-top: 1.5rem;
+    font-family: var(--display); font-stretch: 100%; font-weight: 600; font-size: 0.95rem;
+    padding: 0.35rem 0.7rem; border: 1.5px solid var(--signal); color: var(--signal);
+  }
+
+  /* Conformance hall */
+  .hall { padding: 1rem 0 4rem; }
+  .hall-grid {
+    display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: clamp(0.6rem, 1.6vw, 1.5rem); align-items: end;
+  }
+  .clause { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
+  .cells { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; align-content: end; }
+  .cell {
+    aspect-ratio: 1; border: 1.5px solid var(--rule); background: transparent;
+    position: relative;
+  }
+  .cell[data-s="Y"] { background: var(--ink); border-color: var(--ink); }
+  .cell[data-s="P"] { border-color: var(--signal); background: linear-gradient(135deg, var(--signal) 0 50%, transparent 50% 100%); }
+  .cell[data-s="L"] { border-style: dotted; border-color: var(--moss); }
+  .cell[data-s="L"]::after { content: ""; position: absolute; inset: 34%; border-radius: 50%; background: var(--moss); }
+  .cell[data-s="Q"] { border-style: dashed; border-color: var(--ink); }
+  .cell.is-current { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .clause-label { font-family: var(--display); font-stretch: 100%; line-height: 1.2; border-top: 2px solid var(--ink); padding-top: 0.5rem; }
+  .clause-label b { display: block; font-weight: 800; font-stretch: 118%; font-size: 1.35rem; }
+  .clause-label span { font-size: 0.85rem; color: var(--muted); }
+  .readout {
+    min-height: 1.6em; margin: 1.5rem 0 0;
+    font-family: var(--display); font-stretch: 100%; font-size: 1rem; color: var(--ink);
+  }
+  .readout em { font-style: normal; color: var(--muted); }
+
+  .tally { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1.25rem 2rem; margin: 2rem 0 0; padding: 0; list-style: none; }
+  .tally li { display: grid; grid-template-columns: 1.1rem auto; column-gap: 0.75rem; align-items: start; }
+  .tally .cell { width: 1.1rem; margin-top: 0.3rem; }
+  .tally strong { font-family: var(--display); font-weight: 800; font-stretch: 112%; font-size: 1.6rem; line-height: 1; display: block; }
+  .tally span { font-size: 0.98rem; color: var(--muted); line-height: 1.35; }
+  .hall-note { max-width: var(--measure); margin: 2rem 0 0; color: var(--ink); }
+  .hall-note small { display: block; margin-top: 0.75rem; font-size: 0.92rem; color: var(--muted); }
+  details.every { margin-top: 1.5rem; max-width: 44rem; }
+  details.every summary { cursor: pointer; font-family: var(--display); font-stretch: 100%; font-weight: 600; color: var(--moss); }
+  details.every table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 0.95rem; }
+  details.every th, details.every td { text-align: left; padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  details.every th { font-family: var(--display); font-stretch: 100%; font-weight: 700; }
+  details.every td:first-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  details.every code { font-size: 0.9em; word-break: break-word; }
+
+  /* Sections */
+  section.band { padding: clamp(3rem, 7vw, 5rem) 0; border-top: 2px solid var(--ink); }
+  section.band.paper { background: var(--paper); }
+  h2 {
+    font-family: var(--display); font-weight: 800; font-stretch: 118%;
+    font-size: clamp(1.7rem, 3.6vw, 2.6rem); line-height: 1.05; margin: 0 0 1rem; max-width: 22ch;
+  }
+  h3 { font-family: var(--display); font-weight: 750; font-stretch: 108%; font-size: 1.3rem; line-height: 1.2; margin: 0 0 0.5rem; }
+  .intro { max-width: var(--measure); margin: 0 0 2.5rem; }
+  p { margin: 0 0 1rem; }
+
+  .stances { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.5rem 3.5rem; }
+  .stances > div { max-width: 34rem; }
+  .stances p { margin: 0; }
+
+  /* Architecture stack */
+  .stack { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 3rem; align-items: start; }
+  .layers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .layer { display: grid; grid-template-columns: 9.5rem 1fr; gap: 1rem; padding: 0.9rem 0; border-bottom: 1px solid var(--rule); }
+  .layer:first-child { border-top: 1px solid var(--rule); }
+  .layer .who { font-family: var(--display); font-weight: 800; font-stretch: 110%; }
+  .layer .what { font-size: 1rem; }
+  .layer .what i { display: block; font-style: normal; font-family: var(--display); font-stretch: 100%; font-size: 0.85rem; margin-top: 0.25rem; color: var(--muted); }
+  .layer.exists .what i { color: var(--ink); font-weight: 700; }
+  .layer.boundary { border-bottom: 3px solid var(--signal); }
+  .boundary-note { font-family: var(--display); font-stretch: 100%; font-size: 0.85rem; color: var(--signal); font-weight: 700; padding-top: 0.4rem; }
+
+  /* Steps */
+  ol.steps { list-style: none; margin: 0; padding: 0; counter-reset: step; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2rem; }
+  ol.steps li { counter-increment: step; border-top: 2px solid var(--ink); padding-top: 0.9rem; }
+  ol.steps li::before {
+    content: counter(step); display: block;
+    font-family: var(--display); font-weight: 900; font-stretch: 125%; font-size: 2.4rem; line-height: 1; margin-bottom: 0.6rem; color: var(--ink);
+  }
+  ol.steps p { margin: 0; font-size: 1rem; }
+  .after-steps { max-width: var(--measure); margin-top: 2.5rem; }
+
+  /* Measurements */
+  .measures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem 3.5rem; margin: 0; }
+  .measures dt { font-family: var(--display); font-weight: 750; font-stretch: 108%; font-size: 1.15rem; }
+  .measures dd { margin: 0.35rem 0 0; font-size: 1rem; }
+  .measures dd small { display: block; color: var(--muted); font-size: 0.9rem; margin-top: 0.3rem; }
+  .withdrawn { max-width: var(--measure); margin-top: 2.5rem; padding-left: 1rem; border-left: 3px solid var(--signal); }
+
+  /* Roadmap */
+  ol.road { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); gap: 0; border-left: 2px solid var(--ink); }
+  ol.road li { padding: 0.8rem 1rem 1rem; border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+  ol.road .n { font-family: var(--display); font-weight: 850; font-stretch: 120%; font-size: 1.5rem; line-height: 1; }
+  ol.road p { margin: 0.4rem 0 0; font-size: 0.98rem; line-height: 1.4; }
+  ol.road li.now { background: var(--ink); color: var(--paper); }
+  ol.road li.now .n::after { content: " now"; font-size: 0.85rem; font-stretch: 100%; font-weight: 700; color: #FFB27D; }
+  .beyond { max-width: var(--measure); margin-top: 2rem; }
+
+  footer { border-top: 2px solid var(--ink); padding: 2.5rem 0 3rem; font-size: 0.95rem; color: var(--muted); }
+  footer .cols { display: flex; flex-wrap: wrap; gap: 1rem 3rem; justify-content: space-between; }
+  footer p { margin: 0 0 0.5rem; max-width: 60ch; }
+
+  @media (max-width: 900px) {
+    .hall-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 2rem; }
+    .stances, .stack, .measures { grid-template-columns: 1fr; }
+    ol.steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 560px) {
+    .masthead nav { display: none; }
+    .hall-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cells { grid-template-columns: repeat(7, 1fr); gap: 3px; }
+    .layer { grid-template-columns: 1fr; gap: 0.25rem; }
+    ol.steps { grid-template-columns: 1fr; }
+  }
+
+  /* One orchestrated moment: the hall fills in, clause by clause */
+  @media (prefers-reduced-motion: no-preference) {
+    .js .cells .cell { transition: background-color 240ms ease, border-color 240ms ease, opacity 240ms ease; }
+    .js .hall:not(.lit) .cells .cell { background: transparent; border-color: var(--rule); border-style: solid; }
+    .js .hall:not(.lit) .cells .cell::after { opacity: 0; }
+  }
+</style>
+</head>
+<body>
+<script>document.documentElement.classList.add('js');</script>
+
+<div class="wrap">
+  <header class="masthead">
+    <a class="brand" href="https://github.com/icemagno/valhalla" aria-label="Project Valhalla on GitHub">
+      <svg viewBox="0 0 500 500" aria-hidden="true">
+        <defs>
+          <linearGradient id="vRim" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FF8C33"/><stop offset="50%" stop-color="#E65100"/><stop offset="100%" stop-color="#BF360C"/></linearGradient>
+          <linearGradient id="vCore" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1B4D3E"/><stop offset="50%" stop-color="#0E2F26"/><stop offset="100%" stop-color="#051813"/></linearGradient>
+          <linearGradient id="vGreen" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#00E676"/><stop offset="100%" stop-color="#00A86B"/></linearGradient>
+          <linearGradient id="vOrange" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFAB40"/><stop offset="100%" stop-color="#FF6D00"/></linearGradient>
+          <radialGradient id="vBoss" cx="35%" cy="35%" r="65%"><stop offset="0%" stop-color="#FFA726"/><stop offset="60%" stop-color="#E65100"/><stop offset="100%" stop-color="#5D1B00"/></radialGradient>
+        </defs>
+        <circle cx="250" cy="250" r="215" fill="url(#vRim)" stroke="#2E7D32" stroke-width="6"/>
+        <g fill="#00E676" stroke="#051813" stroke-width="2">
+          <circle cx="250" cy="45" r="7"/><circle cx="352" cy="72" r="7"/><circle cx="428" cy="148" r="7"/><circle cx="455" cy="250" r="7"/><circle cx="428" cy="352" r="7"/><circle cx="352" cy="428" r="7"/><circle cx="250" cy="455" r="7"/><circle cx="148" cy="428" r="7"/><circle cx="72" cy="352" r="7"/><circle cx="45" cy="250" r="7"/><circle cx="72" cy="148" r="7"/><circle cx="148" cy="72" r="7"/>
+        </g>
+        <circle cx="250" cy="250" r="190" fill="url(#vCore)" stroke="#FF8C33" stroke-width="4"/>
+        <path d="M 100 100 L 100 400 M 175 60 L 175 440 M 250 60 L 250 440 M 325 60 L 325 440 M 400 100 L 400 400" stroke="#0A221B" stroke-width="3" stroke-linecap="round" opacity="0.4"/>
+        <circle cx="250" cy="250" r="145" fill="none" stroke="#FF6D00" stroke-width="2" stroke-dasharray="8,6" opacity="0.6"/>
+        <path d="M 250 75 L 275 140 L 258 140 L 258 215 L 242 215 L 242 140 L 225 140 Z" fill="url(#vGreen)" stroke="#0E2F26" stroke-width="2"/>
+        <path d="M 250 425 L 275 360 L 258 360 L 258 285 L 242 285 L 242 360 L 225 360 Z" fill="url(#vGreen)" stroke="#0E2F26" stroke-width="2"/>
+        <path d="M 425 250 L 360 225 L 360 242 L 285 242 L 285 258 L 360 258 L 360 275 Z" fill="url(#vOrange)" stroke="#3E1A00" stroke-width="2"/>
+        <path d="M 75 250 L 140 225 L 140 242 L 215 242 L 215 258 L 140 258 L 140 275 Z" fill="url(#vOrange)" stroke="#3E1A00" stroke-width="2"/>
+        <circle cx="250" cy="250" r="45" fill="url(#vBoss)" stroke="#00E676" stroke-width="4"/>
+        <circle cx="250" cy="250" r="28" fill="#1B4D3E" stroke="#FFAB40" stroke-width="3"/>
+        <circle cx="250" cy="250" r="10" fill="#00E676"/>
+      </svg>
+      <span>Valhalla</span>
+    </a>
+    <nav aria-label="Sections">
+      <a href="#different">How it differs</a>
+      <a href="#built">How it is built</a>
+      <a href="#roadmap">Roadmap</a>
+      <a href="https://github.com/icemagno/valhalla">Source</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="title">
+      <h1 id="title">An HLA run-time infrastructure built to the letter of the standard.</h1>
+      <p class="lede">Valhalla is an RTI for IEEE 1516-2010, HLA Evolved, written in Go. Its server exists; its client libraries are being rebuilt from scratch. Below is exactly how far it has come, one service at a time.</p>
+      <span class="status-line">Pre-alpha. Not yet usable by HLA federates.</span>
+    </section>
+
+    <section class="hall" id="hall" aria-labelledby="hall-title">
+      <h2 id="hall-title" class="visually-hidden" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">Conformance of the server, service by service</h2>
+      <div class="hall-grid" id="hall-grid"></div>
+      <p class="readout" id="readout" aria-live="polite"><em>Point at a square to see the service.</em></p>
+
+      <ul class="tally" id="tally"></ul>
+
+      <p class="hall-note">
+        Each square is one service or callback of IEEE 1516.1-2010, grouped by the clause that defines it. The colors show what the CRC, Valhalla's server, does today. There is no client library yet, so no federate can call any of these services through Valhalla until the SDK and LRC are rebuilt.
+        <small>Snapshot of 29 November 2026, taken from the <a href="https://github.com/icemagno/valhalla/blob/main/CONFORMANCE-MATRIX.md">conformance matrix</a>, which records the evidence for every line and is being confirmed test by test.</small>
+      </p>
+
+      <details class="every">
+        <summary>See every service in a table</summary>
+        <table>
+          <thead><tr><th scope="col">Clause</th><th scope="col">Service</th><th scope="col">Server today</th></tr></thead>
+          <tbody id="every-body"></tbody>
+        </table>
+      </details>
+    </section>
+  </main>
+</div>
+
+<section class="band paper" id="different" aria-labelledby="different-title">
+  <div class="wrap">
+    <h2 id="different-title">How it wants to be different</h2>
+    <p class="intro">HLA exists so that simulations from different teams and vendors can run together. Valhalla takes that promise literally.</p>
+    <div class="stances">
+      <div>
+        <h3>The federate sees only the standard</h3>
+        <p>No extra methods, no proprietary extensions, no shortcuts that only work here. A federate written against the official IEEE API is the only code anyone needs to write, and it should run on any conformant RTI.</p>
+      </div>
+      <div>
+        <h3>Its own engine stays inside</h3>
+        <p>Euler Tour indexing of class hierarchies, bitset interest matching, Morton codes for spatial filtering and an SSZ-based wire protocol all live behind the standard interfaces. They can change without a federate ever noticing.</p>
+      </div>
+      <div>
+        <h3>Only measured numbers</h3>
+        <p>Performance figures published in earlier versions were withdrawn when the client stack they came from was removed. A number appears here only after it has been measured on the code that exists.</p>
+      </div>
+      <div>
+        <h3>Known gaps are written down</h3>
+        <p>When a test written from the standard fails because the server behaves differently, the test is kept as it is, set aside and scheduled for the sprint that fixes the server. Nothing is made to pass by weakening it.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="sides-title">
+  <div class="wrap stack">
+    <div>
+      <h2 id="sides-title">Two sides of one RTI</h2>
+      <p>A federate talks to the official API and nothing else. Everything below that line belongs to Valhalla and can evolve freely, as long as the behavior above it stays exactly what the standard says.</p>
+      <p>The server also speaks the wire protocol of the open-source Portico RTI, so Portico federates can share a federation with Valhalla.</p>
+    </div>
+    <ol class="layers" aria-label="Layers, from the federate down to the engine">
+      <li class="layer">
+        <div class="who">Federate</div>
+        <div class="what">Your simulation, in Java or C++.</div>
+      </li>
+      <li class="layer boundary">
+        <div class="who">SDK</div>
+        <div class="what">The official IEEE API, <code>hla.rti1516e</code> and the C++ headers, with the standard data encoders and logical time.<i>Being rebuilt</i></div>
+      </li>
+      <li class="layer">
+        <div class="who">LRC</div>
+        <div class="what">A Go library that keeps the session with the server and delivers callbacks.<i>Being rebuilt</i><span class="boundary-note" style="display:block">Everything from here down is internal to Valhalla</span></div>
+      </li>
+      <li class="layer">
+        <div class="who">VAL4</div>
+        <div class="what">Valhalla's binary protocol between LRC and server, using an SSZ-based serializer.<i>Exists, being aligned with the standard's exceptions</i></div>
+      </li>
+      <li class="layer exists">
+        <div class="who">CRC</div>
+        <div class="what">The server: message handlers on top of the internal engine.<i>Exists today</i></div>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section class="band paper" id="built" aria-labelledby="built-title">
+  <div class="wrap">
+    <h2 id="built-title">How each service gets built</h2>
+    <p class="intro">From the next sprints on, every service of the standard goes through the same four steps before the next one starts.</p>
+    <ol class="steps">
+      <li><h3>Test from the clause</h3><p>A test is written in the SDK from the text of IEEE 1516.1-2010, including the exact exception the standard requires. It fails.</p></li>
+      <li><h3>Build down the layers</h3><p>The service is implemented layer by layer, SDK, LRC, protocol, server, each with its own tests, including hostile inputs.</p></li>
+      <li><h3>Prove it end to end</h3><p>An integration test calls the service from the SDK against the real server and checks the result the standard defines.</p></li>
+      <li><h3>Update the matrix</h3><p>The service's line in the public conformance matrix changes, with the evidence that justifies it.</p></li>
+    </ol>
+    <p class="after-steps">Every sprint ends with a full regression run and an independent review by a reviewer who did not write the code. Where the standard is silent, Valhalla follows the practice of the major RTI vendors and records the decision.</p>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="measured-title">
+  <div class="wrap">
+    <h2 id="measured-title">Measured so far</h2>
+    <dl class="measures">
+      <div>
+        <dt>The server's test suite passes</dt>
+        <dd>All packages pass under the Go race detector, with no vet warnings.<small>Verification script, Sprint 0, November 2026</small></dd>
+      </div>
+      <div>
+        <dt>The tests are stable</dt>
+        <dd>No test changed result across 20 repeated runs of the network- and timing-sensitive packages.<small>Sprint 0 baseline, November 2026</small></dd>
+      </div>
+      <div>
+        <dt>Portico understands Valhalla</dt>
+        <dd>Valhalla's Portico codec, acting as a client, joined a federation, reported a synchronization point and resigned against a real Portico 3.0.0 executive, which accepted all three messages.<small>Live test, Sprint 0, November 2026. Objects, attributes and interactions in mixed federations are not verified yet.</small></dd>
+      </div>
+      <div>
+        <dt>Every exception has a number</dt>
+        <dd>All 110 exceptions of the official API have a fixed code in the server's protocol, generated from the IEEE files and pinned by tests.<small>Sprint 0, November 2026</small></dd>
+      </div>
+    </dl>
+    <p class="withdrawn">No latency or throughput benchmark has been measured on the current architecture. When one is, it will be published here together with how it was measured.</p>
+  </div>
+</section>
+
+<section class="band paper" id="roadmap" aria-labelledby="roadmap-title">
+  <div class="wrap">
+    <h2 id="roadmap-title">Where it is going</h2>
+    <p class="intro">The work is split into sprints with explicit quality gates. Nothing in a sprint starts before the previous step is tested and approved.</p>
+    <ol class="road">
+      <li class="now"><div class="n">0</div><p>Verify and map the existing server</p></li>
+      <li><div class="n">1</div><p>Java SDK without network: official API, encoders, logical time, handles</p></li>
+      <li><div class="n">2a</div><p>New LRC in Go</p></li>
+      <li><div class="n">2b</div><p>Internal bridge and the first end-to-end connection</p></li>
+      <li><div class="n">3</div><p>Federation management</p></li>
+      <li><div class="n">4</div><p>Declarations and objects, mixed federations with Portico</p></li>
+      <li><div class="n">5</div><p>Data distribution management by the standard, Morton codes inside</p></li>
+      <li><div class="n">6</div><p>Time management</p></li>
+      <li><div class="n">7</div><p>Ownership management</p></li>
+      <li><div class="n">8</div><p>Support services</p></li>
+      <li><div class="n">9</div><p>Management Object Model</p></li>
+      <li><div class="n">10</div><p>Save and restore</p></li>
+      <li><div class="n">11</div><p>C++ SDK</p></li>
+      <li><div class="n">12</div><p>Server cleanup and documentation</p></li>
+      <li><div class="n">13</div><p>Acceptance, including the NATO IVCT test suites for HLA Evolved</p></li>
+    </ol>
+    <p class="beyond">After HLA Evolved comes HLA 4, IEEE 1516-2025, on the same server: its new services, authentication, and the Federate Protocol, which lets federates in any language reach the RTI over the network.</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap cols">
+    <div>
+      <p><a href="https://github.com/icemagno/valhalla">github.com/icemagno/valhalla</a>. Apache License 2.0.</p>
+      <p>Created and led by Carlos Magno Oliveira de Abreu.</p>
+    </div>
+    <div>
+      <p>Service names and clause numbers come from IEEE Std 1516.1-2010. The official IEEE files in the repository are reprinted with permission from IEEE 1516.1(TM)-2010 and IEEE 1516.2(TM)-2010.</p>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var DATA = [["4.2","connect",0,"L"],["4.3","disconnect",0,"L"],["4.4","connectionLost",1,"L"],["4.5","createFederationExecution",0,"P"],["4.6","destroyFederationExecution",0,"Y"],["4.7","listFederationExecutions",0,"P"],["4.8","reportFederationExecutions",1,"P"],["4.9","joinFederationExecution",0,"P"],["4.10","resignFederationExecution",0,"Y"],["4.11","registerFederationSynchronizationPoint",0,"P"],["4.12","synchronizationPointRegistrationSucceeded",1,"Y"],["4.12","synchronizationPointRegistrationFailed",1,"Y"],["4.13","announceSynchronizationPoint",1,"Y"],["4.14","synchronizationPointAchieved",0,"Y"],["4.15","federationSynchronized",1,"Y"],["4.16","requestFederationSave",0,"N"],["4.17","initiateFederateSave",1,"N"],["4.18","federateSaveBegun",0,"N"],["4.19","federateSaveComplete",0,"N"],["4.19","federateSaveNotComplete",0,"N"],["4.20","federationSaved",1,"N"],["4.20","federationNotSaved",1,"N"],["4.21","abortFederationSave",0,"N"],["4.22","queryFederationSaveStatus",0,"N"],["4.23","federationSaveStatusResponse",1,"N"],["4.24","requestFederationRestore",0,"N"],["4.25","requestFederationRestoreSucceeded",1,"N"],["4.25","requestFederationRestoreFailed",1,"N"],["4.26","federationRestoreBegun",1,"N"],["4.27","initiateFederateRestore",1,"N"],["4.28","federateRestoreComplete",0,"N"],["4.28","federateRestoreNotComplete",0,"N"],["4.29","federationRestored",1,"N"],["4.29","federationNotRestored",1,"N"],["4.30","abortFederationRestore",0,"N"],["4.31","queryFederationRestoreStatus",0,"N"],["4.32","federationRestoreStatusResponse",1,"N"],["5.2","publishObjectClassAttributes",0,"Y"],["5.3","unpublishObjectClass",0,"P"],["5.3","unpublishObjectClassAttributes",0,"Q"],["5.4","publishInteractionClass",0,"Y"],["5.5","unpublishInteractionClass",0,"P"],["5.6","subscribeObjectClassAttributes",0,"Y"],["5.6","subscribeObjectClassAttributesPassively",0,"N"],["5.7","unsubscribeObjectClass",0,"P"],["5.7","unsubscribeObjectClassAttributes",0,"Q"],["5.8","subscribeInteractionClass",0,"Y"],["5.8","subscribeInteractionClassPassively",0,"N"],["5.9","unsubscribeInteractionClass",0,"P"],["5.10","startRegistrationForObjectClass",1,"N"],["5.11","stopRegistrationForObjectClass",1,"N"],["5.12","turnInteractionsOn",1,"N"],["5.13","turnInteractionsOff",1,"N"],["6.2","reserveObjectInstanceName",0,"N"],["6.3","objectInstanceNameReservationSucceeded",1,"N"],["6.3","objectInstanceNameReservationFailed",1,"N"],["6.4","releaseObjectInstanceName",0,"N"],["6.5","reserveMultipleObjectInstanceName",0,"N"],["6.6","multipleObjectInstanceNameReservationSucceeded",1,"N"],["6.6","multipleObjectInstanceNameReservationFailed",1,"N"],["6.7","releaseMultipleObjectInstanceName",0,"N"],["6.8","registerObjectInstance",0,"P"],["6.9","discoverObjectInstance",1,"Y"],["6.10","updateAttributeValues",0,"P"],["6.11","reflectAttributeValues",1,"Y"],["6.12","sendInteraction",0,"P"],["6.13","receiveInteraction",1,"Y"],["6.14","deleteObjectInstance",0,"Y"],["6.15","removeObjectInstance",1,"Y"],["6.16","localDeleteObjectInstance",0,"N"],["6.17","attributesInScope",1,"N"],["6.18","attributesOutOfScope",1,"N"],["6.19","requestAttributeValueUpdate",0,"N"],["6.20","provideAttributeValueUpdate",1,"N"],["6.21","turnUpdatesOnForObjectInstance",1,"N"],["6.22","turnUpdatesOffForObjectInstance",1,"N"],["6.23","requestAttributeTransportationTypeChange",0,"N"],["6.24","confirmAttributeTransportationTypeChange",1,"N"],["6.25","queryAttributeTransportationType",0,"N"],["6.26","reportAttributeTransportationType",1,"N"],["6.27","requestInteractionTransportationTypeChange",0,"N"],["6.28","confirmInteractionTransportationTypeChange",1,"N"],["6.29","queryInteractionTransportationType",0,"N"],["6.30","reportInteractionTransportationType",1,"N"],["7.2","unconditionalAttributeOwnershipDivestiture",0,"P"],["7.3","negotiatedAttributeOwnershipDivestiture",0,"N"],["7.4","requestAttributeOwnershipAssumption",1,"N"],["7.5","requestDivestitureConfirmation",1,"N"],["7.6","confirmDivestiture",0,"N"],["7.7","attributeOwnershipAcquisitionNotification",1,"Q"],["7.8","attributeOwnershipAcquisition",0,"P"],["7.9","attributeOwnershipAcquisitionIfAvailable",0,"N"],["7.10","attributeOwnershipUnavailable",1,"N"],["7.11","requestAttributeOwnershipRelease",1,"N"],["7.12","attributeOwnershipReleaseDenied",0,"N"],["7.13","attributeOwnershipDivestitureIfWanted",0,"N"],["7.14","cancelNegotiatedAttributeOwnershipDivestiture",0,"N"],["7.15","cancelAttributeOwnershipAcquisition",0,"N"],["7.16","confirmAttributeOwnershipAcquisitionCancellation",1,"N"],["7.17","queryAttributeOwnership",0,"P"],["7.18","informAttributeOwnership",1,"P"],["7.18","attributeIsNotOwned",1,"P"],["7.18","attributeIsOwnedByRTI",1,"P"],["7.19","isAttributeOwnedByFederate",0,"Y"],["8.2","enableTimeRegulation",0,"P"],["8.3","timeRegulationEnabled",1,"Y"],["8.4","disableTimeRegulation",0,"Y"],["8.5","enableTimeConstrained",0,"Y"],["8.6","timeConstrainedEnabled",1,"Y"],["8.7","disableTimeConstrained",0,"Y"],["8.8","timeAdvanceRequest",0,"Y"],["8.9","timeAdvanceRequestAvailable",0,"N"],["8.10","nextMessageRequest",0,"Y"],["8.11","nextMessageRequestAvailable",0,"N"],["8.12","flushQueueRequest",0,"Y"],["8.13","timeAdvanceGrant",1,"Y"],["8.14","enableAsynchronousDelivery",0,"N"],["8.15","disableAsynchronousDelivery",0,"N"],["8.16","queryGALT",0,"N"],["8.17","queryLogicalTime",0,"N"],["8.18","queryLITS",0,"N"],["8.19","modifyLookahead",0,"N"],["8.20","queryLookahead",0,"N"],["8.21","retract",0,"N"],["8.22","requestRetraction",1,"N"],["8.23","changeAttributeOrderType",0,"N"],["8.24","changeInteractionOrderType",0,"N"],["9.2","createRegion",0,"P"],["9.3","commitRegionModifications",0,"N"],["9.4","deleteRegion",0,"N"],["9.5","registerObjectInstanceWithRegions",0,"N"],["9.6","associateRegionsForUpdates",0,"N"],["9.7","unassociateRegionsForUpdates",0,"N"],["9.8","subscribeObjectClassAttributesWithRegions",0,"P"],["9.8","subscribeObjectClassAttributesPassivelyWithRegions",0,"N"],["9.9","unsubscribeObjectClassAttributesWithRegions",0,"N"],["9.10","subscribeInteractionClassWithRegions",0,"N"],["9.10","subscribeInteractionClassPassivelyWithRegions",0,"N"],["9.11","unsubscribeInteractionClassWithRegions",0,"N"],["9.12","sendInteractionWithRegions",0,"N"],["9.13","requestAttributeValueUpdateWithRegions",0,"N"],["10.2","getAutomaticResignDirective",0,"N"],["10.3","setAutomaticResignDirective",0,"N"],["10.4","getFederateHandle",0,"P"],["10.5","getFederateName",0,"P"],["10.6","getObjectClassHandle",0,"Y"],["10.7","getObjectClassName",0,"P"],["10.8","getKnownObjectClassHandle",0,"P"],["10.9","getObjectInstanceHandle",0,"P"],["10.10","getObjectInstanceName",0,"P"],["10.11","getAttributeHandle",0,"P"],["10.12","getAttributeName",0,"P"],["10.13","getUpdateRateValue",0,"N"],["10.14","getUpdateRateValueForAttribute",0,"N"],["10.15","getInteractionClassHandle",0,"Y"],["10.16","getInteractionClassName",0,"P"],["10.17","getParameterHandle",0,"P"],["10.18","getParameterName",0,"P"],["10.19","getOrderType",0,"P"],["10.20","getOrderName",0,"P"],["10.21","getTransportationTypeHandle",0,"P"],["10.22","getTransportationTypeName",0,"P"],["10.23","getAvailableDimensionsForClassAttribute",0,"P"],["10.24","getAvailableDimensionsForInteractionClass",0,"P"],["10.25","getDimensionHandle",0,"Y"],["10.26","getDimensionName",0,"P"],["10.27","getDimensionUpperBound",0,"P"],["10.28","getDimensionHandleSet",0,"N"],["10.29","getRangeBounds",0,"N"],["10.30","setRangeBounds",0,"P"],["10.31","normalizeFederateHandle",0,"L"],["10.32","normalizeServiceGroup",0,"L"],["10.33","enableObjectClassRelevanceAdvisorySwitch",0,"N"],["10.34","disableObjectClassRelevanceAdvisorySwitch",0,"N"],["10.35","enableAttributeRelevanceAdvisorySwitch",0,"N"],["10.36","disableAttributeRelevanceAdvisorySwitch",0,"N"],["10.37","enableAttributeScopeAdvisorySwitch",0,"N"],["10.38","disableAttributeScopeAdvisorySwitch",0,"N"],["10.39","enableInteractionRelevanceAdvisorySwitch",0,"N"],["10.40","disableInteractionRelevanceAdvisorySwitch",0,"N"],["10.41","evokeCallback",0,"L"],["10.42","evokeMultipleCallbacks",0,"L"],["10.43","enableCallbacks",0,"L"],["10.44","disableCallbacks",0,"L"],["10.44","getAttributeHandleFactory",0,"L"],["10.44","getAttributeHandleSetFactory",0,"L"],["10.44","getAttributeHandleValueMapFactory",0,"L"],["10.44","getAttributeSetRegionSetPairListFactory",0,"L"],["10.44","getDimensionHandleFactory",0,"L"],["10.44","getDimensionHandleSetFactory",0,"L"],["10.44","getFederateHandleFactory",0,"L"],["10.44","getFederateHandleSetFactory",0,"L"],["10.44","getInteractionClassHandleFactory",0,"L"],["10.44","getObjectClassHandleFactory",0,"L"],["10.44","getObjectInstanceHandleFactory",0,"L"],["10.44","getParameterHandleFactory",0,"L"],["10.44","getParameterHandleValueMapFactory",0,"L"],["10.44","getRegionHandleSetFactory",0,"L"],["10.44","getTransportationTypeHandleFactory",0,"L"],["10.44","getHLAversion",0,"L"],["10.44","getTimeFactory",0,"L"]];
+
+  var CLAUSES = {
+    "4": "Federation management",
+    "5": "Declaration management",
+    "6": "Object management",
+    "7": "Ownership management",
+    "8": "Time management",
+    "9": "Data distribution",
+    "10": "Support services"
+  };
+  var STATES = [
+    ["Y", "Built in the server"],
+    ["P", "Partial, or differs from the standard"],
+    ["N", "Not built yet"],
+    ["L", "Belongs to the client library, not the server"],
+    ["Q", "Not verified yet"]
+  ];
+  var LABEL = {};
+  STATES.forEach(function (s) { LABEL[s[0]] = s[1]; });
+
+  var grid = document.getElementById("hall-grid");
+  var readout = document.getElementById("readout");
+  var body = document.getElementById("every-body");
+  var tally = document.getElementById("tally");
+  var counts = {};
+  var byClause = {};
+
+  DATA.forEach(function (r) {
+    var c = r[0].split(".")[0];
+    (byClause[c] = byClause[c] || []).push(r);
+    counts[r[3]] = (counts[r[3]] || 0) + 1;
+  });
+
+  Object.keys(CLAUSES).forEach(function (c) {
+    var rows = byClause[c] || [];
+    var col = document.createElement("div");
+    col.className = "clause";
+    var summary = {};
+    rows.forEach(function (r) { summary[r[3]] = (summary[r[3]] || 0) + 1; });
+    var parts = STATES.filter(function (s) { return summary[s[0]]; })
+      .map(function (s) { return summary[s[0]] + " " + s[1].toLowerCase(); });
+
+    var cells = document.createElement("div");
+    cells.className = "cells";
+    cells.setAttribute("role", "img");
+    cells.setAttribute("aria-label", "Clause " + c + ", " + CLAUSES[c] + ": " + rows.length + " services. " + parts.join("; ") + ".");
+    rows.forEach(function (r) {
+      var cell = document.createElement("div");
+      cell.className = "cell";
+      cell.setAttribute("data-s", r[3]);
+      cell.title = r[0] + " " + r[1] + (r[2] ? " (callback)" : "") + ": " + LABEL[r[3]];
+      cell.addEventListener("mouseenter", function () {
+        var prev = grid.querySelector(".is-current");
+        if (prev) prev.classList.remove("is-current");
+        cell.classList.add("is-current");
+        readout.innerHTML = "";
+        var strong = document.createElement("strong");
+        strong.textContent = r[0] + " " + r[1] + (r[2] ? ", a callback" : "");
+        var em = document.createElement("em");
+        em.textContent = ". " + LABEL[r[3]] + ".";
+        readout.appendChild(strong);
+        readout.appendChild(em);
+      });
+      cells.appendChild(cell);
+
+      var tr = document.createElement("tr");
+      [r[0], null, LABEL[r[3]]].forEach(function (v, i) {
+        var td = document.createElement("td");
+        if (i === 1) {
+          var code = document.createElement("code");
+          code.textContent = r[1];
+          td.appendChild(code);
+          if (r[2]) td.appendChild(document.createTextNode(" (callback)"));
+        } else {
+          td.textContent = v;
+        }
+        tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    });
+
+    var label = document.createElement("div");
+    label.className = "clause-label";
+    var b = document.createElement("b");
+    b.textContent = c;
+    var s = document.createElement("span");
+    s.textContent = CLAUSES[c];
+    label.appendChild(b);
+    label.appendChild(s);
+
+    col.appendChild(cells);
+    col.appendChild(label);
+    grid.appendChild(col);
+  });
+
+  STATES.forEach(function (s) {
+    var li = document.createElement("li");
+    var sw = document.createElement("div");
+    sw.className = "cell";
+    sw.setAttribute("data-s", s[0]);
+    sw.setAttribute("aria-hidden", "true");
+    var txt = document.createElement("div");
+    var n = document.createElement("strong");
+    n.textContent = counts[s[0]] || 0;
+    var l = document.createElement("span");
+    l.textContent = s[1];
+    txt.appendChild(n);
+    txt.appendChild(l);
+    li.appendChild(sw);
+    li.appendChild(txt);
+    tally.appendChild(li);
+  });
+
+  var hall = document.getElementById("hall");
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduce) { hall.classList.add("lit"); return; }
+  var cellsAll = grid.querySelectorAll(".cells .cell");
+  cellsAll.forEach(function (el, i) { el.style.transitionDelay = (i * 6) + "ms"; });
+  requestAnimationFrame(function () { requestAnimationFrame(function () { hall.classList.add("lit"); }); });
+})();
+</script>
+</body>
+</html>
