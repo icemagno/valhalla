@@ -174,6 +174,18 @@ O assistente interrompe o trabalho e consulta o desenvolvedor quando:
 4. O portão de cada sprint (6.4) executa a suíte `conformance_pending` e informa quantos testes falham; um teste que passa inesperadamente é reportado ao desenvolvedor. O portão não falha por isso, mas a sprint não pode ser aprovada enquanto esse teste não for explicado e resolvido pela regra de parada (6.5).
 5. Não entram em quarentena: (a) regressões da suíte existente, que são corrigidas por tarefa própria com teste de reprodução; (b) achados de segurança (DoS, panic, data race, corrupção de stream, falsificação), que são defeitos e não divergências da norma: o assistente para e propõe a correção imediata.
 
+### 6.7 Fonte da verdade
+
+O CRC atual não é fonte da verdade. É uma peça antiga, mantida só porque estava um pouco melhor que o LRC e os SDKs removidos; tem incoerências e implementações erradas, e nada do que ele faz hoje está validado. A Sprint 0 existe para medir isso. A fonte da verdade é a norma (IEEE 1516.1-2010 e 1516.2-2010); onde ela for omissa, vale a prática registrada dos grandes fabricantes (regra 2 da seção 2). Na prática:
+
+1. Comportamento atual é hipótese, não referência. "O CRC faz X" nunca justifica que X esteja certo. Comentários, nomes e documentos dentro do código do CRC também são afirmações a conferir, não evidência.
+2. Os valores esperados dos testes vêm da norma, com a cláusula citada. Um teste que só registra o que o CRC faz hoje é teste de caracterização: é marcado assim no comentário e não conta como prova na `CONFORMANCE-MATRIX.md`.
+3. Quando o teste e o CRC divergirem, o teste nunca é ajustado ao CRC. A divergência vai para a quarentena (6.6) ou para a correção, conforme a decisão do desenvolvedor.
+4. "Manter o comportamento atual" é decisão de cronograma, não de conformidade. Quando o assistente a propõe, registra o comportamento atual como divergência, com `Clause:` e `Target:`.
+5. Toda marcação ✅ já existente na matriz é suspeita até ser confirmada por um teste que cite a cláusula (T0.4.1 a T0.4.8) e conferida contra a norma (T0.5).
+6. Escolhas do Valhalla mais fortes que a norma são permitidas dentro do motor, mas são declaradas como escolha, e não como conformidade.
+7. Algo no CRC que pareça errado e esteja fora da tarefa é registrado no `TECHNICAL-MEMORY.md`, e o trabalho segue: o assistente não corrige por conta própria e não presume que está certo.
+
 ## 7. Sprints
 
 > O DDM era a primeira prioridade, mas depende de conexão, federação, publicação e atualização de objetos; por isso vem logo depois desse caminho mínimo (Sprint 5).
