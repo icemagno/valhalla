@@ -99,6 +99,7 @@ As chamadas acima do motor são agnósticas e iguais às de qualquer RTI conform
 | # | Decisão | Opções | Observação |
 | :--- | :--- | :--- | :--- |
 | A4 | **Gateway Portico (JOS)** | (a) Manter como rota de interoperabilidade. (b) Remover. | Não expõe nada proprietário do Valhalla e permite federações mistas com o Portico, que é da mesma versão do HLA. Sugestão: manter. |
+| A4.1 | **Teste de regressão com federado Portico real** (depende da A4) | Não fazer agora; só registrar. Quando a A4 for decidida, a execução vira teste automático de regressão. | Na implementação antiga, o federado de exemplo do Portico (restaurant), rodando com a LRC do Portico, funcionou contra o CRC do Valhalla. Hoje não sabemos se ainda funciona. O teste deve cobrir o chaveamento de protocolo na conexão inicial (VAL4 ou Portico) e o serializador JOS. Vale como prova de interoperabilidade e como prova parcial de conformidade. Onde o Portico divergir da norma, a norma prevalece (regra 1) e a divergência é registrada. |
 | A5 | **Tecnologia da ponte interna** | (a) FFM (Foreign Function & Memory, estável no JDK 22). (b) JNA. | Decidir por benchmark na Sprint 2b. O FFM tende a ter menor custo por chamada. |
 
 ---
