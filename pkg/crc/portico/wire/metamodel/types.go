@@ -5,7 +5,7 @@ import (
 	"sort"
 )
 
-// Constantes canônicas da especificação Java Object Serialization (JOS)
+// Canonical constants of the Java Object Serialization (JOS) specification
 const (
 	TC_NULL           byte = 0x70
 	TC_REFERENCE      byte = 0x71
@@ -32,7 +32,7 @@ const (
 	BaseWireHandle uint32 = 0x007E0000
 )
 
-// FieldType representa o código de tipo primitivo ou objeto da especificação JOS
+// FieldType represents the primitive or object type code of the JOS specification
 type FieldType byte
 
 const (
@@ -52,14 +52,14 @@ func (t FieldType) String() string {
 	return string([]byte{byte(t)})
 }
 
-// FieldDesc descreve os metadados de um campo na declaração de classe Java
+// FieldDesc describes the metadata of a field in the Java class declaration
 type FieldDesc struct {
 	Name      string
 	Type      FieldType
-	ClassName string // Usado quando Type == TypeObject ou TypeArray (ex: "Ljava/lang/String;")
+	ClassName string // Used when Type == TypeObject or TypeArray (e.g. "Ljava/lang/String;")
 }
 
-// JOSWriter define a interface de escrita para métodos customizados (writeObject / writeExternal)
+// JOSWriter defines the write interface for custom methods (writeObject / writeExternal)
 type JOSWriter interface {
 	WriteByte(b byte) error
 	WriteInt16(v int16)
@@ -72,7 +72,7 @@ type JOSWriter interface {
 	WriteString(s string)
 }
 
-// JOSReader define a interface de leitura para métodos customizados (readObject / readExternal)
+// JOSReader defines the read interface for custom methods (readObject / readExternal)
 type JOSReader interface {
 	ReadByte() (byte, error)
 	ReadInt16() (int16, error)
@@ -85,29 +85,29 @@ type JOSReader interface {
 	ReadString() (string, error)
 }
 
-// ClassDesc representa a árvore de metadados de uma classe serializável Java
+// ClassDesc represents the metadata tree of a serializable Java class
 type ClassDesc struct {
 	Name             string
 	SerialVersionUID uint64
 	Flags            byte
 	Fields           []FieldDesc
 	Super            *ClassDesc
-	CustomOnly       bool // Se true, o writeObject da classe não executa defaultWriteObject (ex: PorticoMessage, ResponseMessage)
+	CustomOnly       bool // If true, the writeObject of the class does not run defaultWriteObject (e.g. PorticoMessage, ResponseMessage)
 
-	// CustomWriter permite que classes com writeObject/writeExternal injetem seus blocos de dados
+	// CustomWriter lets classes with writeObject/writeExternal inject their data blocks
 	CustomWriter func(w JOSWriter, obj *JavaObject) error
 
-	// CustomReader permite que classes com readObject/readExternal consumam seus blocos de dados
+	// CustomReader lets classes with readObject/readExternal consume their data blocks
 	CustomReader func(r JOSReader, obj *JavaObject) error
 }
 
-// JavaObject representa uma instância viva de um objeto Java serializável
+// JavaObject represents a live instance of a serializable Java object
 type JavaObject struct {
 	Class  *ClassDesc
 	Fields map[string]any
 }
 
-// NewJavaObject instancia um novo objeto genérico com mapa de campos inicializado
+// NewJavaObject creates a new generic object with an initialized field map
 func NewJavaObject(class *ClassDesc) *JavaObject {
 	return &JavaObject{
 		Class:  class,
@@ -115,13 +115,13 @@ func NewJavaObject(class *ClassDesc) *JavaObject {
 	}
 }
 
-// Set atribui valor a um campo com encadeamento fluente
+// Set assigns a value to a field, with fluent chaining
 func (o *JavaObject) Set(name string, value any) *JavaObject {
 	o.Fields[name] = value
 	return o
 }
 
-// Get obtém o valor de um campo
+// Get returns the value of a field
 func (o *JavaObject) Get(name string) any {
 	return o.Fields[name]
 }
@@ -141,13 +141,13 @@ func (o *JavaObject) String() string {
 	return fmt.Sprintf("JavaObject{Class: %s, FieldKeys: %v}", o.Class.Name, keys)
 }
 
-// JavaEnum representa uma constante de enum Java serializável
+// JavaEnum represents a serializable Java enum constant
 type JavaEnum struct {
 	Class *ClassDesc
 	Name  string
 }
 
-// NewJavaEnum cria uma nova referência a constante enum
+// NewJavaEnum creates a new reference to an enum constant
 func NewJavaEnum(class *ClassDesc, name string) *JavaEnum {
 	return &JavaEnum{
 		Class: class,

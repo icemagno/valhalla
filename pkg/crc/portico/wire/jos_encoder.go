@@ -8,7 +8,7 @@ import (
 	"math"
 )
 
-// JOSEncoder é o motor genérico agnóstico de serialização Java em Go (equivalente ao ObjectOutputStream)
+// JOSEncoder is the generic, agnostic Java serialization engine in Go (equivalent to ObjectOutputStream)
 type JOSEncoder struct {
 	w          *bytes.Buffer
 	writtenHdr bool
@@ -17,7 +17,7 @@ type JOSEncoder struct {
 	err        error
 }
 
-// NewJOSEncoder inicializa um novo codificador JOS
+// NewJOSEncoder creates a new JOS encoder
 func NewJOSEncoder() *JOSEncoder {
 	return &JOSEncoder{
 		w:          &bytes.Buffer{},
@@ -26,7 +26,7 @@ func NewJOSEncoder() *JOSEncoder {
 	}
 }
 
-// WriteStreamHeader escreve o cabeçalho oficial do stream Java (0xACED 0x0005)
+// WriteStreamHeader writes the official Java stream header (0xACED 0x0005)
 func (e *JOSEncoder) WriteStreamHeader() {
 	if !e.writtenHdr {
 		binary.Write(e.w, binary.BigEndian, uint16(0xACED))
@@ -35,37 +35,37 @@ func (e *JOSEncoder) WriteStreamHeader() {
 	}
 }
 
-// WriteByte grava um byte no stream
+// WriteByte writes a byte to the stream
 func (e *JOSEncoder) WriteByte(b byte) error {
 	return e.w.WriteByte(b)
 }
 
-// WriteInt16 grava um inteiro de 16 bits Big-Endian no stream
+// WriteInt16 writes a Big-Endian 16-bit integer to the stream
 func (e *JOSEncoder) WriteInt16(v int16) {
 	binary.Write(e.w, binary.BigEndian, v)
 }
 
-// WriteInt32 grava um inteiro de 32 bits Big-Endian no stream
+// WriteInt32 writes a Big-Endian 32-bit integer to the stream
 func (e *JOSEncoder) WriteInt32(v int32) {
 	binary.Write(e.w, binary.BigEndian, v)
 }
 
-// WriteUint16 grava um inteiro de 16 bits Big-Endian no stream
+// WriteUint16 writes a Big-Endian 16-bit unsigned integer to the stream
 func (e *JOSEncoder) WriteUint16(v uint16) {
 	binary.Write(e.w, binary.BigEndian, v)
 }
 
-// WriteUint64 grava um inteiro de 64 bits Big-Endian no stream
+// WriteUint64 writes a Big-Endian 64-bit unsigned integer to the stream
 func (e *JOSEncoder) WriteUint64(v uint64) {
 	binary.Write(e.w, binary.BigEndian, v)
 }
 
-// WriteDouble grava um ponto flutuante de 64 bits no stream
+// WriteDouble writes a 64-bit floating point number to the stream
 func (e *JOSEncoder) WriteDouble(v float64) {
 	binary.Write(e.w, binary.BigEndian, math.Float64bits(v))
 }
 
-// WriteString escreve uma string Java como TC_STRING ou TC_REFERENCE, registrando erro sticky se exceder MaxUint16.
+// WriteString writes a Java string as TC_STRING or TC_REFERENCE, recording a sticky error if it exceeds MaxUint16.
 func (e *JOSEncoder) WriteString(s string) {
 	if e.err != nil {
 		return
@@ -75,12 +75,12 @@ func (e *JOSEncoder) WriteString(s string) {
 	}
 }
 
-// Err retorna qualquer erro sticky acumulado durante CustomWrite.
+// Err returns any sticky error accumulated during CustomWrite.
 func (e *JOSEncoder) Err() error {
 	return e.err
 }
 
-// WriteBlockData escreve um bloco opaco de dados binários (TC_BLOCKDATA ou TC_BLOCKDATALONG se > 255B)
+// WriteBlockData writes an opaque block of binary data (TC_BLOCKDATA, or TC_BLOCKDATALONG if > 255B)
 func (e *JOSEncoder) WriteBlockData(data []byte) {
 	if len(data) <= 255 {
 		e.w.WriteByte(TC_BLOCKDATA)
@@ -92,7 +92,7 @@ func (e *JOSEncoder) WriteBlockData(data []byte) {
 	e.w.Write(data)
 }
 
-// WriteObject serializa qualquer objeto Java com base em sua árvore de descritores de classe
+// WriteObject serializes any Java object from its class descriptor tree
 func (e *JOSEncoder) WriteObject(obj any) error {
 	e.WriteStreamHeader()
 
@@ -116,7 +116,7 @@ func (e *JOSEncoder) WriteObject(obj any) error {
 			err = e.writeByteArray(v)
 		}
 	default:
-		return fmt.Errorf("jos encoder: tipo nao suportado para serializacao direta: %T", obj)
+		return fmt.Errorf("jos encoder: type not supported for direct serialization: %T", obj)
 	}
 	if err != nil {
 		return err
@@ -124,7 +124,7 @@ func (e *JOSEncoder) WriteObject(obj any) error {
 	return e.err
 }
 
-// writeJavaEnum serializa uma constante Enum Java (TC_ENUM)
+// writeJavaEnum serializes a Java enum constant (TC_ENUM)
 func (e *JOSEncoder) writeJavaEnum(en *JavaEnum) error {
 	if en == nil || en.Class == nil {
 		e.w.WriteByte(TC_NULL)
@@ -151,7 +151,7 @@ func (e *JOSEncoder) writeJavaEnum(en *JavaEnum) error {
 	return nil
 }
 
-// writeString escreve uma string Java como TC_STRING ou TC_REFERENCE se já poolada
+// writeString writes a Java string as TC_STRING, or as TC_REFERENCE if already pooled
 func (e *JOSEncoder) writeString(s string) error {
 	refKey := "str:" + s
 	if handle, exists := e.refMap[refKey]; exists {
@@ -191,10 +191,10 @@ func (e *JOSEncoder) writeUTF(s string) error {
 	return nil
 }
 
-// writeJavaObject serializa a instância do objeto Java (TC_OBJECT) e sua hierarquia
+// writeJavaObject serializes the Java object instance (TC_OBJECT) and its hierarchy
 func (e *JOSEncoder) writeJavaObject(obj *JavaObject) error {
 	if obj.Class == nil {
-		return fmt.Errorf("jos encoder: objeto sem descritor de classe (ClassDesc nil)")
+		return fmt.Errorf("jos encoder: object without a class descriptor (ClassDesc nil)")
 	}
 
 	refKey := fmt.Sprintf("obj:%p", obj)
@@ -209,10 +209,10 @@ func (e *JOSEncoder) writeJavaObject(obj *JavaObject) error {
 	}
 	e.assignHandle(refKey)
 
-	// Coletar hierarquia de classes da raiz (Object) até a folha (classe concreta)
+	// Collect the class hierarchy from the root (Object) down to the leaf (concrete class)
 	chain := getClassHierarchy(obj.Class)
 
-	// Se o objeto for Externalizable, apenas seu próprio CustomWriter (writeExternal) é executado
+	// If the object is Externalizable, only its own CustomWriter (writeExternal) runs
 	if obj.Class.Flags&SC_EXTERNALIZABLE != 0 {
 		if obj.Class.CustomWriter != nil {
 			if err := obj.Class.CustomWriter(e, obj); err != nil {
@@ -222,19 +222,19 @@ func (e *JOSEncoder) writeJavaObject(obj *JavaObject) error {
 		return nil
 	}
 
-	// Objeto Serializable padrão: percorrer da classe base até a classe concreta
+	// Standard Serializable object: walk from the base class to the concrete class
 	for _, cls := range chain {
-		// 1. Escrever campos declarados da classe (defaultWriteObject) se não for CustomOnly
+		// 1. Write the declared fields of the class (defaultWriteObject) unless it is CustomOnly
 		if !cls.CustomOnly {
 			for _, field := range cls.Fields {
 				val := obj.Fields[field.Name]
 				if err := e.writeFieldValue(field, val); err != nil {
-					return fmt.Errorf("falha ao gravar campo %q da classe %s: %w", field.Name, cls.Name, err)
+					return fmt.Errorf("failed to write field %q of class %s: %w", field.Name, cls.Name, err)
 				}
 			}
 		}
 
-		// 2. Se a classe possuir writeObject customizado (SC_WRITE_METHOD), executá-lo
+		// 2. If the class has a custom writeObject (SC_WRITE_METHOD), run it
 		if cls.Flags&SC_WRITE_METHOD != 0 && cls.CustomWriter != nil {
 			if err := cls.CustomWriter(e, obj); err != nil {
 				return err
@@ -245,7 +245,7 @@ func (e *JOSEncoder) writeJavaObject(obj *JavaObject) error {
 	return nil
 }
 
-// writeClassDesc escreve a cadeia de metadados da classe (TC_CLASSDESC)
+// writeClassDesc writes the metadata chain of the class (TC_CLASSDESC)
 func (e *JOSEncoder) writeClassDesc(cls *ClassDesc) error {
 	if cls == nil {
 		e.w.WriteByte(TC_NULL)
@@ -269,10 +269,10 @@ func (e *JOSEncoder) writeClassDesc(cls *ClassDesc) error {
 	e.w.WriteByte(cls.Flags)
 	binary.Write(e.w, binary.BigEndian, uint16(len(cls.Fields)))
 
-	// Registrar handle do descritor de classe
+	// Register the handle of the class descriptor
 	e.assignHandle(refKey)
 
-	// Descrever campos declarados
+	// Describe the declared fields
 	for _, field := range cls.Fields {
 		e.w.WriteByte(byte(field.Type))
 		if err := e.writeUTF(field.Name); err != nil {
@@ -287,7 +287,7 @@ func (e *JOSEncoder) writeClassDesc(cls *ClassDesc) error {
 
 	e.w.WriteByte(TC_ENDBLOCKDATA)
 
-	// Escrever superclasse recursivamente
+	// Write the superclass recursively
 	return e.writeClassDesc(cls.Super)
 }
 
@@ -352,7 +352,7 @@ func (e *JOSEncoder) writeFieldValue(field FieldDesc, val any) error {
 	case TypeObject, TypeArray:
 		return e.WriteObject(val)
 	default:
-		return fmt.Errorf("tipo de campo desconhecido: %s", field.Type)
+		return fmt.Errorf("unknown field type: %s", field.Type)
 	}
 	return nil
 }
@@ -360,7 +360,7 @@ func (e *JOSEncoder) writeFieldValue(field FieldDesc, val any) error {
 func getClassHierarchy(cls *ClassDesc) []*ClassDesc {
 	var list []*ClassDesc
 	for c := cls; c != nil; c = c.Super {
-		list = append([]*ClassDesc{c}, list...) // Insere no início para inverter (base primeiro)
+		list = append([]*ClassDesc{c}, list...) // Insert at the start to reverse the order (base first)
 	}
 	return list
 }
@@ -389,12 +389,12 @@ func (e *JOSEncoder) writeByteArray(data []byte) error {
 	return nil
 }
 
-// Bytes retorna o slice de bytes completo gerado
+// Bytes returns the full generated byte slice
 func (e *JOSEncoder) Bytes() []byte {
 	return e.w.Bytes()
 }
 
-// WriteTo descarrega os bytes serializados para um writer arbitrário
+// WriteTo flushes the serialized bytes to an arbitrary writer
 func (e *JOSEncoder) WriteTo(w io.Writer) (int64, error) {
 	n, err := w.Write(e.w.Bytes())
 	return int64(n), err

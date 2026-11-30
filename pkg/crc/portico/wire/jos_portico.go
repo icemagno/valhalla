@@ -8,7 +8,7 @@ import (
 	"github.com/icemagno/valhalla/pkg/crc/portico/wire/metamodel"
 )
 
-// Definições canônicas das classes Portico delegadas ao metamodelo
+// Canonical definitions of the Portico classes, delegated to the metamodel
 var (
 	ClassDescPorticoMessage          = metamodel.ClassDescPorticoMessage
 	ClassDescArrayList               = metamodel.ClassDescArrayList
@@ -30,12 +30,12 @@ var (
 	ClassDescObject                  = metamodel.ClassDescObject
 )
 
-// LookupKnownClassDesc busca metadados no catálogo global do metamodelo
+// LookupKnownClassDesc looks up metadata in the global metamodel catalog
 func LookupKnownClassDesc(name string) (*ClassDesc, bool) {
 	return metamodel.LookupClassDesc(name)
 }
 
-// Funções de instanciação compatíveis
+// Compatible constructor functions
 var (
 	EmptyArrayList             = metamodel.NewArrayList
 	NewJoinFederationObject    = metamodel.NewJoinFederation
@@ -46,7 +46,7 @@ var (
 	NewRtiProbeObject          = metamodel.NewRtiProbe
 )
 
-// WelcomePackInfo consolida as informacoes essenciais retornadas pelo Portico apos o ingresso
+// WelcomePackInfo gathers the essential information returned by Portico after the join
 type WelcomePackInfo struct {
 	FederationHandle int32
 	FederateHandle   int32
@@ -82,17 +82,17 @@ func extractWelcomePackFromObject(obj *JavaObject) *JavaObject {
 	return nil
 }
 
-// ParseWelcomePack decodifica de forma canonica o WelcomePack (Externalizable) do Portico usando JOSDecoder
+// ParseWelcomePack decodes the Portico WelcomePack (Externalizable) canonically with the JOSDecoder
 func ParseWelcomePack(payload []byte) (*WelcomePackInfo, error) {
 	// Primary canonical path: full JOS stream (0xAC 0xED) decoded via JOSDecoder
 	if len(payload) >= 2 && payload[0] == 0xAC && payload[1] == 0xED {
 		decoded, err := DeserializePorticoControlMessage(payload)
 		if err != nil {
-			return nil, fmt.Errorf("jos wire: falha ao decodificar WelcomePack via JOSDecoder: %w", err)
+			return nil, fmt.Errorf("jos wire: failed to decode the WelcomePack with the JOSDecoder: %w", err)
 		}
 		wpObj := extractWelcomePackFromObject(decoded)
 		if wpObj == nil || wpObj.Class == nil || wpObj.Class.Name != metamodel.ClassDescWelcomePack.Name {
-			return nil, fmt.Errorf("jos wire: payload nao contem WelcomePack do Portico")
+			return nil, fmt.Errorf("jos wire: payload does not contain a Portico WelcomePack")
 		}
 		fedHandle, _ := wpObj.Get("federationHandle").(int32)
 		federateHandle, _ := wpObj.Get("federateHandle").(int32)
@@ -111,23 +111,23 @@ func ParseWelcomePack(payload []byte) (*WelcomePackInfo, error) {
 	// Legacy raw WelcomePack fragment without JOS stream header (parse block data via JOSDecoder)
 	idx := bytes.Index(payload, []byte("WelcomePack"))
 	if idx == -1 {
-		return nil, fmt.Errorf("jos wire: payload nao contem WelcomePack do Portico")
+		return nil, fmt.Errorf("jos wire: payload does not contain a Portico WelcomePack")
 	}
 	blockStart := idx + len("WelcomePack") + 8 + 1 + 2 + 1 + 1
 	if blockStart >= len(payload) {
-		return nil, fmt.Errorf("jos wire: payload truncado antes dos dados do WelcomePack")
+		return nil, fmt.Errorf("jos wire: payload truncated before the WelcomePack data")
 	}
 	dec := NewJOSDecoder(payload[blockStart:])
 	data, err := dec.ReadBlockData()
 	if err != nil {
 		// Fall back to direct slice if fragment has shorter data than declared block length
 		if blockStart+2 > len(payload) {
-			return nil, fmt.Errorf("jos wire: bloco de dados truncado: %w", err)
+			return nil, fmt.Errorf("jos wire: truncated data block: %w", err)
 		}
 		data = payload[blockStart+2:]
 	}
 	if len(data) < 8 {
-		return nil, fmt.Errorf("jos wire: bloco de dados insuficiente para handles")
+		return nil, fmt.Errorf("jos wire: data block too short for the handles")
 	}
 	info := &WelcomePackInfo{
 		FederationHandle: int32(binary.BigEndian.Uint32(data[0:4])),
@@ -136,39 +136,39 @@ func ParseWelcomePack(payload []byte) (*WelcomePackInfo, error) {
 	offset := 8
 	readUTF := func() (string, error) {
 		if offset+2 > len(data) {
-			return "", fmt.Errorf("dados insuficientes para UTF length")
+			return "", fmt.Errorf("not enough data for the UTF length")
 		}
 		sLen := int(binary.BigEndian.Uint16(data[offset : offset+2]))
 		offset += 2
 		if offset+sLen > len(data) {
-			return "", fmt.Errorf("dados insuficientes para string UTF")
+			return "", fmt.Errorf("not enough data for the UTF string")
 		}
 		str := string(data[offset : offset+sLen])
 		offset += sLen
 		return str, nil
 	}
 	if info.FederationName, err = readUTF(); err != nil {
-		return nil, fmt.Errorf("falha ao ler federationName: %w", err)
+		return nil, fmt.Errorf("failed to read federationName: %w", err)
 	}
 	if info.FederateName, err = readUTF(); err != nil {
-		return nil, fmt.Errorf("falha ao ler federateName: %w", err)
+		return nil, fmt.Errorf("failed to read federateName: %w", err)
 	}
 	if info.FederateType, err = readUTF(); err != nil {
-		return nil, fmt.Errorf("falha ao ler federateType: %w", err)
+		return nil, fmt.Errorf("failed to read federateType: %w", err)
 	}
 	return info, nil
 }
 
-// SerializePorticoControlMessage serializa genericamente qualquer objeto de controle Portico
-// inserindo o prefixo de 1 byte de bloco com false (ManualMarshal = false) exigido por MessageHelpers.inflate2
+// SerializePorticoControlMessage serializes any Portico control object, inserting the 1-byte block prefix
+// with false (ManualMarshal = false) required by MessageHelpers.inflate2
 func SerializePorticoControlMessage(msg *JavaObject) ([]byte, error) {
 	enc := NewJOSEncoder()
 	enc.WriteStreamHeader()
 
-	// Inserir bloco de false exigido por MessageHelpers.deflate2 do Portico:
+	// Insert the false block required by the Portico MessageHelpers.deflate2:
 	enc.WriteBlockData([]byte{0x00})
 
-	// Serializar o objeto genérico
+	// Serialize the generic object
 	if err := enc.WriteObject(msg); err != nil {
 		return nil, err
 	}

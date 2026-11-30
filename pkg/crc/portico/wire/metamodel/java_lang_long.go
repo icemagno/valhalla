@@ -1,7 +1,7 @@
 package metamodel
 
-// ClassDescLong representa o wrapper java.lang.Long
-// SUID oficial da JVM: 4294967296L (0x3B8BAA2444859841)
+// ClassDescLong represents the java.lang.Long wrapper
+// Official JVM SUID: 4294967296L (0x3B8BAA2444859841)
 var ClassDescLong = &ClassDesc{
 	Name:             "java.lang.Long",
 	SerialVersionUID: 0x3B8BAA2444859841,
@@ -16,7 +16,7 @@ func init() {
 	RegisterClassDesc(ClassDescLong)
 }
 
-// NewJavaLong instancia um objeto java.lang.Long serializável
+// NewJavaLong creates a serializable java.lang.Long object
 func NewJavaLong(val int64) *JavaObject {
 	obj := NewJavaObject(ClassDescLong)
 	obj.Set("value", val)

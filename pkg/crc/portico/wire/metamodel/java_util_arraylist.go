@@ -2,8 +2,8 @@ package metamodel
 
 import "fmt"
 
-// ClassDescArrayList representa a lista canônica java.util.ArrayList
-// SUID oficial da JVM: 8683452581122892189L (0x7881D21D99C7619D)
+// ClassDescArrayList represents the canonical java.util.ArrayList list
+// Official JVM SUID: 8683452581122892189L (0x7881D21D99C7619D)
 var ClassDescArrayList = &ClassDesc{
 	Name:             "java.util.ArrayList",
 	SerialVersionUID: 0x7881D21D99C7619D,
@@ -14,7 +14,7 @@ var ClassDescArrayList = &ClassDesc{
 	Super: ClassDescObject,
 	CustomWriter: func(w JOSWriter, obj *JavaObject) error {
 		elements, _ := obj.Get("elements").([]any)
-		w.WriteBlockData([]byte{0x00, 0x00, 0x00, 0x00}) // capacidade
+		w.WriteBlockData([]byte{0x00, 0x00, 0x00, 0x00}) // capacity
 		for _, el := range elements {
 			if err := w.WriteObject(el); err != nil {
 				return err
@@ -30,7 +30,7 @@ var ClassDescArrayList = &ClassDesc{
 		}
 		size := int(sizeVal)
 
-		// Consumir bloco de capacidade
+		// Consume the capacity block
 		if _, err := r.ReadBlockData(); err != nil {
 			return err
 		}
@@ -44,7 +44,7 @@ var ClassDescArrayList = &ClassDesc{
 			elements = append(elements, el)
 		}
 
-		// Consumir TC_ENDBLOCKDATA
+		// Consume TC_ENDBLOCKDATA
 		b, err := r.ReadByte()
 		if err != nil {
 			return fmt.Errorf("jos metamodel: ArrayList missing TC_ENDBLOCKDATA: %w", err)
@@ -62,12 +62,12 @@ func init() {
 	RegisterClassDesc(ClassDescArrayList)
 }
 
-// NewArrayList cria um novo objeto java.util.ArrayList vazio
+// NewArrayList creates a new empty java.util.ArrayList object
 func NewArrayList() *JavaObject {
 	return NewJavaArrayList(nil)
 }
 
-// NewJavaArrayList cria um novo objeto java.util.ArrayList inicializado
+// NewJavaArrayList creates a new initialized java.util.ArrayList object
 func NewJavaArrayList(elements []any) *JavaObject {
 	obj := NewJavaObject(ClassDescArrayList)
 	obj.Set("size", int32(len(elements)))

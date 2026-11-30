@@ -6,13 +6,13 @@ import (
 	"fmt"
 )
 
-// HeaderLength define o tamanho fixo exato de 12 bytes do cabecalho Portico (Header.java)
+// HeaderLength is the exact fixed size of 12 bytes of the Portico header (Header.java)
 const HeaderLength = 12
 
-// MagicTCPBundle define o marcador de enquadramento do canal TCP do Portico (0xCAFE = 52094)
+// MagicTCPBundle is the framing marker of the Portico TCP channel (0xCAFE = 52094)
 const MagicTCPBundle int32 = 0xcafe
 
-// CallType identifica a natureza da chamada segundo CallType.java do Portico
+// CallType identifies the kind of call, as in the Portico CallType.java
 type CallType uint8
 
 const (
@@ -40,11 +40,11 @@ func (c CallType) String() string {
 	}
 }
 
-// MessageType enumera os identificadores oficiais do Portico segundo MessageType.java
+// MessageType lists the official Portico identifiers, as in MessageType.java
 type MessageType uint8
 
 const (
-	// Mensagens de Ciclo de Vida e Sessao (000-009)
+	// Lifecycle and session messages (000-009)
 	MsgConnect           MessageType = 0
 	MsgDisconnect        MessageType = 1
 	MsgRtiProbe          MessageType = 2
@@ -55,11 +55,11 @@ const (
 	MsgListFederations   MessageType = 7
 	MsgAuthenticate      MessageType = 8
 
-	// Respostas de Controle (010-039)
+	// Control responses (010-039)
 	MsgSuccessResponse MessageType = 14
 	MsgErrorResponse   MessageType = 15
 
-	// Pontos de Sincronizacao (040-049)
+	// Synchronization points (040-049)
 	MsgRegisterSyncPoint       MessageType = 40
 	MsgRegisterSyncPointResult MessageType = 41
 	MsgAnnounceSyncPoint       MessageType = 42
@@ -67,7 +67,7 @@ const (
 	MsgFederationSynchronized  MessageType = 44
 	MsgSyncPointFederation     MessageType = 44
 
-	// Publicacao e Subscricao (050-059)
+	// Publication and subscription (050-059)
 	MsgPublishObjectClass          MessageType = 50
 	MsgPublishInteractionClass     MessageType = 51
 	MsgUnpublishObjectClass        MessageType = 52
@@ -77,7 +77,7 @@ const (
 	MsgUnsubscribeObjectClass      MessageType = 56
 	MsgUnsubscribeInteractionClass MessageType = 57
 
-	// Gerenciamento de Objetos (060-079)
+	// Object management (060-079)
 	MsgRegisterObject          MessageType = 60
 	MsgDiscoverObject          MessageType = 61
 	MsgDeleteObject            MessageType = 64
@@ -87,7 +87,7 @@ const (
 	MsgRequestObjectUpdate     MessageType = 68
 	MsgRequestClassUpdate      MessageType = 69
 
-	// Prioritárias / Simulação em tempo real (254, 255)
+	// Priority / real-time simulation (254, 255)
 	MsgUpdateAttributes   MessageType = 254
 	MsgReflectAttributes  MessageType = 254
 	MsgSendInteraction    MessageType = 255
@@ -184,36 +184,36 @@ func (m MessageType) String() string {
 	}
 }
 
-// Flags de controle de cabecalho (Byte 0) - Mapeamento exato de BitHelpers.readBooleanBit(0..7)
+// Header control flags (byte 0): exact mapping of BitHelpers.readBooleanBit(0..7)
 const (
-	FlagBundle            uint8 = 0x01 // Bit 0: Bundle presente
-	FlagEncrypted         uint8 = 0x02 // Bit 1: Encriptado (Nonce/IV presente)
-	FlagAuthenticated     uint8 = 0x04 // Bit 2: Autenticado (Token presente)
-	FlagManualMarshal     uint8 = 0x08 // Bit 3: Serializacao manual sem reflexao Java
-	FlagFiltering         uint8 = 0x10 // Bit 4: Filtro ativo (RequestId vira FilteringId)
-	FlagFilteringObjClass uint8 = 0x20 // Bit 5: 1=Objeto, 0=Interacao
-	FlagReserved          uint8 = 0x40 // Bit 6: Reservado Portico
-	FlagValhallaExtended  uint8 = 0x80 // Bit 7: Extensao Valhalla (SSZ / Merkle)
+	FlagBundle            uint8 = 0x01 // Bit 0: bundle present
+	FlagEncrypted         uint8 = 0x02 // Bit 1: encrypted (nonce/IV present)
+	FlagAuthenticated     uint8 = 0x04 // Bit 2: authenticated (token present)
+	FlagManualMarshal     uint8 = 0x08 // Bit 3: manual serialization without Java reflection
+	FlagFiltering         uint8 = 0x10 // Bit 4: filtering active (RequestId becomes FilteringId)
+	FlagFilteringObjClass uint8 = 0x20 // Bit 5: 1=object, 0=interaction
+	FlagReserved          uint8 = 0x40 // Bit 6: reserved by Portico
+	FlagValhallaExtended  uint8 = 0x80 // Bit 7: Valhalla extension (SSZ / Merkle)
 )
 
 var (
-	ErrBufferTooShort  = errors.New("portico wire: buffer menor que 12 bytes do cabecalho")
-	ErrPayloadTooLarge = errors.New("portico wire: tamanho do payload excede 24 bits (16 MB)")
+	ErrBufferTooShort  = errors.New("portico wire: buffer shorter than the 12-byte header")
+	ErrPayloadTooLarge = errors.New("portico wire: payload size exceeds 24 bits (16 MB)")
 )
 
-// Header representa com fidelidade absoluta de bits o cabecalho de 12 bytes do Portico (Header.java)
+// Header represents, bit for bit, the 12-byte Portico header (Header.java)
 type Header struct {
 	Flags         uint8       // Byte 0 (8 bits)
-	PayloadLength uint32      // Bytes 1-3 (24 bits Big-Endian, 0 a 16.777.215 bytes)
+	PayloadLength uint32      // Bytes 1-3 (24 bits Big-Endian, 0 to 16,777,215 bytes)
 	FederationID  uint8       // Byte 4 High Nibble (bits 4-7, 0..15)
 	CallType      CallType    // Byte 4 Low Nibble (bits 0-3, 0..4)
 	MessageType   MessageType // Byte 5 (8 bits)
-	RequestId     uint16      // Bytes 6-7 (16 bits Big-Endian) ou FilteringId
+	RequestId     uint16      // Bytes 6-7 (16 bits Big-Endian) or FilteringId
 	SourceHandle  uint16      // Bytes 8-9 (16 bits Big-Endian)
 	TargetHandle  uint16      // Bytes 10-11 (16 bits Big-Endian)
 }
 
-// NewControlRequest cria um cabecalho para requisicoes de controle síncronas/assíncronas
+// NewControlRequest creates a header for synchronous or asynchronous control requests
 func NewControlRequest(msgType MessageType, reqId uint16, source, target uint16, payloadLen uint32) Header {
 	return Header{
 		Flags:         0,
@@ -227,7 +227,7 @@ func NewControlRequest(msgType MessageType, reqId uint16, source, target uint16,
 	}
 }
 
-// NewDataMessage cria um cabecalho para mensagens de simulacao (ex: UpdateAttributes, SendInteraction)
+// NewDataMessage creates a header for simulation messages (e.g. UpdateAttributes, SendInteraction)
 func NewDataMessage(msgType MessageType, fedId uint8, source, target uint16, payloadLen uint32) Header {
 	return Header{
 		Flags:         FlagManualMarshal,
@@ -241,7 +241,7 @@ func NewDataMessage(msgType MessageType, fedId uint8, source, target uint16, pay
 	}
 }
 
-// MarshalTo codifica os 12 bytes diretamente no buffer de destino sem alocar memoria (Zero-Alloc)
+// MarshalTo encodes the 12 bytes straight into the destination buffer without allocating (zero-alloc)
 func (h Header) MarshalTo(buf []byte) error {
 	if len(buf) < HeaderLength {
 		return ErrBufferTooShort
@@ -276,14 +276,14 @@ func (h Header) MarshalTo(buf []byte) error {
 	return nil
 }
 
-// MarshalBinary implementa encoding.BinaryMarshaler
+// MarshalBinary implements encoding.BinaryMarshaler
 func (h Header) MarshalBinary() ([]byte, error) {
 	buf := make([]byte, HeaderLength)
 	err := h.MarshalTo(buf)
 	return buf, err
 }
 
-// UnmarshalBinary implementa encoding.BinaryUnmarshaler
+// UnmarshalBinary implements encoding.BinaryUnmarshaler
 func (h *Header) UnmarshalBinary(data []byte) error {
 	if len(data) < HeaderLength {
 		return ErrBufferTooShort
@@ -295,7 +295,7 @@ func (h *Header) UnmarshalBinary(data []byte) error {
 	// Bytes 1-3: PayloadLength (24 bits Big-Endian)
 	h.PayloadLength = uint32(data[1])<<16 | uint32(data[2])<<8 | uint32(data[3])
 
-	// Byte 4: FederationID (high nibble) e CallType (low nibble)
+	// Byte 4: FederationID (high nibble) and CallType (low nibble)
 	h.FederationID = (data[4] >> 4) & 0x0F
 	h.CallType = CallType(data[4] & 0x0F)
 
@@ -314,7 +314,7 @@ func (h *Header) UnmarshalBinary(data []byte) error {
 	return nil
 }
 
-// String provê representacao legivel e descritiva para logging e auditoria
+// String returns a readable, descriptive representation for logging and auditing
 func (h Header) String() string {
 	return fmt.Sprintf("PorticoHeader{Msg: %s, Call: %s, Fed: %d, ReqID: %d, Len: %d, Src: %d, Tgt: %d, Flags: 0x%02X}",
 		h.MessageType, h.CallType, h.FederationID, h.RequestId, h.PayloadLength, h.SourceHandle, h.TargetHandle, h.Flags)

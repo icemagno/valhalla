@@ -1,7 +1,7 @@
 package metamodel
 
-// ClassDescResignFederation representa a requisição oficial de desingresso da federação
-// SUID oficial: 98121116105109L
+// ClassDescResignFederation represents the official federation resign request
+// Official SUID: 98121116105109L
 var ClassDescResignFederation = &ClassDesc{
 	Name:             "org.portico2.common.services.federation.msg.ResignFederation",
 	SerialVersionUID: 98121116105109,
@@ -19,7 +19,7 @@ func init() {
 	RegisterClassDesc(ClassDescResignFederation)
 }
 
-// NewResignFederation constrói uma instância de ResignFederation com ação de desingresso
+// NewResignFederation builds a ResignFederation instance with a resign action
 func NewResignFederation(federationName, federateName, federateType, action string) *JavaObject {
 	if action == "" {
 		action = "NO_ACTION"

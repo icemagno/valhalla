@@ -1,7 +1,7 @@
 package metamodel
 
-// ClassDescJoinFederation representa a requisição oficial de ingresso na federação
-// SUID oficial: 98121116105109L
+// ClassDescJoinFederation represents the official federation join request
+// Official SUID: 98121116105109L
 var ClassDescJoinFederation = &ClassDesc{
 	Name:             "org.portico2.common.services.federation.msg.JoinFederation",
 	SerialVersionUID: 98121116105109,
@@ -20,7 +20,7 @@ func init() {
 	RegisterClassDesc(ClassDescJoinFederation)
 }
 
-// NewJoinFederation constrói uma instância canônica de JoinFederation
+// NewJoinFederation builds a canonical JoinFederation instance
 func NewJoinFederation(federationName, federateName, federateType string) *JavaObject {
 	obj := NewJavaObject(ClassDescJoinFederation)
 	obj.Set("isAsync", true)

@@ -1,7 +1,7 @@
 package metamodel
 
-// ClassDescSyncPointAchieved representa o aviso de alcance de ponto de sincronização
-// SUID oficial: 98121116105109L
+// ClassDescSyncPointAchieved represents the synchronization point achieved notice
+// Official SUID: 98121116105109L
 var ClassDescSyncPointAchieved = &ClassDesc{
 	Name:             "org.portico2.common.services.sync.msg.SyncPointAchieved",
 	SerialVersionUID: 98121116105109,
@@ -16,7 +16,7 @@ func init() {
 	RegisterClassDesc(ClassDescSyncPointAchieved)
 }
 
-// NewSyncPointAchieved instancia um objeto SyncPointAchieved
+// NewSyncPointAchieved creates a SyncPointAchieved object
 func NewSyncPointAchieved(label string, federateHandle int32) *JavaObject {
 	obj := NewJavaObject(ClassDescSyncPointAchieved)
 	obj.Set("isAsync", true)

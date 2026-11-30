@@ -14,7 +14,7 @@ import (
 	"github.com/icemagno/valhalla/pkg/crc/portico/wire"
 )
 
-// PorticoSession implementa Session para conexões de federados legados Portico
+// PorticoSession implements Session for connections of legacy Portico federates
 type PorticoSession struct {
 	id        int32
 	fedHandle int32
@@ -24,7 +24,7 @@ type PorticoSession struct {
 	isClosed  bool
 }
 
-// NewPorticoSession instancia uma nova sessão para o cliente Portico
+// NewPorticoSession creates a new session for the Portico client
 func NewPorticoSession(conn net.Conn) *PorticoSession {
 	return &PorticoSession{
 		conn:   conn,

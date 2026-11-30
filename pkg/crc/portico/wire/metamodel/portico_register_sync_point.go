@@ -1,7 +1,7 @@
 package metamodel
 
-// ClassDescRegisterSyncPoint representa a requisição de registro de ponto de sincronização
-// SUID oficial compatível com Portico: 98121116105108L
+// ClassDescRegisterSyncPoint represents the synchronization point registration request
+// Official SUID compatible with Portico: 98121116105108L
 var ClassDescRegisterSyncPoint = &ClassDesc{
 	Name:             "org.portico2.common.services.sync.msg.RegisterSyncPoint",
 	SerialVersionUID: 98121116105108,
@@ -17,7 +17,7 @@ func init() {
 	RegisterClassDesc(ClassDescRegisterSyncPoint)
 }
 
-// NewRegisterSyncPoint instancia um objeto RegisterSyncPoint
+// NewRegisterSyncPoint creates a RegisterSyncPoint object
 func NewRegisterSyncPoint(label string, federateHandle int32) *JavaObject {
 	obj := NewJavaObject(ClassDescRegisterSyncPoint)
 	obj.Set("isAsync", true)

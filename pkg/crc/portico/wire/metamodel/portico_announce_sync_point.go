@@ -1,7 +1,7 @@
 package metamodel
 
-// ClassDescAnnounceSyncPoint representa a notificação oficial de anúncio de ponto de sincronização
-// SUID oficial: 98121116105109L
+// ClassDescAnnounceSyncPoint represents the official synchronization point announcement notification
+// Official SUID: 98121116105109L
 var ClassDescAnnounceSyncPoint = &ClassDesc{
 	Name:             "org.portico2.common.services.sync.msg.AnnounceSyncPoint",
 	SerialVersionUID: 98121116105109,
@@ -18,7 +18,7 @@ func init() {
 	RegisterClassDesc(ClassDescAnnounceSyncPoint)
 }
 
-// NewAnnounceSyncPoint cria uma nova notificação AnnounceSyncPoint pronta para envio ao federado
+// NewAnnounceSyncPoint creates a new AnnounceSyncPoint notification ready to send to the federate
 func NewAnnounceSyncPoint(label string) *JavaObject {
 	obj := NewJavaObject(ClassDescAnnounceSyncPoint)
 	obj.Set("isAsync", true)

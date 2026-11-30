@@ -13,24 +13,23 @@ import (
 	"github.com/icemagno/valhalla/pkg/crc/portico/wire"
 )
 
-// Códigos de sincronização e enquadramento do transporte TCP do Portico
+// Synchronization and framing codes of the Portico TCP transport
 const (
-	MagicWelcome   int32 = 0xbeef // 48879 - Boas-vindas enviada pelo servidor Portico
-	MagicReady     int32 = 0xfeed // 65261 - Sinal de prontidao bidirecional
-	MagicTCPBundle int32 = 0xcafe // 52094 - Marcador de enquadramento de pacote/bundle
+	MagicWelcome   int32 = 0xbeef // 48879 - welcome sent by the Portico server
+	MagicReady     int32 = 0xfeed // 65261 - two-way ready signal
+	MagicTCPBundle int32 = 0xcafe // 52094 - packet/bundle framing marker
 )
 
 var (
-	ErrInvalidWelcomeMagic = errors.New("portico transport: magic de boas-vindas invalido (esperado 0xBEEF)")
-	ErrInvalidReadyCode    = errors.New("portico transport: codigo de prontidao invalido (esperado 0xFEED)")
-	ErrInvalidBundleMagic  = errors.New("portico transport: marcador de bundle invalido (esperado 0xCAFE)")
-	ErrNotConnected        = errors.New("portico transport: cliente nao conectado")
-	ErrBundleTooLarge      = errors.New("portico transport: bundle excede tamanho maximo suportado (16 MB)")
+	ErrInvalidWelcomeMagic = errors.New("portico transport: invalid welcome magic (want 0xBEEF)")
+	ErrInvalidReadyCode    = errors.New("portico transport: invalid ready code (want 0xFEED)")
+	ErrInvalidBundleMagic  = errors.New("portico transport: invalid bundle marker (want 0xCAFE)")
+	ErrNotConnected        = errors.New("portico transport: client not connected")
+	ErrBundleTooLarge      = errors.New("portico transport: bundle exceeds the maximum supported size (16 MB)")
 )
 
-// TCPClient gerencia a conexao física de controle e dados TCP com o executivo Portico (LRC/RTI).
-// Suporta operacoes full-duplex com travas independentes de envio e recepcao conforme as
-// melhores praticas de engenharia de software de rede em Go.
+// TCPClient manages the physical TCP control and data connection with the Portico executive (LRC/RTI).
+// It supports full-duplex operation with independent send and receive locks.
 type TCPClient struct {
 	endpoint   string
 	conn       net.Conn
@@ -45,14 +44,14 @@ type TCPClient struct {
 	recvMu sync.Mutex
 }
 
-// NewTCPClient instancia um novo cliente para o endpoint informado (ex: "192.168.1.226:52295")
+// NewTCPClient creates a new client for the given endpoint (e.g. "192.168.1.226:52295")
 func NewTCPClient(endpoint string) *TCPClient {
 	return &TCPClient{
 		endpoint: endpoint,
 	}
 }
 
-// Connect estabelece o socket TCP e realiza imediatamente o handshake 0xBEEF / 0xFEED
+// Connect opens the TCP socket and runs the 0xBEEF / 0xFEED handshake right away
 func (c *TCPClient) Connect(timeout time.Duration) error {
 	c.stateMu.Lock()
 	defer c.stateMu.Unlock()
@@ -63,7 +62,7 @@ func (c *TCPClient) Connect(timeout time.Duration) error {
 
 	conn, err := net.DialTimeout("tcp", c.endpoint, timeout)
 	if err != nil {
-		return fmt.Errorf("falha ao conectar no endpoint Portico %s: %w", c.endpoint, err)
+		return fmt.Errorf("failed to connect to the Portico endpoint %s: %w", c.endpoint, err)
 	}
 
 	c.conn = conn
@@ -76,11 +75,11 @@ func (c *TCPClient) Connect(timeout time.Duration) error {
 			c.conn = nil
 			c.reader = nil
 			c.writer = nil
-			return fmt.Errorf("falha ao configurar deadline de handshake: %w", err)
+			return fmt.Errorf("failed to set the handshake deadline: %w", err)
 		}
 	}
 
-	// Executa a negociacao de handshake exigida pelo TcpClientProxy.java do Portico
+	// Runs the handshake negotiation required by the Portico TcpClientProxy.java
 	if err := c.performHandshake(); err != nil {
 		_ = c.conn.Close()
 		c.conn = nil
@@ -97,69 +96,69 @@ func (c *TCPClient) Connect(timeout time.Duration) error {
 	return nil
 }
 
-// performHandshake implementa a logica binaria estrita do TcpClientProxy.java do Portico
+// performHandshake implements the strict binary logic of the Portico TcpClientProxy.java
 func (c *TCPClient) performHandshake() error {
-	// 1. Ler o magic de boas-vindas (int32 = 0xBEEF)
+	// 1. Read the welcome magic (int32 = 0xBEEF)
 	var magic int32
 	if err := binary.Read(c.reader, binary.BigEndian, &magic); err != nil {
-		return fmt.Errorf("erro lendo magic de boas-vindas: %w", err)
+		return fmt.Errorf("error reading the welcome magic: %w", err)
 	}
 	if magic != MagicWelcome {
-		return fmt.Errorf("%w: recebido 0x%X", ErrInvalidWelcomeMagic, magic)
+		return fmt.Errorf("%w: got 0x%X", ErrInvalidWelcomeMagic, magic)
 	}
 
-	// 2. Ler o tamanho da string de boas-vindas (int32)
+	// 2. Read the length of the welcome string (int32)
 	var strLen int32
 	if err := binary.Read(c.reader, binary.BigEndian, &strLen); err != nil {
-		return fmt.Errorf("erro lendo tamanho da mensagem de boas-vindas: %w", err)
+		return fmt.Errorf("error reading the length of the welcome message: %w", err)
 	}
 	if strLen < 0 || strLen > 65536 {
-		return fmt.Errorf("tamanho de mensagem de boas-vindas invalido: %d bytes", strLen)
+		return fmt.Errorf("invalid welcome message length: %d bytes", strLen)
 	}
 
-	// 3. Ler o texto da mensagem de boas-vindas
+	// 3. Read the text of the welcome message
 	msgBuf := make([]byte, strLen)
 	if _, err := io.ReadFull(c.reader, msgBuf); err != nil {
-		return fmt.Errorf("erro lendo texto da mensagem de boas-vindas: %w", err)
+		return fmt.Errorf("error reading the text of the welcome message: %w", err)
 	}
 	c.welcomeMsg = string(msgBuf)
 
-	// 4. Ler o codigo de prontidao do servidor (int32 = 0xFEED)
+	// 4. Read the ready code of the server (int32 = 0xFEED)
 	var srvReady int32
 	if err := binary.Read(c.reader, binary.BigEndian, &srvReady); err != nil {
-		return fmt.Errorf("erro lendo codigo de prontidao do servidor: %w", err)
+		return fmt.Errorf("error reading the ready code of the server: %w", err)
 	}
 	if srvReady != MagicReady {
-		return fmt.Errorf("%w: recebido 0x%X", ErrInvalidReadyCode, srvReady)
+		return fmt.Errorf("%w: got 0x%X", ErrInvalidReadyCode, srvReady)
 	}
 
-	// 5. Responder com a confirmacao do cliente (int32 = 0xFEED)
+	// 5. Answer with the client confirmation (int32 = 0xFEED)
 	if err := binary.Write(c.writer, binary.BigEndian, MagicReady); err != nil {
-		return fmt.Errorf("erro enviando confirmacao 0xFEED ao servidor: %w", err)
+		return fmt.Errorf("error sending the 0xFEED confirmation to the server: %w", err)
 	}
 
 	if err := c.writer.Flush(); err != nil {
-		return fmt.Errorf("erro descarregando buffer de handshake: %w", err)
+		return fmt.Errorf("error flushing the handshake buffer: %w", err)
 	}
 
 	return nil
 }
 
-// WelcomeMessage retorna a mensagem de apresentacao enviada pelo servidor Portico
+// WelcomeMessage returns the greeting message sent by the Portico server
 func (c *TCPClient) WelcomeMessage() string {
 	c.stateMu.RLock()
 	defer c.stateMu.RUnlock()
 	return c.welcomeMsg
 }
 
-// IsConnected indica se a conexao está ativa
+// IsConnected reports whether the connection is active
 func (c *TCPClient) IsConnected() bool {
 	c.stateMu.RLock()
 	defer c.stateMu.RUnlock()
 	return c.connected
 }
 
-// Close encerra a conexao graciosamente
+// Close closes the connection gracefully
 func (c *TCPClient) Close() error {
 	c.stateMu.Lock()
 	defer c.stateMu.Unlock()
@@ -179,7 +178,7 @@ func (c *TCPClient) Close() error {
 	return err
 }
 
-// SendPacket empacota um cabecalho Portico e payload no enquadramento TCP bundle oficial (0xCAFE):
+// SendPacket packs a Portico header and payload in the official TCP bundle framing (0xCAFE):
 //
 //	[int32: 0xCAFE] [int32: bundleLength] [Header: 12 bytes] [Payload: N bytes]
 func (c *TCPClient) SendPacket(hdr wire.Header, payload []byte) error {
@@ -202,29 +201,29 @@ func (c *TCPClient) SendPacket(hdr wire.Header, payload []byte) error {
 	hdr.PayloadLength = uint32(len(payload))
 	bundleLength := int32(wire.HeaderLength + len(payload))
 
-	// Montar e validar todo o cabeçalho (8B TCP bundle + 12B Portico) antes de escrever no stream
+	// Build and validate the whole header (8B TCP bundle + 12B Portico) before writing to the stream
 	var frameHdr [8 + wire.HeaderLength]byte
 	if err := hdr.MarshalTo(frameHdr[8:]); err != nil {
-		return fmt.Errorf("falha ao serializar cabecalho Portico: %w", err)
+		return fmt.Errorf("failed to serialize the Portico header: %w", err)
 	}
 	binary.BigEndian.PutUint32(frameHdr[0:4], uint32(MagicTCPBundle))
 	binary.BigEndian.PutUint32(frameHdr[4:8], uint32(bundleLength))
 
 	if _, err := writer.Write(frameHdr[:]); err != nil {
-		return fmt.Errorf("falha ao enviar cabecalho de bundle: %w", err)
+		return fmt.Errorf("failed to send the bundle header: %w", err)
 	}
 
-	// Escrever o payload (se houver)
+	// Write the payload (if any)
 	if len(payload) > 0 {
 		if _, err := writer.Write(payload); err != nil {
-			return fmt.Errorf("falha ao enviar payload: %w", err)
+			return fmt.Errorf("failed to send the payload: %w", err)
 		}
 	}
 
 	return writer.Flush()
 }
 
-// ReadPacket aguarda e recebe o proximo pacote enquadrado com 0xCAFE:
+// ReadPacket waits for and receives the next packet framed with 0xCAFE:
 //
 //	[int32: 0xCAFE] [int32: bundleLength] [Header: 12 bytes] [Payload: N bytes]
 func (c *TCPClient) ReadPacket() (wire.Header, []byte, error) {
@@ -242,47 +241,47 @@ func (c *TCPClient) ReadPacket() (wire.Header, []byte, error) {
 	}
 
 	for {
-		// 1. Ler o magic do bundle (int32 = 0xCAFE)
+		// 1. Read the bundle magic (int32 = 0xCAFE)
 		var magic int32
 		if err := binary.Read(reader, binary.BigEndian, &magic); err != nil {
-			return hdr, nil, fmt.Errorf("falha lendo magic do bundle: %w", err)
+			return hdr, nil, fmt.Errorf("failed reading the bundle magic: %w", err)
 		}
 		if magic != MagicTCPBundle {
-			return hdr, nil, fmt.Errorf("%w: recebido 0x%X", ErrInvalidBundleMagic, magic)
+			return hdr, nil, fmt.Errorf("%w: got 0x%X", ErrInvalidBundleMagic, magic)
 		}
 
-		// 2. Ler o tamanho do bundle
+		// 2. Read the bundle length
 		var bundleLen int32
 		if err := binary.Read(reader, binary.BigEndian, &bundleLen); err != nil {
-			return hdr, nil, fmt.Errorf("falha lendo tamanho do bundle: %w", err)
+			return hdr, nil, fmt.Errorf("failed reading the bundle length: %w", err)
 		}
 		if bundleLen == 0 {
-			// Heartbeat / Keepalive / Bundle vazio enviado pelo Portico - ignora e le o proximo
+			// Heartbeat / keepalive / empty bundle sent by Portico: skip it and read the next one
 			continue
 		}
 		if bundleLen < wire.HeaderLength {
-			return hdr, nil, fmt.Errorf("bundle menor que tamanho minimo do cabecalho (12 bytes): %d", bundleLen)
+			return hdr, nil, fmt.Errorf("bundle smaller than the minimum header size (12 bytes): %d", bundleLen)
 		}
 		if bundleLen > 0x01000000 { // 16 MB max
 			return hdr, nil, ErrBundleTooLarge
 		}
 
-		// 3. Ler o cabecalho de 12 bytes
+		// 3. Read the 12-byte header
 		var hdrBuf [wire.HeaderLength]byte
 		if _, err := io.ReadFull(reader, hdrBuf[:]); err != nil {
-			return hdr, nil, fmt.Errorf("falha lendo cabecalho do bundle: %w", err)
+			return hdr, nil, fmt.Errorf("failed reading the bundle header: %w", err)
 		}
 		if err := hdr.UnmarshalBinary(hdrBuf[:]); err != nil {
-			return hdr, nil, fmt.Errorf("falha decodificando cabecalho: %w", err)
+			return hdr, nil, fmt.Errorf("failed decoding the header: %w", err)
 		}
 
-		// 4. Ler o payload restante do pacote
+		// 4. Read the rest of the packet payload
 		payloadLen := int(bundleLen) - wire.HeaderLength
 		var payload []byte
 		if payloadLen > 0 {
 			payload = make([]byte, payloadLen)
 			if _, err := io.ReadFull(reader, payload); err != nil {
-				return hdr, nil, fmt.Errorf("falha lendo payload do bundle: %w", err)
+				return hdr, nil, fmt.Errorf("failed reading the bundle payload: %w", err)
 			}
 		}
 
@@ -290,7 +289,7 @@ func (c *TCPClient) ReadPacket() (wire.Header, []byte, error) {
 	}
 }
 
-// ReadPacketTimeout aguarda o proximo pacote de rede com timeout configuravel
+// ReadPacketTimeout waits for the next network packet with a configurable timeout
 func (c *TCPClient) ReadPacketTimeout(timeout time.Duration) (wire.Header, []byte, error) {
 	c.stateMu.RLock()
 	conn := c.conn

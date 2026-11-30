@@ -1,7 +1,7 @@
 package metamodel
 
-// SUID canônico comum para os metadados do modelo de objetos do Portico (ObjectModel, OCMetadata, ACMetadata, ICMetadata, PCMetadata)
-// SUID oficial: 98121116105109L (0x0000593D9A453995)
+// Common canonical SUID of the Portico object model metadata (ObjectModel, OCMetadata, ACMetadata, ICMetadata, PCMetadata)
+// Official SUID: 98121116105109L (0x0000593D9A453995)
 const PorticoModelSUID uint64 = 0x0000593D9A453995
 
 var (

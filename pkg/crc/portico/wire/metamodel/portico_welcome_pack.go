@@ -2,8 +2,8 @@ package metamodel
 
 import "encoding/binary"
 
-// ClassDescWelcomePack representa o pacote oficial de boas-vindas do Portico
-// SUID oficial: 273669641773098452L (0x03CC42B0DA8025D4)
+// ClassDescWelcomePack represents the official Portico welcome pack
+// Official SUID: 273669641773098452L (0x03CC42B0DA8025D4)
 var ClassDescWelcomePack = &ClassDesc{
 	Name:             "org.portico2.common.services.federation.msg.WelcomePack",
 	SerialVersionUID: 0x03CC42B0DA8025D4,
@@ -17,7 +17,7 @@ var ClassDescWelcomePack = &ClassDesc{
 		federateName, _ := obj.Get("federateName").(string)
 		federateType, _ := obj.Get("federateType").(string)
 
-		// 1. Escrever bloco de strings e inteiros
+		// 1. Write the block of strings and integers
 		var blk []byte
 		var hBuf [8]byte
 		binary.BigEndian.PutUint32(hBuf[0:4], uint32(fedHandle))
@@ -43,7 +43,7 @@ var ClassDescWelcomePack = &ClassDesc{
 			return err
 		}
 
-		// 3. Bloco final: federationKey.length = 0 (4 bytes) + syncpoints.size = 0 (4 bytes)
+		// 3. Final block: federationKey.length = 0 (4 bytes) + syncpoints.size = 0 (4 bytes)
 		var tail [8]byte
 		w.WriteBlockData(tail[:])
 
@@ -79,14 +79,14 @@ var ClassDescWelcomePack = &ClassDesc{
 			obj.Set("federateType", readStr())
 		}
 
-		// Consumir fom (objeto)
+		// Consume fom (object)
 		fom, _ := r.ReadObject()
 		obj.Set("fom", fom)
 
-		// Consumir bloco de chaves e syncpoints
+		// Consume the block of keys and sync points
 		_, _ = r.ReadBlockData()
 
-		// Consumir TC_ENDBLOCKDATA
+		// Consume TC_ENDBLOCKDATA
 		_, _ = r.ReadByte()
 
 		return nil
@@ -97,7 +97,7 @@ func init() {
 	RegisterClassDesc(ClassDescWelcomePack)
 }
 
-// NewWelcomePack instancia o WelcomePack oficial pronto para entrega ao federado
+// NewWelcomePack creates the official WelcomePack ready to deliver to the federate
 func NewWelcomePack(fedHandle, federateHandle int32, fedName, federateName, federateType string) *JavaObject {
 	obj := NewJavaObject(ClassDescWelcomePack)
 	obj.Set("federationHandle", fedHandle)

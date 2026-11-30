@@ -1,6 +1,6 @@
 package metamodel
 
-// ClassDescJResignAction é a enumeração oficial de ação de desingresso do Portico
+// ClassDescJResignAction is the official Portico resign action enum
 var ClassDescJResignAction = &ClassDesc{
 	Name:             "org.portico.lrc.compat.JResignAction",
 	SerialVersionUID: 0,

@@ -1,6 +1,6 @@
 package metamodel
 
-// ClassDescJavaEnum é a superclasse canônica de enumerações da linguagem Java
+// ClassDescJavaEnum is the canonical superclass of Java language enums
 var ClassDescJavaEnum = &ClassDesc{
 	Name:             "java.lang.Enum",
 	SerialVersionUID: 0,

@@ -1,7 +1,7 @@
 package metamodel
 
-// ClassDescCreateFederation representa a requisição oficial de criação de federação
-// SUID oficial: 98121116105109L
+// ClassDescCreateFederation represents the official federation creation request
+// Official SUID: 98121116105109L
 var ClassDescCreateFederation = &ClassDesc{
 	Name:             "org.portico2.common.services.federation.msg.CreateFederation",
 	SerialVersionUID: 98121116105109,
@@ -13,8 +13,8 @@ var ClassDescCreateFederation = &ClassDesc{
 	Super: ClassDescPorticoMessage,
 }
 
-// ClassDescDestroyFederation representa a requisição oficial de destruição de federação
-// SUID oficial: 98121116105109L
+// ClassDescDestroyFederation represents the official federation destruction request
+// Official SUID: 98121116105109L
 var ClassDescDestroyFederation = &ClassDesc{
 	Name:             "org.portico2.common.services.federation.msg.DestroyFederation",
 	SerialVersionUID: 98121116105109,
@@ -30,7 +30,7 @@ func init() {
 	RegisterClassDesc(ClassDescDestroyFederation)
 }
 
-// NewCreateFederation constrói uma instância de CreateFederation
+// NewCreateFederation builds a CreateFederation instance
 func NewCreateFederation(federationName string) *JavaObject {
 	obj := NewJavaObject(ClassDescCreateFederation)
 	obj.Set("isFromRti", false)

@@ -2,8 +2,8 @@ package metamodel
 
 import "io"
 
-// ClassDescResponseMessage representa a resposta canônica padrão do Portico
-// SUID oficial: 98121116105109L
+// ClassDescResponseMessage represents the canonical default Portico response
+// Official SUID: 98121116105109L
 var ClassDescResponseMessage = &ClassDesc{
 	Name:             "org.portico2.common.messaging.ResponseMessage",
 	SerialVersionUID: 98121116105109,
@@ -14,7 +14,7 @@ var ClassDescResponseMessage = &ClassDesc{
 	Super:      ClassDescObject,
 	CustomOnly: true,
 	CustomWriter: func(w JOSWriter, obj *JavaObject) error {
-		// ResponseMessage.writeObject executa writeExternal gravando isError no bloco
+		// ResponseMessage.writeObject runs writeExternal, writing isError into the block
 		isErr, _ := obj.Get("isError").(bool)
 		b := byte(0x00)
 		if isErr {
@@ -55,7 +55,7 @@ var ClassDescResponseMessage = &ClassDesc{
 				obj.Set("exception", s)
 			}
 		}
-		_, _ = r.ReadByte() // Consumir TC_ENDBLOCKDATA
+		_, _ = r.ReadByte() // Consume TC_ENDBLOCKDATA
 		return nil
 	},
 }
@@ -64,7 +64,7 @@ func init() {
 	RegisterClassDesc(ClassDescResponseMessage)
 }
 
-// NewResponseMessage cria uma instância de ResponseMessage
+// NewResponseMessage creates a ResponseMessage instance
 func NewResponseMessage(isError bool) *JavaObject {
 	obj := NewJavaObject(ClassDescResponseMessage)
 	obj.Set("isError", isError)

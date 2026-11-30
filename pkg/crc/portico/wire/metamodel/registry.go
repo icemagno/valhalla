@@ -7,7 +7,7 @@ var (
 	classes    = make(map[string]*ClassDesc)
 )
 
-// RegisterClassDesc registra um descritor de classe no catálogo global
+// RegisterClassDesc registers a class descriptor in the global catalog
 func RegisterClassDesc(cls *ClassDesc) {
 	if cls == nil || cls.Name == "" {
 		return
@@ -17,7 +17,7 @@ func RegisterClassDesc(cls *ClassDesc) {
 	classes[cls.Name] = cls
 }
 
-// LookupClassDesc busca um descritor de classe pelo nome totalmente qualificado
+// LookupClassDesc looks up a class descriptor by its fully qualified name
 func LookupClassDesc(name string) (*ClassDesc, bool) {
 	registryMu.RLock()
 	defer registryMu.RUnlock()

@@ -68,15 +68,15 @@ func extractAttributeMap(objAny any) map[int32][]byte {
 	return attrs
 }
 
-// HandlePorticoConnection atende uma conexão roteada pelo multiplexador como dialeto Portico.
-// A lógica é modularizada em despachantes dedicados com delegação ao domínio da federação.
+// HandlePorticoConnection serves a connection routed by the multiplexer as the Portico dialect.
+// The logic is split into dedicated dispatchers that delegate to the federation domain.
 func HandlePorticoConnection(conn net.Conn, reader io.Reader, fedManager *FederationManager) error {
 	session := NewPorticoSession(conn)
 	defer session.Close()
 
-	// 1. Executar o Handshake Server-First exigido pelo Portico (0xBEEF / 0xFEED)
+	// 1. Run the server-first handshake required by Portico (0xBEEF / 0xFEED)
 	if err := performPorticoHandshake(conn, session.writer, reader); err != nil {
-		return fmt.Errorf("falha no handshake inicial do Portico: %w", err)
+		return fmt.Errorf("initial Portico handshake failed: %w", err)
 	}
 
 	ctx := &porticoContext{
@@ -85,12 +85,12 @@ func HandlePorticoConnection(conn net.Conn, reader io.Reader, fedManager *Federa
 		federateID: -1,
 	}
 
-	// 2. Loop de despacho de pacotes de controle e dados
+	// 2. Dispatch loop of control and data packets
 	for {
 		hdr, payload, err := session.ReadPacket(reader)
 		if err != nil {
 			if errors.Is(err, io.EOF) || errors.Is(err, net.ErrClosed) {
-				// Conexão encerrada normalmente pelo cliente
+				// Connection closed normally by the client
 				if ctx.currentFed != nil && ctx.federateID > 0 {
 					if _, err := ctx.currentFed.Resign(ctx.federateID); err != nil {
 						logCRCPortico.Warn("failed to resign federate %d on disconnect: %v", ctx.federateID, err)
@@ -98,7 +98,7 @@ func HandlePorticoConnection(conn net.Conn, reader io.Reader, fedManager *Federa
 				}
 				return nil
 			}
-			return fmt.Errorf("erro lendo pacote Portico: %w", err)
+			return fmt.Errorf("error reading a Portico packet: %w", err)
 		}
 
 		if ctx.currentFed != nil && ctx.federateID > 0 {
@@ -148,7 +148,7 @@ func HandlePorticoConnection(conn net.Conn, reader io.Reader, fedManager *Federa
 			continue
 		}
 
-		// Fallback para requisições de controle não tratadas: nunca fingir OK (NOT IMPLEMENTED)
+		// Fallback for unhandled control requests: never pretend OK (NOT IMPLEMENTED)
 		if hdr.CallType == wire.CallTypeControlRequest {
 			logCRCPortico.Warn("Unsupported Portico control request messageType=%d reqID=%d", hdr.MessageType, hdr.RequestId)
 			if err := session.SendControlResponseErr(hdr.RequestId, hdr.MessageType, fmt.Sprintf("NOT IMPLEMENTED: unsupported Portico messageType %d", hdr.MessageType)); err != nil {
@@ -158,7 +158,7 @@ func HandlePorticoConnection(conn net.Conn, reader io.Reader, fedManager *Federa
 	}
 }
 
-// performPorticoHandshake executa a saudação binária oficial do Portico (0xBEEF -> 0xFEED)
+// performPorticoHandshake runs the official binary Portico greeting (0xBEEF -> 0xFEED)
 func performPorticoHandshake(conn net.Conn, writer io.Writer, reader io.Reader) error {
 	var prefix [8]byte
 	binary.BigEndian.PutUint32(prefix[0:4], 0xBEEF)
@@ -190,10 +190,10 @@ func performPorticoHandshake(conn net.Conn, writer io.Writer, reader io.Reader) 
 
 	var clientReady int32
 	if err := binary.Read(reader, binary.BigEndian, &clientReady); err != nil {
-		return fmt.Errorf("erro lendo 0xFEED do cliente: %w", err)
+		return fmt.Errorf("error reading 0xFEED from the client: %w", err)
 	}
 	if clientReady != 0xFEED {
-		return fmt.Errorf("cliente enviou ready code invalido: 0x%X (esperado 0xFEED)", clientReady)
+		return fmt.Errorf("client sent an invalid ready code: 0x%X (want 0xFEED)", clientReady)
 	}
 
 	return nil

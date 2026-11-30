@@ -65,8 +65,8 @@ func canonicalMapSortKey(v any, depth int) string {
 
 const maxMetamodelCollectionSize = 100000
 
-// ClassDescHashMap representa a coleção canônica java.util.HashMap
-// SUID oficial da JVM: 362498820763181265L (0x0507DAC1C31660D1)
+// ClassDescHashMap represents the canonical java.util.HashMap collection
+// Official JVM SUID: 362498820763181265L (0x0507DAC1C31660D1)
 var ClassDescHashMap = &ClassDesc{
 	Name:             "java.util.HashMap",
 	SerialVersionUID: 0x0507DAC1C31660D1,
@@ -77,7 +77,7 @@ var ClassDescHashMap = &ClassDesc{
 	},
 	Super: ClassDescObject,
 	CustomWriter: func(w JOSWriter, obj *JavaObject) error {
-		// HashMap serializa entries customizadas em bloco após defaultWriteObject
+		// HashMap serializes custom entries in a block after defaultWriteObject
 		var count int
 		switch m := obj.Get("entries").(type) {
 		case map[string]any:
@@ -86,13 +86,13 @@ var ClassDescHashMap = &ClassDesc{
 			count = len(m)
 		}
 
-		// 1. Bloco de cabeçalho da tabela: capacity (16) + size
+		// 1. Table header block: capacity (16) + size
 		var blk [8]byte
 		binary.BigEndian.PutUint32(blk[0:4], 16)
 		binary.BigEndian.PutUint32(blk[4:8], uint32(count))
 		w.WriteBlockData(blk[:])
 
-		// 2. Escrever pares alternados (Key -> Value) em ordem determinística
+		// 2. Write alternating pairs (Key -> Value) in deterministic order
 		switch m := obj.Get("entries").(type) {
 		case map[string]any:
 			keys := make([]string, 0, len(m))
@@ -130,7 +130,7 @@ var ClassDescHashMap = &ClassDesc{
 			}
 		}
 
-		// 3. Fim do bloco customizado do HashMap
+		// 3. End of the HashMap custom block
 		w.WriteByte(TC_ENDBLOCKDATA)
 		return nil
 	},
@@ -162,7 +162,7 @@ var ClassDescHashMap = &ClassDesc{
 			entries[k] = v
 		}
 
-		// Consumir TC_ENDBLOCKDATA obrigatório
+		// Consume the mandatory TC_ENDBLOCKDATA
 		b, err := r.ReadByte()
 		if err != nil {
 			return fmt.Errorf("jos metamodel: HashMap missing TC_ENDBLOCKDATA: %w", err)
@@ -180,7 +180,7 @@ func init() {
 	RegisterClassDesc(ClassDescHashMap)
 }
 
-// NewJavaHashMap cria uma nova instância de java.util.HashMap inicializada
+// NewJavaHashMap creates a new initialized java.util.HashMap instance
 func NewJavaHashMap(entries any) *JavaObject {
 	if entries == nil {
 		entries = make(map[string]any)

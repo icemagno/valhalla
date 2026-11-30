@@ -1,7 +1,7 @@
 package metamodel
 
-// ClassDescTimeAdvanceGrant representa a mensagem oficial TimeAdvanceGrant do Portico
-// SUID oficial: 98121116105109L
+// ClassDescTimeAdvanceGrant represents the official Portico TimeAdvanceGrant message
+// Official SUID: 98121116105109L
 var ClassDescTimeAdvanceGrant = &ClassDesc{
 	Name:             "org.portico2.common.services.time.msg.TimeAdvanceGrant",
 	SerialVersionUID: 98121116105109,
@@ -12,7 +12,7 @@ var ClassDescTimeAdvanceGrant = &ClassDesc{
 	Super: ClassDescPorticoMessage,
 }
 
-// ClassDescTimeAdvanceRequest representa a requisição TimeAdvanceRequest do Portico
+// ClassDescTimeAdvanceRequest represents the Portico TimeAdvanceRequest request
 var ClassDescTimeAdvanceRequest = &ClassDesc{
 	Name:             "org.portico2.common.services.time.msg.TimeAdvanceRequest",
 	SerialVersionUID: 98121116105109,
@@ -29,7 +29,7 @@ func init() {
 	RegisterClassDesc(ClassDescTimeAdvanceRequest)
 }
 
-// NewTimeAdvanceGrant constrói uma instância de TimeAdvanceGrant para o federado alvo
+// NewTimeAdvanceGrant builds a TimeAdvanceGrant instance for the target federate
 func NewTimeAdvanceGrant(targetFederate int32, time float64) *JavaObject {
 	obj := NewJavaObject(ClassDescTimeAdvanceGrant)
 	obj.Set("isAsync", true)

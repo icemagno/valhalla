@@ -6,8 +6,8 @@ import (
 	"math"
 )
 
-// ClassDescPorticoMessage representa a classe base de todas as mensagens de controle do Portico
-// SUID oficial: 98121116105109L
+// ClassDescPorticoMessage represents the base class of every Portico control message
+// Official SUID: 98121116105109L
 var ClassDescPorticoMessage = &ClassDesc{
 	Name:             "org.portico.utils.messaging.PorticoMessage",
 	SerialVersionUID: 98121116105109,

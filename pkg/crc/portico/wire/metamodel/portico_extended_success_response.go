@@ -1,7 +1,7 @@
 package metamodel
 
-// ClassDescExtendedSuccessResponse representa a resposta estendida com mapa de resultados do Portico
-// SUID oficial: 98121116105109L
+// ClassDescExtendedSuccessResponse represents the Portico extended response with a map of results
+// Official SUID: 98121116105109L
 var ClassDescExtendedSuccessResponse = &ClassDesc{
 	Name:             "org.portico2.common.messaging.ExtendedSuccessResponse",
 	SerialVersionUID: 98121116105109,
@@ -9,7 +9,7 @@ var ClassDescExtendedSuccessResponse = &ClassDesc{
 	Fields:           nil,
 	Super:            ClassDescResponseMessage,
 	CustomWriter: func(w JOSWriter, obj *JavaObject) error {
-		// ExtendedSuccessResponse.writeExternal escreve o HashMap results
+		// ExtendedSuccessResponse.writeExternal writes the results HashMap
 		resultsObj := obj.Get("results")
 		if resultsObj == nil {
 			resultsObj = NewJavaHashMap(nil)
@@ -26,7 +26,7 @@ var ClassDescExtendedSuccessResponse = &ClassDesc{
 			return err
 		}
 		obj.Set("results", results)
-		_, _ = r.ReadByte() // Consumir TC_ENDBLOCKDATA do Externalizable
+		_, _ = r.ReadByte() // Consume the TC_ENDBLOCKDATA of the Externalizable
 		return nil
 	},
 }
@@ -35,7 +35,7 @@ func init() {
 	RegisterClassDesc(ClassDescExtendedSuccessResponse)
 }
 
-// NewExtendedSuccessResponse cria uma resposta estendida contendo o resultado informado
+// NewExtendedSuccessResponse creates an extended response holding the given result
 func NewExtendedSuccessResponse(result any) *JavaObject {
 	entries := make(map[string]any)
 	if result != nil {

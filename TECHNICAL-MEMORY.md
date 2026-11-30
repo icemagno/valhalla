@@ -774,3 +774,60 @@ Abaixo, só os marcos antigos que ainda descrevem o código atual do CRC. Cada u
   - **Suítes:** `scripts\test-all.bat` e `bash scripts/test-all.sh` com código 0, sem nenhuma linha FAIL e sem data race na saída completa; `scripts\test-conformance-pending.bat` com código 0, 16 testes falhando como esperado e 0 violações.
   - **Cobertura (três medições antes, num `git worktree` do HEAD, e três depois):** `pkg/crc` 1714/3505 nas seis medições, sem variação. Só testes mudaram.
 - **Tamanho:** 228 linhas inseridas e 228 removidas em 9 arquivos.
+
+## TM-038 · 30/11/2026 · T0.4.0.10.5a · Produção do caminho Portico em inglês
+
+- **Divisão (aprovada pelo desenvolvedor):** a T0.4.0.10.5 foi dividida em 5a (produção do caminho Portico), 5b (resto da produção e testes de `core`) e 5c (testes do caminho Portico e `server_test.go`), para os diffs ficarem mais fáceis de revisar. O limite de cerca de 500 linhas vale para produção: na primeira medição, a produção de `pkg/crc` somava 299 linhas.
+- **Medição antes de começar (filtro novo):** 302 linhas apontadas em 37 arquivos.
+  - **O filtro:** caracteres acentuados do português ou uma destas palavras inteiras: `nao invalido erro falha conexao mensagem tamanho campo esperado recebido de da das dos que para com sem uma em na ao pelo pela lendo enviando cabecalho dados objeto classe bloco curto demais pular ler gravar nulo nula vazio vazia apos antes quando porque nunca sempre deve cada todos todas`.
+  - **Fora de propósito:** `do`, `no` e `se`, que dariam falso positivo com palavras em inglês.
+  - **Uso futuro:** a lista é a semente da T0.4.0.10.6 (registrada no `SPRINT-00.md`).
+  - **Limite do filtro:** ele não basta para garantir. Uma revisão de todos os comentários e de todos os textos entre aspas dos 37 arquivos achou mais cerca de 45 linhas em português que o filtro não pegava (por exemplo "inicializa", "grava", "empacotando", "Consumir", "SUID oficial"). A T0.4.0.10.6 deve combinar palavras e caracteres, e esta subtarefa foi fechada pela revisão completa, não pelo filtro.
+- **O que foi feito (só comentários e textos de erro; nenhum token de código mudou):**
+  - **Arquivos:** `pkg/crc/portico/wire` (`jos_decoder.go`, `jos_encoder.go`, `jos_portico.go`, `jos_types.go`, `header.go`, `templates.go`), os 27 arquivos de `pkg/crc/portico/wire/metamodel`, `pkg/crc/portico/transport/tcp_client.go`, `pkg/crc/portico_handler.go` e `pkg/crc/portico_session.go`.
+  - **Prova:** uma ferramenta temporária, fora do repositório, comparou os tokens de cada arquivo entre o HEAD e a versão atual (sem comentários e sem os pontos e vírgulas automáticos): 37 arquivos, 0 diferenças fora de textos entre aspas, e 73 textos alterados, todos mensagens de `errors.New` e `fmt.Errorf` do decodificador e do codificador JOS, do transporte, do cabeçalho, do `metamodel` e do handshake.
+  - **Intocados:** o texto de saudação `PorticoWelcomeMsg` ("Portico Router (3.0.0 (build 0)): Valhalla CRC Sovereign Gateway") e as chaves JOS dos templates.
+- **Prova de que nada muda para o federado Portico:**
+  - **Diff filtrado:** `git diff -U0 -- '*.go'` filtrado por `SendControlResponseErr` não tem nenhuma linha, e o diff de `templates.go` fora de comentários também não. Os arquivos dos despachantes Portico (`portico_dispatchers.go`, `portico_dispatch_object.go`, `portico_dispatch_time.go`) e os dos sentinelas (`pkg/crc/errors.go`, `pkg/common/errors.go`, `core/ownership.go`, `core/time_manager.go`, `core/interest_matcher.go`, `core/omt_registry.go`) não estão no diff.
+  - **Chamadas a `SendControlResponseErr` que repassam `err.Error()`, e os sentinelas de origem**, todos em inglês e inalterados:
+    - `portico_dispatchers.go:50`, `CreateFederation`: `ErrFederationExecutionAlreadyExists` ("hla crc: federation execution already exists").
+    - `portico_dispatchers.go:132`, `Join`: `ErrFederateNameAlreadyInUse` ("hla crc: federate name already in use").
+    - `portico_dispatchers.go:189`, `DestroyFederation`: "RTIinternalError: " seguido de um erro que não seja `FederatesCurrentlyJoined` nem `FederationExecutionDoesNotExist`, que têm texto próprio. Na prática nenhum: `DestroyFederation` só devolve esses dois.
+    - `portico_dispatch_object.go:40` e `:76`, `PublishObjectClass` e `SubscribeObjectClass`: `ErrClassNotFound` ("hla omt: class not found in FOM registry") e `ErrAttributeNotFound` ("hla omt: attribute not found in class hierarchy").
+    - `portico_dispatch_object.go:111` e `:146`, `PublishInteractionClass` e `SubscribeInteractionClass`: `ErrInteractionNotFound` ("hla omt: interaction class not found in FOM registry").
+    - `portico_dispatch_object.go:257`, `RegisterAndBroadcastObject`: `core.ErrNotPublished` ("hla router: attribute or interaction not published by federate") e `ErrObjectInstanceNameNotUnique` ("hla crc: object instance name not unique").
+    - `portico_dispatch_object.go:354`, `UpdateAndRouteAttributes`: "RTIinternalError: " seguido de um erro fora de `ObjectInstanceNotKnown`, `AttributeNotOwned` e `InvalidLogicalTime`, que têm texto próprio: `core.ErrNotPublished` ou `ErrMerkleRootMismatch` ("hla crc: client-supplied merkle root does not match authoritative object state").
+    - `portico_dispatch_object.go:405`, `RouteInteraction`: `core.ErrNotPublished`, `core.ErrTSOQueueFull` ("hla time: destination TSO queue capacity exceeded") e o erro de serialização "failed to marshal SendInteractionPayload".
+    - `portico_dispatch_object.go:448`, `UnconditionalDivestiture`: `core.ErrNotAttributeOwner` ("ownership: federate is not the owner of this attribute").
+    - `portico_dispatch_time.go:34`, `RegisterSyncPoint`: `ErrSyncPointLabelNotUnique` ("hla crc: synchronization point label not unique").
+    - `portico_dispatch_time.go:73`, `AchieveSyncPoint`: `ErrSyncPointNotFound` ("hla crc: synchronization point not found").
+    - `portico_dispatch_time.go:112`, `:133`, `:153`, `:175` e `:202` (regulação, restrição e `ModifyLookahead`): `common.ErrFederateNotFound`, `ErrTimeRegulationAlreadyEnabled`, `ErrTimeRegulationNotEnabled`, `ErrTimeConstrainedAlreadyEnabled`, `ErrTimeConstrainedNotEnabled` e `ErrInvalidLookahead` (textos "hla: …").
+    - `portico_dispatch_time.go:261` (TAR, NMR e FQR): `common.ErrFederateNotFound`, `ErrTimeAdvanceAlreadyInProgress`, `ErrInvalidLogicalTime` e `ErrLogicalTimeAlreadyPassed` (textos "hla: …").
+
+    Nenhum dos 73 textos traduzidos aparece nesses envios: os erros do decodificador, do transporte e do handshake só fecham a conexão, vão para o log ou viram retorno de função.
+- **Fragilidade registrada (gateway Web, ligada à Sprint 12, R7):** `pkg/crc/web_dispatchers.go:71` decide entre `FederationExecutionAlreadyExists` e `RTIinternalError` com `strings.Contains(err.Error(), "already exists")`. Hoje funciona porque o sentinela está em inglês. Nenhum teste exercita o caminho: `test/integration/web_gateway_test.go` cria `WebTestFed` uma vez só, e não há teste de criação repetida pelo gateway. Por decisão do desenvolvedor, não foi trocado por `errors.Is` agora; o acesso de federados pelo gateway sai na Sprint 12 (R7).
+- **Item para avaliar (regra de precedência 2, prática do Portico):** os sentinelas repassados ao federado Portico levam o prefixo interno do CRC. Por exemplo, um conflito de nome chega como "hla crc: federate name already in use", e uma raiz Merkle divergente chega como "RTIinternalError: hla crc: …". Isso expõe nomenclatura interna. Não foi mexido; avaliar contra o texto que o Portico real envia nesses casos.
+- **Testes que conferem texto de erro:** nenhum mudou. Os textos conferidos ("TC_BLOCKDATALONG length", "out of bounds" e "depth" em `jos_security_adversarial_test.go`; "post-quantum cryptography" em `server_test.go`) já estavam em inglês e continuam iguais.
+- **Logs:** nenhum teste, script de `scripts/` ou o painel lê o texto dos logs. O quadro de log do painel (`web_dashboard.html`) monta as próprias linhas a partir dos eventos do WebSocket; `logger_race_test.go` escreve num buffer sem conferir o conteúdo; os scripts só leem a saída do `go test` e o `RTI.rid`.
+- **Matriz:** sem mudança; nenhum serviço mudou.
+- **Cláusulas usadas:** nenhuma (tradução).
+- **Decisões pela regra 2:** nenhuma; um item para avaliar (acima).
+- **Interpretações:** nenhuma.
+- **Evidência (veredito pelo código de saída e pela saída completa):**
+  - **Verificações:** `gofmtcheck` e `go vet ./pkg/crc/...` com código 0.
+  - **Suítes:** `scripts\test-all.bat` e `bash scripts/test-all.sh` com código 0, sem nenhuma linha FAIL e sem data race na saída completa; `scripts\test-conformance-pending.bat` com código 0, 16 testes falhando como esperado e 0 violações.
+  - **Cobertura:**
+    - `pkg/crc/portico/wire` 618/943, `pkg/crc/portico/wire/metamodel` 622/733 e `pkg/crc/portico/transport` 98/137, nas três medições antes (num `git worktree` do HEAD) e nas três depois, sem variação.
+    - `pkg/crc` com valor estável 1714/3505 nos dois lados, em oito medições de cada: antes 1713, 1714, 1714 e depois 1714 nas cinco extras; agora 1712, 1712, 1714 e depois 1714 nas cinco extras. As quedas isoladas acontecem dos dois lados e vêm de caminhos que dependem do tempo de execução (TM-032). Com a igualdade dos tokens, não há redução real.
+- **Tamanho:** 357 linhas inseridas e 358 removidas em 37 arquivos `.go`.
+- **Oscilação da cobertura de `pkg/crc` (sem mudança de código):** em 15 medições seguidas, `pkg/crc` deu 1714/3505 em 10 e 1713/3505 em 5. A comparação dos perfis aponta sempre o mesmo bloco: `pkg/crc/domain_service.go:509-511`, o `Warn` de `BroadcastFederationSynchronized` quando o envio de `SendFederationSynchronized` falha.
+  - **O teste:** `TestVAL4Exceptions_SynchronizationPointAchieved` (`pkg/crc/native_exceptions_clause4_test.go:189`), que cobre o bloco em 4 de 20 execuções isoladas. Depois da última resposta (`SuccessOK` do `synchronizationPointAchieved`), o CRC envia o aviso `FederationSynchronized`, enquanto o teste termina e fecha a conexão. Quando o fechamento chega antes, o envio falha e o `Warn` roda.
+  - **O valor 1712:** visto nas medições desta tarefa e na T0.4.0.8, junta a esse bloco um segundo caminho que também depende do tempo: a espera pelo restante do preâmbulo `VAL4` fragmentado no multiplexador (`pkg/crc/multiplexer.go:80-97`, registrado na TM-032). Não reapareceu nas 15 medições de agora.
+- **Proposta de critério para o portão (para decisão do desenvolvedor; o plano não foi mudado):**
+  1. Medir três vezes antes e três depois, como hoje. Se as seis medições derem o mesmo valor, comparar esse valor.
+  2. Se divergirem, medir mais cinco de cada lado e comparar a moda das oito medições de cada lado.
+  3. Além da moda, comparar os blocos: um bloco coberto em todas as medições de antes e em nenhuma de depois é perda real, mesmo que a moda não caia, e aplica a regra de parada (6.5).
+  4. Os blocos que oscilam por tempo ficam numa lista registrada no `TECHNICAL-MEMORY.md` (hoje, `domain_service.go:509-511` e `multiplexer.go:80-97`). Uma mudança nessa lista só entra com um registro novo.
+
+  Como alternativa ou complemento, o teste pode ficar determinístico: ler o aviso `FederationSynchronized` antes de terminar. Isso deixaria o bloco sempre sem cobertura e a medida estável em 1713. Seria uma mudança de teste, que fortalece em vez de enfraquecer, e só com aprovação.
+- **Regra para as T0.4.0.10.5b e 5c (decisão do desenvolvedor):** a revisão completa de todos os comentários e de todos os textos entre aspas passa a fazer parte do fechamento de cada subtarefa, não só o filtro. O relatório informa as duas contagens: quantas linhas o filtro pegou e quantas só a revisão achou. Na 5a, o filtro pegou 302 linhas e só a revisão achou cerca de 45; esses números alimentam a T0.4.0.10.6.

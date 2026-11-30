@@ -77,7 +77,7 @@ var ClassDescRegisterObject = &ClassDesc{
 		_ = binary.Write(&buf, binary.BigEndian, uint16(len(onBytes)))
 		buf.Write(onBytes)
 
-		// signal = 0 (sem coleções DDM)
+		// signal = 0 (no DDM collections)
 		buf.WriteByte(0)
 
 		w.WriteBlockData(buf.Bytes())
@@ -90,7 +90,7 @@ var ClassDescRegisterObject = &ClassDesc{
 			return err
 		}
 		if len(blk) < 26 {
-			return fmt.Errorf("bloco curto demais para RegisterObject: %d bytes", len(blk))
+			return fmt.Errorf("block too short for RegisterObject: %d bytes", len(blk))
 		}
 
 		// Super fields
@@ -125,10 +125,10 @@ var ClassDescRegisterObject = &ClassDesc{
 			idx++
 		}
 
-		// Consumir TC_ENDBLOCKDATA se presente
+		// Consume TC_ENDBLOCKDATA if present
 		b, err := r.ReadByte()
 		if err == nil && b != TC_ENDBLOCKDATA {
-			// se não for ENDBLOCKDATA, deixa estar
+			// if it is not ENDBLOCKDATA, leave it
 		}
 
 		return nil
@@ -230,7 +230,7 @@ var ClassDescDeleteObject = &ClassDesc{
 			return err
 		}
 		if len(blk) < 26 {
-			return fmt.Errorf("bloco curto demais para DeleteObject: %d bytes", len(blk))
+			return fmt.Errorf("block too short for DeleteObject: %d bytes", len(blk))
 		}
 		obj.Set("isFromRti", blk[0] != 0)
 		obj.Set("sourceFederate", int32(binary.BigEndian.Uint32(blk[1:5])))

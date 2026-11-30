@@ -1,4 +1,4 @@
 package metamodel
 
-// ClassDescObject representa a raiz canônica da hierarquia de classes Java (java.lang.Object)
+// ClassDescObject represents the canonical root of the Java class hierarchy (java.lang.Object)
 var ClassDescObject *ClassDesc = nil

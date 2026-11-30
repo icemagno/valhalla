@@ -6,8 +6,8 @@ import (
 	"math"
 )
 
-// ClassDescHashSet representa o conjunto canônico java.util.HashSet
-// SUID oficial da JVM: -5024744406713321676L (0xBA44859596B8B734)
+// ClassDescHashSet represents the canonical java.util.HashSet set
+// Official JVM SUID: -5024744406713321676L (0xBA44859596B8B734)
 var ClassDescHashSet = &ClassDesc{
 	Name:             "java.util.HashSet",
 	SerialVersionUID: 0xBA44859596B8B734,
@@ -17,21 +17,21 @@ var ClassDescHashSet = &ClassDesc{
 	CustomWriter: func(w JOSWriter, obj *JavaObject) error {
 		elements, _ := obj.Get("elements").([]any)
 
-		// 1. Bloco de cabeçalho: capacity (int32), loadFactor (float32), size (int32) = 12 bytes
+		// 1. Header block: capacity (int32), loadFactor (float32), size (int32) = 12 bytes
 		var blk [12]byte
 		binary.BigEndian.PutUint32(blk[0:4], 16)
 		binary.BigEndian.PutUint32(blk[4:8], math.Float32bits(0.75))
 		binary.BigEndian.PutUint32(blk[8:12], uint32(len(elements)))
 		w.WriteBlockData(blk[:])
 
-		// 2. Elementos individuais
+		// 2. Individual elements
 		for _, el := range elements {
 			if err := w.WriteObject(el); err != nil {
 				return err
 			}
 		}
 
-		// 3. Fim do bloco customizado do HashSet
+		// 3. End of the HashSet custom block
 		w.WriteByte(TC_ENDBLOCKDATA)
 		return nil
 	},
@@ -59,7 +59,7 @@ var ClassDescHashSet = &ClassDesc{
 			elements[i] = el
 		}
 
-		// Consumir TC_ENDBLOCKDATA (0x78)
+		// Consume TC_ENDBLOCKDATA (0x78)
 		b, err := r.ReadByte()
 		if err != nil {
 			return fmt.Errorf("jos metamodel: HashSet missing TC_ENDBLOCKDATA: %w", err)
@@ -77,7 +77,7 @@ func init() {
 	RegisterClassDesc(ClassDescHashSet)
 }
 
-// NewJavaHashSet cria uma nova instância de java.util.HashSet
+// NewJavaHashSet creates a new java.util.HashSet instance
 func NewJavaHashSet(elements []any) *JavaObject {
 	if elements == nil {
 		elements = make([]any, 0)

@@ -1,7 +1,7 @@
 package metamodel
 
-// ClassDescFederationSynchronized representa a notificação de que todos alcançaram o ponto
-// SUID oficial: 98121116105109L
+// ClassDescFederationSynchronized represents the notification that every federate achieved the point
+// Official SUID: 98121116105109L
 var ClassDescFederationSynchronized = &ClassDesc{
 	Name:             "org.portico2.common.services.sync.msg.FederationSynchronized",
 	SerialVersionUID: 98121116105109,
@@ -16,7 +16,7 @@ func init() {
 	RegisterClassDesc(ClassDescFederationSynchronized)
 }
 
-// NewFederationSynchronized instancia a notificação FederationSynchronized
+// NewFederationSynchronized creates the FederationSynchronized notification
 func NewFederationSynchronized(label string) *JavaObject {
 	obj := NewJavaObject(ClassDescFederationSynchronized)
 	obj.Set("isAsync", true)

@@ -2,7 +2,7 @@ package wire
 
 import "github.com/icemagno/valhalla/pkg/crc/portico/wire/metamodel"
 
-// Reexportação dos tipos fundamentais do metamodelo para compatibilidade
+// Re-export of the fundamental metamodel types, for compatibility
 type (
 	FieldType  = metamodel.FieldType
 	FieldDesc  = metamodel.FieldDesc
@@ -11,7 +11,7 @@ type (
 	JavaEnum   = metamodel.JavaEnum
 )
 
-// Constantes do Java Object Serialization (JOS)
+// Java Object Serialization (JOS) constants
 const (
 	TypeBoolean = metamodel.TypeBoolean
 	TypeByte    = metamodel.TypeByte
@@ -45,7 +45,7 @@ const (
 	BaseWireHandle = metamodel.BaseWireHandle
 )
 
-// Funções de instanciação delegadas para o pacote metamodel
+// Constructor functions delegated to the metamodel package
 var (
 	NewJavaObject     = metamodel.NewJavaObject
 	NewJavaEnum       = metamodel.NewJavaEnum

@@ -281,8 +281,10 @@ Portão da sprint (6.4, já com a suíte conformance_pending)
 | T0.4.0.10.2 Demais ferramentas e scripts | `scripts/tools/exccodes` (inclusive o texto do arquivo gerado, regerado com `go generate`), `distguard`, `scriptguard`; cabeçalhos e saídas dos `.sh` e `.bat` de `scripts/` e da raiz | ~350 |
 | T0.4.0.10.3 `pkg/common`, `pkg/metamodel` e `test/` | comentários, mensagens e testes | ~150 |
 | T0.4.0.10.4 Testes do VAL4 em `pkg/crc` | `native_exceptions*_test.go`, `native_*_pending_test.go` (exceto as palavras-chave, já feitas na .1), `fom_errors_test.go`, `native_exception_test.go` | ~400 |
-| T0.4.0.10.5 Restante de `pkg/crc` | produção e demais testes de `pkg/crc` e subpacotes; dividida se a medição passar de 500 | ~400 |
-| T0.4.0.10.6 Verificação no `test-all` | testes primeiro: ferramenta em `scripts/tools` que falha se encontrar português no código (`.go`, `.sh`, `.bat`; fora os documentos de gestão, `docs/` e os arquivos de terceiros); passo novo em `scripts/test-all.sh` e `.bat`; teste no `scriptguard` de que os dois scripts têm o passo; se a verificação cobrir `assets/`, o `assets/logo.svg` entra na lista explícita de exceções, com a justificativa "decisão do desenvolvedor: comentários internos do logo mantidos" (o logo não é traduzido) | ~200 |
+| T0.4.0.10.5a Produção do caminho Portico | `pkg/crc/portico/wire` (decodificador e codificador JOS, templates, cabeçalho, `jos_portico.go`), `pkg/crc/portico/wire/metamodel`, `pkg/crc/portico/transport`, `portico_handler.go`, `portico_session.go`; nenhum texto enviado a federados Portico muda (nomes e formato de exceção, literais de rede de `templates.go`); relatório com as chamadas a `SendControlResponseErr` que repassam `err.Error()` e o sentinela de origem, e o diff filtrado por `SendControlResponseErr` e pelos literais de rede, vazio | ~260 |
+| T0.4.0.10.5b Restante da produção e testes de `core` | `native_exceptions.go`, `native_handler.go`, `native_dispatch_object.go`, `native_dispatchers.go`, `fom_service.go`, `core/merkle_tree.go`; testes de `core`, `multiplexer_test.go`, `models_test.go`, `error_handling_test.go`; mesmo diff filtrado, vazio | ~195 |
+| T0.4.0.10.5c Testes do caminho Portico e `server_test.go` | `portico_handler_test.go`, `portico/wire/*_test.go`, `portico/transport/tcp_client_test.go`, `server_test.go` | ~190 |
+| T0.4.0.10.6 Verificação no `test-all` | testes primeiro: ferramenta em `scripts/tools` que falha se encontrar português no código (`.go`, `.sh`, `.bat`; fora os documentos de gestão, `docs/` e os arquivos de terceiros); passo novo em `scripts/test-all.sh` e `.bat`; teste no `scriptguard` de que os dois scripts têm o passo; a lista de palavras do filtro de medição das T0.4.0.10.5a a 5c (português sem acento: nao, invalido, erro, falha, conexao, mensagem, tamanho, campo, esperado, recebido, além das palavras acentuadas) serve de semente; se a verificação cobrir `assets/`, o `assets/logo.svg` entra na lista explícita de exceções, com a justificativa "decisão do desenvolvedor: comentários internos do logo mantidos" (o logo não é traduzido) | ~200 |
 
 - **Condição do portão (decisão de 29/11/2026, na T0.4.0.2):** a validação estrita do codificador passou da T0.4.0.2 para a T0.4.0.8, para a suíte não ficar vermelha enquanto os envios com códigos HTTP não são convertidos (6.1). A `sendNativeError` de transição sai obrigatoriamente na T0.4.0.8; o portão da Sprint 0 (6.4) não pode ser aprovado enquanto ela existir.
 
@@ -432,4 +434,5 @@ Nenhuma. Q1 a Q4 respondidas (tabela de decisões no topo).
 | T0.4.0.10.1 | aprovada (TM-034) |
 | T0.4.0.10.2 | aprovada (TM-035) |
 | T0.4.0.10.3 | aprovada (TM-036) |
-| T0.4.0.10.4 | concluída (TM-037); aguarda aprovação |
+| T0.4.0.10.4 | aprovada (TM-037) |
+| T0.4.0.10.5a | concluída (TM-038); aguarda aprovação |

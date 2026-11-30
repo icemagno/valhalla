@@ -1,12 +1,12 @@
 package metamodel
 
-// ClassDescRtiProbe representa a sonda de presença do executivo RTI
-// SUID oficial: 98121116105109L
+// ClassDescRtiProbe represents the presence probe of the RTI executive
+// Official SUID: 98121116105109L
 var ClassDescRtiProbe = &ClassDesc{
 	Name:             "org.portico2.common.services.federation.msg.RtiProbe",
 	SerialVersionUID: 98121116105109,
 	Flags:            SC_SERIALIZABLE,
-	Fields:           nil, // Sem campos adicionais na subclasse
+	Fields:           nil, // No extra fields in the subclass
 	Super:            ClassDescPorticoMessage,
 }
 
@@ -14,7 +14,7 @@ func init() {
 	RegisterClassDesc(ClassDescRtiProbe)
 }
 
-// NewRtiProbe constrói uma instância de RtiProbe
+// NewRtiProbe builds an RtiProbe instance
 func NewRtiProbe() *JavaObject {
 	obj := NewJavaObject(ClassDescRtiProbe)
 	obj.Set("isAsync", false)
