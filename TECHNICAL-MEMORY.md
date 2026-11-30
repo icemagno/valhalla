@@ -1240,3 +1240,22 @@ Abaixo, só os marcos antigos que ainda descrevem o código atual do CRC. Cada u
   - **Suítes:** `scripts\test-all.bat` e `bash scripts/test-all.sh` saíram com código 0, sem nenhuma linha FAIL e sem data race. `scripts\test-conformance-pending.bat` saiu com código 0: 22 testes falhando como esperado, 0 violações.
   - **Cobertura (três medições antes e três depois, todas com código 0):** `pkg/crc` em 1820/3518, `pkg/crc/portico/wire` em 618/943 e `pkg/crc/portico/transport` em 98/137 nas seis, sem variação. Nenhuma linha de produção mudou (item 10 da 6.3).
 - **Tamanho:** 232 linhas alteradas (232 inseridas e 232 removidas) em 9 arquivos de teste; nenhuma de produção.
+
+## TM-053 · 30/11/2026 · `start-portico` fora do repositório
+
+- **O que mudou (feito pelo desenvolvedor, intencional):**
+  - **Lugar:** `start-portico.bat` e `start-portico.sh` saíram da raiz do `hla-rti` e foram para `../portico-2.2.0/`, a pasta do Portico de referência na pasta de trabalho.
+  - **Dono:** os dois scripts passaram a ser do desenvolvedor e ficam fora deste repositório.
+  - **Novo `RTI_HOME` padrão:** a própria pasta do script (no `.bat`, `for %%I in ("%~dp0.") do set "RTI_HOME=%%~fI"`), em vez de `..\portico-2.2.0` relativo ao repositório (TM-050). A variável `RTI_HOME` continua tendo precedência.
+  - **`../CLAUDE.md`:** atualizado pelo desenvolvedor. A pasta `portico-2.2.0/` continua "somente uso", e os dois scripts aparecem como dele.
+- **O que foi feito neste repositório:**
+  - **Remoção:** os dois arquivos, apagados na árvore pelo desenvolvedor, saem do repositório neste commit.
+  - **Cabeçalhos:** `scripts/test-live-portico.bat` e `.sh` passaram a dizer que o executivo é iniciado por `..\portico-2.2.0\start-portico.bat` (ou `.sh`), fora do repositório. Só o comentário mudou; o `.bat` continua em ASCII com CRLF.
+  - **Não alterado:** o `README.md` (linhas 162 e 193 citam o `start-portico`), que é do desenvolvedor.
+- **Correspondência para os registros históricos (não reescritos):**
+  - **No TM:** TM-011 e TM-012 (criação e CRLF dos scripts na raiz), TM-035 (tradução das mensagens) e TM-050 (o `RTI_HOME` padrão relativo ao repositório, `..\portico-2.2.0`).
+  - **No `sprints/SPRINT-00.md`:** as linhas aprovadas da T0.1.5 e da T0.1.6.
+  - **Leitura:** onde esses registros dizem que o `start-portico` fica na raiz do `hla-rti`, hoje ele fica em `../portico-2.2.0/`, fora do repositório e com dono no desenvolvedor; onde dizem que o `RTI_HOME` padrão é `C:\Magno\Projetos\portico\portico-2.2.0` ou `..\portico-2.2.0`, hoje é a própria pasta do script.
+- **Cláusulas usadas:** nenhuma (ambiente e scripts).
+- **Decisões pela regra 2:** nenhuma.
+- **Evidência (veredito pelo código de saída e pela saída completa):** `go test ./scripts/tools/scriptguard/` saiu com código 0 (ASCII e CRLF dos `.bat` que sobraram); `scripts\test-all.bat` e `bash scripts/test-all.sh` saíram com código 0, sem nenhuma linha FAIL e sem data race.

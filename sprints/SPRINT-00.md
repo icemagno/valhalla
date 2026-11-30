@@ -395,6 +395,23 @@ Portão da sprint (6.4, já com a suíte conformance_pending)
 - **Fora de escopo:** alterar as colunas do CRC.
 - **Riscos e dúvidas normativas:** se o texto normativo e as interfaces oficiais divergirem em nome ou cláusula, paro e consulto (6.5).
 
+### T0.4.9 Testes frágeis por tempo de relógio (TM-052)
+
+- **Objetivo:** os testes de `server_test.go` deixam de depender do tempo de relógio da máquina para passar ou falhar; a latência vira benchmark.
+- **Base normativa:** nenhuma da IEEE (os limiares de tempo não têm base na norma); seção 4.4 do `claude.md` (testes determinísticos).
+- **Camadas e arquivos:** `pkg/crc/server_test.go` e um arquivo novo de benchmark em `pkg/crc`. Nenhum código de produção.
+- **Depende de:** T0.4.8 (logo antes do portão da Sprint 0).
+- **Escopo (decisão do desenvolvedor, 30/11/2026):**
+  - os três limiares de tempo de relógio (`TestServer_DedicatedPorticoPort_ZeroLatency`, `TestServer_DedicatedNativePort_ZeroLatency`, `TestServer_ConfigurablePeekTimeout`), a mensagem "expected < 20ms" de um limiar de 50 ms e o `time.Sleep(50 * time.Millisecond)` de `TestCRCServer_DualProtocolMultiplexing` passam a esperar uma condição observável, com prazo explícito;
+  - a parte funcional de cada teste (conexão aceita, protocolo reconhecido, resposta correta) continua verificada, e nenhum teste fica mais fraco nisso;
+  - a medição de latência sai da aprovação da suíte e vira benchmark com método declarado. Como isso retira verificações, o relatório e o `TECHNICAL-MEMORY.md` listam cada asserção retirada, com o motivo (não tem base na norma e depende da máquina). Aprovado de antemão pelo desenvolvedor, desde que seja só isso.
+- **Testes a escrever primeiro:** Red mostrando que cada teste reescrito ainda falha quando a parte funcional quebra (tirar temporariamente o trecho de produção correspondente e restaurar, com `git diff` vazio).
+- **Critérios de aceite:** nenhum limiar de tempo de relógio decide a aprovação desses testes; a parte funcional de cada um continua verificada; benchmarks com método declarado; lista das asserções retiradas, com motivo.
+- **Evidência exigida:** Red; Green; `go test -race -count=1 ./...`; `scripts\test-all.bat`; saída dos benchmarks; cobertura de `pkg/crc` (item 10 da 6.3).
+- **Fora de escopo:** código de produção; outros testes com espera fixa (por exemplo `TestTimeManager_EvictStalledFederates`, que segue o watchdog, TM-041).
+- **Riscos e dúvidas normativas:** nenhum normativo.
+- **Estimativa:** cerca de 80 linhas de teste e benchmark; nenhuma de produção.
+
 ### Portão da Sprint 0 (seção 6.4, já com a 6.6)
 
 1. Regressão completa: `go vet ./...`, `go build ./...`, `go test -race -count=1 -cover ./...`, `scripts\test-all.bat`, cobertura por pacote.

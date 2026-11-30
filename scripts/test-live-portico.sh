@@ -10,7 +10,7 @@
 #
 # Setup (reference Portico 3.0.0, installed in folder portico-2.2.0: TECHNICAL-MEMORY.md, TM-002 and TM-009):
 #   1. Central executive, started from ../portico-2.2.0 (the portico-2.2.0 folder next to this
-#      repository in the workspace; start-portico.sh at the repository root does it):
+#      repository in the workspace), by ../portico-2.2.0/start-portico.sh, outside this repository:
 #        "$JAVA_HOME/bin/java" -jar lib/portico.jar rti
 #      (bin/rtiexec.bat of this installation points to jre/, a Java 11 runtime for Linux that does not
 #      run on Windows; the command above is the rtiexec command with this machine's JDK). Listens on
