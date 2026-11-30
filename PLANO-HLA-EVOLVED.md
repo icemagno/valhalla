@@ -21,7 +21,7 @@
 
 ## 1. Ponto de partida (29/11/2026)
 
-- **Existe:** o CRC (`cmd/valhalla-crc`, `pkg/crc`, `pkg/crc/core`, `pkg/crc/portico`), com motor próprio (Euler Tour, bitsets, Morton, Merkle/SSZ, gerenciador de tempo, ownership incondicional), protocolo nativo VAL4 com serializador SSZ, gateway Portico (JOS) e gateway Web em JSON. Pacotes de apoio: `pkg/common`, `pkg/logger`, `pkg/metamodel` (parser de FOM modular de 2010).
+- **Existe:** o CRC (`cmd/valhalla-crc`, `pkg/crc`, `pkg/crc/core`, `pkg/crc/portico`), com motor próprio (Euler Tour, bitsets, Morton, SSZ, árvore Merkle (sai pela R8), gerenciador de tempo, ownership incondicional), protocolo nativo VAL4 com serializador SSZ, gateway Portico (JOS) e gateway Web em JSON. Pacotes de apoio: `pkg/common`, `pkg/logger`, `pkg/metamodel` (parser de FOM modular de 2010).
 - **Não existe:** LRC e SDKs. Foram removidos e serão reconstruídos. A versão antiga, os documentos antigos e os testes de integração que usavam o LRC antigo estão no commit `55bc12d`.
 - **Cobertura do CRC hoje:** cerca de 50 dos 201 serviços e callbacks da norma (ver `CONFORMANCE-MATRIX.md`). Nada do MOM.
 
@@ -34,7 +34,7 @@
 Consequências:
 - **Somente a API do HLA Evolved** (`hla.rti1516e` em Java, headers `RTI/` em C++) nesta fase. O HLA-4 é a fase seguinte (seção 9).
 - **Nada proprietário visível ao federado:** nenhum método, sobrecarga, parâmetro, tipo, pacote auxiliar ou "extensão Valhalla". Nenhum SDK C, API Go ou SDK Web próprio como produto.
-- O motor próprio (Euler Tour, bitsets, Morton, Merkle, SSZ) existe apenas dentro do CRC e do LRC, atrás de chamadas agnósticas.
+- O motor próprio (Euler Tour, bitsets, Morton, SSZ) existe apenas dentro do CRC e do LRC, atrás de chamadas agnósticas.
 - Federados, exemplos e SDKs antigos do próprio projeto (inclusive `cert/`, hoje só no repositório `valhalla-legacy`) não são restrição.
 
 ## 3. Regras de trabalho (resumo do `gemini.md`)
@@ -68,7 +68,7 @@ LRC (DLL em Go)                               sessão, correlação pedido/respo
 CRC
  ├─ Mensagem   formato do pedido no VAL4
  ├─ Handler    valida, chama o domínio, responde ou envia callbacks
- └─ Motor      implementação concreta e soberana (Euler Tour, bitsets, Morton, Merkle)
+ └─ Motor      implementação concreta e soberana (Euler Tour, bitsets, Morton)
 ```
 
 As chamadas acima do motor são agnósticas e iguais às de qualquer RTI conforme. Exemplo: `setRangeBounds` e `associateRegionsForUpdates` chegam ao motor só com dados da norma; ali as regiões viram códigos Morton e bitsets.
@@ -93,6 +93,7 @@ As chamadas acima do motor são agnósticas e iguais às de qualquer RTI conform
 | R5 | **LRC único em Go**, compilado como biblioteca nativa, para não reimplementar o SSZ em cada linguagem. A ponte C entre o backend do SDK e o LRC é **estritamente interna**: não distribuída como header público, não documentada como API. |
 | R6 | **SDK em meio-termo:** do FedProClient da Pitch (`github.com/Pitch-Technologies/FedProClient`, Apache 2.0, versão Evolved em `java/client_evolved` e `cpp` com a API `HLA_1516-2010`) aproveitam-se **somente** as implementações que dependem das regras da norma e não conversam com a rede: os codificadores (`encoders/`), o tempo lógico (`time/`) e os handles, conjuntos, mapas e infos suplementares (classes `*Impl` hoje dentro de `ClientConverter`, a extrair para pacote próprio, descartando a conversão para protobuf). **São do Valhalla**, escritos do zero para a DLL: a `RtiFactory`, a classe concreta do `RTIambassador` (os 150 serviços), a entrega de callbacks ao `FederateAmbassador` e o backend que chama o LRC. Nada do backend protobuf, da sessão ou do Federate Protocol da Pitch é usado. Obrigações da Apache 2.0 para os arquivos aproveitados: manter `LICENSE` e avisos de copyright, marcar de forma visível os arquivos modificados. A atribuição da IEEE é mantida em todos os arquivos da API. |
 | R7 | **Gateway Web em JSON (antiga A3), opção (c):** o gateway Web em JSON (`pkg/crc/web_*`) deixa de ser forma de acesso de federados, porque não faz parte da norma. O painel web (`web_dashboard.html`) fica apenas como ferramenta de operação e monitoramento, sem agir como federado; quando o MOM existir (Sprint 9), ele passa a obter os dados pelo MOM. A execução fica para a Sprint 12. |
+| R8 | **Merkle fora do CRC e do VAL4** (TM-042, que substitui a TM-031). A árvore de estado (`FederationStateTree`), o comprovador (`NativeMsgGetMerkleProof`) e tudo o que depende deles saem do motor do CRC e do VAL4: a raiz no cabeçalho (que encolhe de 56 para 24 bytes), o `FlagNativeMerkle`, a recusa por raiz divergente (`ErrMerkleRootMismatch`) e a auditoria por objeto. O SSZ continua como codificação do VAL4 (R4). Motivos: a norma não usa Merkle; nenhum federado pode usar a prova; não há consumidor nomeado; a integridade e a autenticidade do transporte são papel do TLS, que o CRC ainda não tem (pendência A6), e não de uma raiz de estado. Se surgir um caso concreto (por exemplo, auditoria ou VV&A), ele será construído fora do caminho das mensagens, calculando o `hash_tree_root` do SSZ por uma ferramenta à parte em `scripts/tools`, sem mudar o protocolo. Execução: tarefas T2a.0a e T2a.0b da Sprint 2a. |
 
 ### Em aberto
 
@@ -101,6 +102,7 @@ As chamadas acima do motor são agnósticas e iguais às de qualquer RTI conform
 | A4 | **Gateway Portico (JOS)** | (a) Manter como rota de interoperabilidade. (b) Remover. | Não expõe nada proprietário do Valhalla e permite federações mistas com o Portico, que é da mesma versão do HLA. Sugestão: manter. |
 | A4.1 | **Teste de regressão com federado Portico real** (depende da A4) | Não fazer agora; só registrar. Quando a A4 for decidida, a execução vira teste automático de regressão. | Na implementação antiga, o federado de exemplo do Portico (restaurant), rodando com a LRC do Portico, funcionou contra o CRC do Valhalla. Hoje não sabemos se ainda funciona. O teste deve cobrir o chaveamento de protocolo na conexão inicial (VAL4 ou Portico) e o serializador JOS. Vale como prova de interoperabilidade e como prova parcial de conformidade. Onde o Portico divergir da norma, a norma prevalece (regra 1) e a divergência é registrada. |
 | A5 | **Tecnologia da ponte interna** | (a) FFM (Foreign Function & Memory, estável no JDK 22). (b) JNA. | Decidir por benchmark na Sprint 2b. O FFM tende a ter menor custo por chamada. |
+| A6 | **Segurança do transporte** (TM-043) | Proposta inicial do desenvolvedor: KEM pós-quântico. Direção a avaliar: TLS 1.3 no VAL4, que no Go (a partir da 1.24) já negocia ML-KEM híbrido (X25519MLKEM768) por padrão, com autenticação por certificado, possivelmente mTLS. Não fazer handshake criptográfico próprio. | Hoje o VAL4 e o Portico são TCP sem criptografia nem autenticação. O TLS 1.3 com mTLS também é o transporte seguro previsto no Federate Protocol do HLA 4, então a mesma pilha serve depois. O caminho Portico não é afetado: o LRC do Portico não negocia TLS com o CRC, e a proteção ali é de implantação (túnel, VPN, rede isolada), com o gateway Portico restrito a redes confiáveis. Decidir antes da T2a.1, porque afeta o handshake do VAL4 e o LRC deve nascer com a decisão. |
 
 ---
 
@@ -209,10 +211,11 @@ O CRC atual não é fonte da verdade. É uma peça antiga, mantida só porque es
 
 ### Sprint 2a: LRC em Go
 
+- **T2a.0a Remoção do comprovador Merkle do VAL4 (R8, TM-042):** saem `NativeMsgGetMerkleProof` e `NativeMsgGetMerkleProofResp` (os tipos 140 e 141 passam a ser desconhecidos, `RTIinternalError` pela decisão I-2), os payloads da prova, o campo `MerkleRoot` do cabeçalho (de 56 para 24 bytes), o `FlagNativeMerkle`, a raiz nos pedidos e nas respostas, o `ErrMerkleRootMismatch` e o `SendNotificationWithMerkle` das sessões. Antes da T2a.1, para o LRC já nascer com o cabeçalho de 24 bytes.
+- **T2a.0b Remoção da árvore de estado Merkle do motor (R8, TM-042):** saem `FederationStateTree`, `pkg/crc/core/merkle_tree.go`, a auditoria por objeto (`merkleAuditEnabled`, `ObjectInstance.MerkleRoot`, `TSOMessage.MerkleRoot`) e a merkleização do SSZ (`ssz.go`, seção 6), que fica sem uso. Os testes de coisa removida saem junto, com registro no `TECHNICAL-MEMORY.md` (seção 3), entre eles `merkle_forgery_test.go` (`audit3` 2.4, que perde o objeto).
 - **T2a.1** LRC em Go, como pacote Go comum, sem DLL e sem Java: conexão, sessão com o CRC por VAL4, correlação pedido/resposta, fila de callbacks, modos `HLA_EVOKED` e `HLA_IMMEDIATE`, `evokeCallback`, `evokeMultipleCallbacks`, `enableCallbacks`, `disableCallbacks`. Incorporar as lições das auditorias: limite de tamanho antes de alocar, prazos de leitura e escrita, nenhum lock durante I/O, nenhum erro engolido.
 - Testes em Go diretamente contra o CRC real (`crc.NewServer` em porta efêmera), sem Java e sem DLL.
 - `audit3` (pendentes do VAL4): 4.1f, invólucros `Uint16FromBytes`/`Uint32FromBytes` de `pkg/common/ssz.go` devolvem 0 em slice curto (usar só os decodificadores estritos); 4.1g, erros de `SetDeadline` ignorados (o prazo pode não ser aplicado); 6.3e, cabeçalho e payload em duas chamadas `Write` (`native_session.go`, `web_session.go`); 8.1.3 e 8.1.4, testes circulares de `pkg/common/payloads_test.go` e asserções vazias de `ssz_adversarial_test.go`.
-- Merkle (decisão do desenvolvedor, TM-031): remover do VAL4 o comprovador, isto é, a mensagem `NativeMsgGetMerkleProof` e a raiz global no cabeçalho das respostas, junto com a definição do que o LRC novo usa do VAL4. Nenhum serviço da norma usa provas de estado, e o comprovador vaza informação fora do modelo de assinatura e de DDM: qualquer federado com join pode enumerar objetos e confirmar valores de baixa entropia pelo hash. Saem também a raiz nos pedidos, a verificação `ErrMerkleRootMismatch`, o campo `MerkleRoot` do cabeçalho VAL4 (o cabeçalho encolhe 32 bytes) e o flag `FlagNativeMerkle`, se ficar sem uso: a recusa de atualização por raiz divergente não é prevista pela norma nem descrita por nenhuma exceção declarada do `updateAttributeValues`, campo sem uso no protocolo é código morto, e nenhum cliente depende do formato atual.
 
 ### Sprint 2b: ponte interna e integração
 
@@ -278,8 +281,6 @@ O CRC atual não é fonte da verdade. É uma peça antiga, mantida só porque es
 
 ### Sprint 10: save e restore (cláusulas 4.16 a 4.32)
 
-- Árvore de Merkle (TM-031): avaliar a verificação de integridade no save/restore como consumidora interna da árvore; medir o custo da árvore no caminho de atualização de atributos, com benchmark com e sem a árvore, e registrar os números.
-
 ### Sprint 11: SDK C++
 
 - Mesmo meio-termo do Java: headers oficiais sem modificação, tipos de apoio do lado C++ do FedProClient (API `HLA_1516-2010`), fachada e callbacks do Valhalla. Teste de superfície contra os headers oficiais, incluindo teste negativo de compilação (criar handle a partir de inteiro não compila).
@@ -287,7 +288,6 @@ O CRC atual não é fonte da verdade. É uma peça antiga, mantida só porque es
 ### Sprint 12: limpeza do CRC e documentação
 
 - Remover ou internalizar tudo da seção "Sobrando no CRC" da matriz, conforme R4, R7 e A4.
-- Árvore de Merkle (TM-031): com os números da Sprint 10, removê-la se não houver consumidor concreto, ou mantê-la só como mecanismo interno do CRC, com o uso documentado. Candidatos a consumidor: integridade no save/restore (Sprint 10) e retomada de sessão (fase HLA-4).
 - Gateway Web em JSON (R7): remover o acesso de federados (`pkg/crc/web_dispatchers.go`, `web_dispatch_object_time.go`, e as partes de `web_session.go` e `web_gateway.go` que atendem federados), junto com os testes que dependem dele (`test/integration/web_gateway_test.go`, com registro no `TECHNICAL-MEMORY.md`, seção 3 do plano); manter o painel só para operação. O painel é somente leitura: não aceita nenhum comando que altere a federação. Acrescentar testes que cubram o painel e que provem que ele não age como federado, substituindo a cobertura do `web_gateway_test.go` removido.
 - Reescrever `README.md`, `TECHNICAL-MEMORY.md` e um novo `BENCHMARK.md` com números medidos na arquitetura nova.
 - Corrigir o cabeçalho 'HLA-4 RTI' de `scripts/test-all.*` junto com a revisão de documentação.
@@ -321,7 +321,6 @@ Depois da aceitação do HLA Evolved:
 - Nova API `hla.rti1516_2025`, com os tipos de apoio do `java/client` do FedProClient e fachada própria, sobre o mesmo LRC e CRC.
 - Serviços novos do HLA-4: interações dirigidas, listagem de membros da federação, `federateResigned`, chaves novas, autenticação (`Credentials`, `auth`), MIM de 2025.
 - Federate Protocol como dialeto adicional do CRC.
-- Retomada de sessão: candidata a consumidora da árvore de Merkle interna do CRC (TM-031).
 - Requer os arquivos oficiais da 1516.1-2025 (gratuitos, na página da norma na IEEE) e, idealmente, o texto normativo da 1516.1-2025.
 
 ## 10. Fontes de referência

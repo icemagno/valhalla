@@ -110,7 +110,7 @@ Serviços e callbacks da norma: 201 (150 + 51).
 | 6.7 | `releaseMultipleObjectInstanceName` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
 | 6.8 | `registerObjectInstance` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | registro com nome não reservado é aceito, em vez de `ObjectInstanceNameNotReserved` (`pkg/crc/models.go:352`); teste em quarentena `TestVAL4Pending_RegisterObjectInstance_NameNotReserved` (TM-026, destino Sprint 4) |
 | 6.9 | `discoverObjectInstance` † | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
-| 6.10 | `updateAttributeValues` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | variante com tempo (TSO) existe no motor; atributo não definido responde `AttributeNotOwned`, em vez de `AttributeNotDefined` (`pkg/crc/domain_service.go:228`); teste em quarentena `TestVAL4Pending_UpdateAttributeValues_AttributeNotDefined` (TM-026, destino Sprint 4) |
+| 6.10 | `updateAttributeValues` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | variante com tempo (TSO) existe no motor; atributo não definido responde `AttributeNotOwned`, em vez de `AttributeNotDefined` (`pkg/crc/domain_service.go:228`); teste em quarentena `TestVAL4Pending_UpdateAttributeValues_AttributeNotDefined` (TM-026, destino Sprint 4); pelo VAL4 direto (não pela API da norma), uma raiz Merkle não nula no cabeçalho que difere da calculada pelo CRC faz a atualização ser recusada com `RTIinternalError` ("hla crc: client-supplied merkle root does not match authoritative object state"); a 6.10 não prevê essa recusa; sai com a remoção do Merkle (R8, T2a.0a); sem teste em quarentena, porque o teste precisaria do campo do cabeçalho que a remoção apaga (6.6.3) (TM-042) |
 | 6.11 | `reflectAttributeValues` † | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ | verificar campos de `SupplementalReflectInfo` |
 | 6.12 | `sendInteraction` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | variante com tempo: verificar; parâmetro não definido é aceito, em vez de `InteractionParameterNotDefined` (`pkg/crc/domain_service.go:383`); teste em quarentena `TestVAL4Pending_SendInteraction_ParameterNotDefined` (TM-026, destino Sprint 4) |
 | 6.13 | `receiveInteraction` † | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ | verificar campos de `SupplementalReceiveInfo` |
@@ -300,7 +300,7 @@ Nada disto pode ser visível ao federado. Remover ou manter estritamente interno
 | :--- | :--- | :--- |
 | `NativeMsgSetMetricBounds` (coordenadas ECEF) | `pkg/common`, `pkg/crc` | Remover; o DDM passa a receber só regiões e extensões da norma |
 | `NativeMsgUpdateAttributesSpatial` (x, y, z por atualização) | `pkg/common`, `pkg/crc` | Remover; o Morton é derivado das regiões dentro do motor |
-| `NativeMsgGetMerkleProof` e raiz Merkle no cabeçalho das respostas VAL4 | `pkg/common`, `pkg/crc` | Remover na Sprint 2a (TM-031): nenhum serviço da norma usa provas de estado, e o comprovador vaza informação fora do modelo de assinatura e de DDM; a árvore fica só como mecanismo interno, com decisão na Sprint 12 (`audit3` 2.4: não confiar em raiz enviada pelo cliente) |
+| Árvore Merkle: `NativeMsgGetMerkleProof`, raiz no cabeçalho VAL4, recusa por raiz divergente, `FederationStateTree` e auditoria por objeto | `pkg/common`, `pkg/crc` | Remover inteira (R8, TM-042): tarefas T2a.0a e T2a.0b |
 | `NativeMsgHeartbeat` | `pkg/common`, `pkg/crc` | Só como mecanismo interno do protocolo |
 | Gateway Web em JSON e `web_dashboard.html` | `pkg/crc/web_*` | Decisão R7 do plano: remover o acesso de federados na Sprint 12; o painel fica só para operação e, a partir da Sprint 9, usa o MOM |
 | Protocolo VAL4 | `pkg/common`, `pkg/crc/native_*` | Decisão A1 do plano |

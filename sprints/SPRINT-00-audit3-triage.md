@@ -3,6 +3,8 @@
 > Fonte: `docs/audit3.md` (cópia sem modificação do commit `55bc12d`, auditoria de 27/11/2026 sobre a arquitetura anterior).
 > Verificação feita no código atual (commit `7e9e588`), com arquivo e linha. Data: 29/11/2026.
 > Os 35 testes citados como prova foram executados com `go test -race -count=1 -v` (saída no fim deste documento): 35 passaram, 0 falharam.
+>
+> **Nota (30/11/2026):** o achado 2.4 (raiz Merkle forjada pelo cliente) perde o objeto com a decisão R8 do `PLANO-HLA-EVOLVED.md` (TM-042): a raiz, a árvore e a recusa por raiz divergente saem do CRC e do VAL4 (T2a.0a e T2a.0b), e o `merkle_forgery_test.go` sai junto. O registro abaixo continua como estava.
 
 ## Classes
 

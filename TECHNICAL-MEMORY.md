@@ -963,3 +963,58 @@ Abaixo, só os marcos antigos que ainda descrevem o código atual do CRC. Cada u
     - **Causa:** `TestFederateLost_ResignAndResetTogether_ExactlyOneResign` (TM-040, já commitado) aceita, de propósito, dois desfechos: o servidor lê o resign e o envio da resposta falha (blocos cobertos), ou o RST descarta o pedido antes da leitura e o federado é tratado como perdido (blocos descobertos). Não vem desta tarefa: o teste já estava no lado de antes, onde não oscilou nas 8 medições.
     - **Plano:** teste determinístico do resign explícito cuja resposta falha, com a sessão sobre uma conexão já fechada (como na TM-039). Ele confere o resign feito uma vez, o contexto limpo e nenhum segundo resign no fim da conexão. Entra na T0.4.0.10.5a.2, que trata dos trechos que oscilam.
   - **`domain_service.go:74-76`:** continua na lista (item 1 da 5a.2). Oscilou nas medições de antes (5 de 8) e foi coberto nas 8 de depois; a causa já registrada não mudou.
+
+## TM-042 · 30/11/2026 · Decisão R8: Merkle fora do CRC e do VAL4 (substitui a TM-031)
+
+- **Decisão do desenvolvedor:** a árvore de estado e o comprovador saem do motor do CRC e do VAL4; o SSZ continua como codificação (R4). Esta entrada substitui a TM-031 inteira, que fica como está:
+  - a remoção vai além do comprovador (item 1 da TM-031) e da raiz nos pedidos (item 2);
+  - o item 3 da TM-031 (manter a árvore como mecanismo interno, avaliada nas Sprints 10 e 12) deixa de valer.
+- **Motivos:** a norma não usa Merkle; nenhum federado pode usar a prova; não há consumidor nomeado; a integridade e a autenticidade do transporte são papel do TLS, que o CRC ainda não tem (pendência A6, TM-043). Um eventual caso de auditoria ou VV&A será uma ferramenta à parte, em `scripts/tools`, que calcula o `hash_tree_root` do SSZ fora do caminho das mensagens e sem mudar o protocolo.
+- **Levantamento (só leitura, no commit `eaf478c`):**
+  - **Árvore e prova:** `pkg/common/merkle.go` (297 linhas: `FederationStateTree`, `ComputeObjectMerkleRoot`, `GenerateProof`, `VerifyMerkleProof`, `ErrObjectNotFoundInMerkleTree` e `ErrInvalidMerkleProof`); `pkg/crc/core/merkle_tree.go` (23 linhas, só reexporta).
+  - **Merkleização do SSZ:** `pkg/common/ssz.go:654-795` (`HashPair`, `Pack`, `NextPowerOfTwo`, `zeroHashes`, `Merkleize`, `MixInLength`, `HashTreeRootUint32`, `HashTreeRootByteList`). Só o `merkle.go` a usa no produto.
+  - **Cabeçalho VAL4:** `pkg/common/protocol.go:13` (56 bytes = 24 + 32 da raiz), `:106` (`FlagNativeMerkle`), `:122` (campo `MerkleRoot`), `:147-161` e `:178` (decodificação e codificação).
+  - **Comprovador:** `protocol.go:95-96` (tipos 140 e 141); `pkg/common/payloads_ownership_ddm_omt.go:618-710` (`GetMerkleProofPayload` e `MerkleProofResponsePayload`); `pkg/crc/native_dispatch_ddm_omt.go:459-510` (handler).
+  - **Raiz enviada pelo cliente:** `native_dispatch_object.go:128` e `native_dispatch_ddm_omt.go:187` repassam `hdr.MerkleRoot` a `UpdateAndRouteAttributes` (`domain_service.go:236`, `:269`), que chega a `models.go:393-424` e ao `ErrMerkleRootMismatch` (`pkg/crc/errors.go:14`).
+  - **Raiz nas respostas e notificações:** `native_dispatch_object.go:85-97` e `:139-150`; `native_dispatch_ddm_omt.go:198-209`; `domain_service.go:26`, `:42`, `:67`, `:273-276`, `:354`, `:373`; `native_session.go:85-99` e `:140-151`.
+  - **Estado no motor:** `models.go:28`, `:37`, `:83`, `:109-189` (`stateTree`; `merkleAuditEnabled`, ligado por padrão em `:143`), `:378`, `:466`, `:497`; `core/time_manager.go:70` (`TSOMessage.MerkleRoot`).
+  - **Outros caminhos:** `portico_session.go:257-258` ignora a raiz; `web_session.go:70-112` e `:274-289` põem `merkleRoot` no JSON mandado ao federado Web (gateway que sai pela R7).
+  - **Só comentários:** `pkg/common/handles.go:45`, `pkg/crc/portico/wire/header.go:196`, `pkg/crc/native_exceptions.go:277`.
+  - **Testes:**
+    - `pkg/crc/core/merkle_tree_test.go` (214 linhas) e `pkg/crc/merkle_forgery_test.go` (75 linhas, prova do `audit3` 2.4);
+    - `pkg/common/ssz_test.go:331` em diante e `ssz_adversarial_test.go:35-52`;
+    - `payloads_test.go:542-575` e `protocol_test.go:10-33`;
+    - `models_test.go:15` e `:89-120`; `concurrency_race_test.go:49` e `:95-108`;
+    - `native_exceptions_clause9_10_test.go:167-170` e `native_exceptions_test.go:149`;
+    - `domain_service_test.go:21-36` e `:190`.
+- **Alcance do `ErrMerkleRootMismatch`:**
+  - **Pela API da norma:** não chega ao federado, porque nenhum método tem parâmetro de raiz.
+  - **Pelo VAL4 direto:** chega. Um `UpdateAttributes` (42) ou `UpdateAttributesSpatial` (105) com raiz não nula no cabeçalho, diferente da calculada pelo CRC, recebe `RTIinternalError` com o texto de diagnóstico "hla crc: client-supplied merkle root does not match authoritative object state". A auditoria vem ligada por padrão. Isso vem da leitura do código e do teste unitário do mapeamento (`native_exceptions_test.go:149`); não foi rodado de ponta a ponta.
+  - **Pelo Portico e pelo Web:** não chega, porque os dois passam a raiz zerada (`portico_dispatch_object.go:344`, `web_dispatch_object_time.go:62` e `:99`).
+  - **Registro:** divergência na observação da linha 6.10 da matriz, sem teste em quarentena, por decisão do desenvolvedor. O teste precisaria do campo do cabeçalho que a remoção apaga, e teria de ser reescrito na tarefa que corrige, o que fere a 6.6.3.
+- **Execução e tamanho:** duas tarefas na Sprint 2a, antes da T2a.1, porque o total (cerca de 765 linhas de produção removidas) passa do limite da 6.1.
+  - **T2a.0a, comprovador e protocolo:** cerca de 300 linhas de produção removidas e 30 alteradas; cerca de 150 linhas de teste removidas e 40 novas (vetor fixo do cabeçalho de 24 bytes; tipos 140 e 141 respondidos como desconhecidos).
+  - **T2a.0b, árvore, auditoria e merkleização do SSZ:** cerca de 465 linhas de produção e 390 de teste removidas.
+  - **Testes de coisa removida:** saem junto, com registro (seção 3 do plano).
+- **Documentos alterados (textos aprovados pelo desenvolvedor):**
+  - **Plano:** R8 na tabela "Resolvidas"; T2a.0a e T2a.0b no lugar do item do comprovador na Sprint 2a; o motor sem Merkle nas linhas do ponto de partida, da regra 2 e do diagrama da seção 4; saíram os itens da árvore nas Sprints 10 e 12 e na seção 9. A linha do ponto de partida (seção 1) descreve o estado de 29/11/2026, quando a árvore existia; por isso ela continua citando a árvore, com "(sai pela R8)".
+  - **Matriz:** a linha "Sobrando no CRC" do Merkle e a observação da 6.10.
+  - **`SPRINT-00.md`:** `core/merkle_tree.go` saiu da lista da T0.4.0.10.5b.
+  - **`SPRINT-00-audit3-triage.md`:** uma nota apontando para a R8, sem reescrever o registro do achado 2.4.
+- **Fora do repositório deste trabalho:** o `README.md` é do desenvolvedor e não foi alterado. Ficaram desatualizadas as linhas 66, 97 e 114, que citam a árvore Merkle.
+
+## TM-043 · 30/11/2026 · Pendência A6: segurança do transporte
+
+- **Registro (decisão do desenvolvedor):** pendência A6 na seção 5 do plano, com o texto do desenvolvedor:
+  - **Situação:** hoje o VAL4 e o Portico são TCP sem criptografia nem autenticação.
+  - **Proposta inicial do desenvolvedor:** KEM pós-quântico.
+  - **Direção a avaliar:** TLS 1.3 no VAL4, que no Go (a partir da 1.24) já negocia ML-KEM híbrido (X25519MLKEM768) por padrão, com autenticação por certificado, possivelmente mTLS. Não fazer handshake criptográfico próprio. O TLS 1.3 com mTLS também é o transporte seguro previsto no Federate Protocol do HLA 4, então a mesma pilha serve depois.
+  - **Caminho Portico:** não é afetado. O LRC do Portico não negocia TLS com o CRC, e a proteção ali é de implantação (túnel, VPN, rede isolada), com o gateway Portico restrito a redes confiáveis.
+  - **Prazo:** decidir antes da T2a.1, porque a decisão afeta o handshake do VAL4 e o LRC deve nascer com ela.
+- **Não vai para a matriz:** a IEEE 1516-2010 não exige criptografia.
+- **Estado atual, verificado:**
+  - **TLS:** não há `crypto/tls` nem menção a TLS em `cmd/` e `pkg/`.
+  - **Versão do Go:** o projeto usa Go 1.25.4 (`go.mod`: `go 1.25.4`; `go version`: `go1.25.4 windows/amd64`), acima da 1.24 citada.
+  - **Bit reservado de PQC:** o cabeçalho VAL4 tem o bit `FlagNativePQC` (0x04), descrito como "Reserved for future PQC (ML-KEM / Kyber) wire handshake [Roadmap]" (`pkg/common/protocol.go:107`). O CRC recusa qualquer mensagem com esse bit com `RTIinternalError` e o texto "post-quantum cryptography (PQC) framing is not supported in this version; see Roadmap" (`pkg/crc/native_handler.go`, decisão I-2). `TestServer_NativeRejectPQCFlag` (`pkg/crc/server_test.go:410`) fixa essa recusa.
+  - **Origem do bit:** é resto do roteiro pós-quântico da arquitetura antiga (TM-001: "roteiro de criptografia pós-quântica, removido"). Nenhuma criptografia existe hoje. A decisão da A6 deve dizer o destino do bit e do teste; com TLS, o bit fica sem uso.
+- **`cert/`:** não é pasta de certificados. É o conjunto de federados Java de aceitação da arquitetura antiga (cenário NavalAirDefense: `AircraftFederate.java`, `MissileFederate.java`, `ShipFederate.java`, `TacticalBaseFederate.java`, o FOM `NavalAirDefense.xml` e `NOTA.txt`), que saiu do projeto na migração (TM-027). Há cópia em `../hla-rti-docs/cert`, e o original está no `valhalla-legacy`. Os pontos que a `NOTA.txt` lista (herança profunda, atributos `NoTransfer`, DDM por atributo) são os mesmos dos federados de aceitação da Sprint 13.
