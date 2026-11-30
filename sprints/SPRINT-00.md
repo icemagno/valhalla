@@ -430,4 +430,5 @@ Nenhuma. Q1 a Q4 respondidas (tabela de decisões no topo).
 | T0.4.0.8 | aprovada (TM-032); `sendNativeError` removida (condição do portão cumprida) |
 | T0.4.0.9 | aprovada (TM-033); commits `5281333` e `f4783b1` |
 | T0.4.0.10.1 | aprovada (TM-034) |
-| T0.4.0.10.2 | concluída (TM-035); aguarda aprovação |
+| T0.4.0.10.2 | aprovada (TM-035) |
+| T0.4.0.10.3 | concluída (TM-036); aguarda aprovação |

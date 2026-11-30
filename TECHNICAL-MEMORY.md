@@ -737,3 +737,21 @@ Abaixo, só os marcos antigos que ainda descrevem o código atual do CRC. Cada u
   - **Suítes:** `scripts\test-all.bat` e `bash scripts/test-all.sh` com código 0, sem nenhuma linha FAIL e sem data race na saída completa; `scripts\test-conformance-pending.bat` com código 0, 16 testes falhando como esperado e 0 violações.
   - **Cobertura (três medições antes, num `git worktree` do HEAD, e três depois):** `scripts/tools/exccodes` 93/109 e `pkg/common` 881/1363 nas seis medições de cada um, sem variação. A tradução não muda instruções. Nenhum código de produção de `pkg/crc` mudou (item 10 da 6.3).
 - **Tamanho:** 222 linhas inseridas e 214 removidas em 9 arquivos.
+
+## TM-036 · 30/11/2026 · T0.4.0.10.3 · `pkg/common`, `pkg/metamodel` e `test/` em inglês
+
+- **Medição antes de começar:** cerca de 140 linhas apontadas no escopo, parte delas falsos positivos (nomes de pacote como `os`, caminhos `github.com` e o nome próprio do autor no cabeçalho de alguns arquivos, que não se traduz). Abaixo de 500, sem divisão.
+- **O que foi feito (só tradução, sem mudança de lógica nem de asserções):**
+  - **`pkg/common/hla_exceptions.go`:** os comentários das funções escritas à mão da tabela de exceções.
+  - **`pkg/common/hla_exceptions_test.go` e `pkg/common/payloads_error_test.go`:** comentários, mensagens de falha e nomes de subtestes (`empty`, `offset 5 inside the header`, `offset 7 past the end`).
+  - **`pkg/metamodel/xml_parser_test.go`:** comentários e mensagens dos dois testes que ainda estavam em português (colisão de nomes em ramos distintos e fusão de FOM de extensão).
+  - **`test/resources_test.go`:** comentários e mensagens.
+  - **`test/integration/live_portico_test.go`:** comentários e mensagens de log e de falha do teste ao vivo, por exemplo `>>> HANDSHAKE SUCCEEDED` no lugar de `>>> HANDSHAKE BEM-SUCEDIDO!`. O teste ao vivo não foi rodado de novo, porque só mudou texto de log; ele compila no `go vet` e no `go build` da suíte, e roda nos portões das Sprints 4 e 13.
+- **Fora do escopo, sem mudança:** o código de produção de `pkg/common` e de `pkg/metamodel` já estava em inglês, fora dos comentários de `hla_exceptions.go`. O `assets/logo.svg` fica com os comentários em português, por decisão do desenvolvedor, e entra como exceção explícita na T0.4.0.10.6.
+- **Cláusulas usadas:** nenhuma (tradução).
+- **Decisões pela regra 2:** nenhuma.
+- **Interpretações:** nenhuma.
+- **Evidência (veredito pelo código de saída e pela saída completa):**
+  - **Suítes:** `scripts\test-all.bat` e `bash scripts/test-all.sh` com código 0, sem nenhuma linha FAIL e sem data race na saída completa; `scripts\test-conformance-pending.bat` com código 0, 16 testes falhando como esperado e 0 violações.
+  - **Cobertura (três medições antes, num `git worktree` do HEAD, e três depois):** `pkg/common` 881/1363 e `pkg/metamodel` 55/77 nas seis medições de cada um, sem variação; a tradução não muda instruções.
+- **Tamanho:** 136 linhas inseridas e 135 removidas em 6 arquivos.

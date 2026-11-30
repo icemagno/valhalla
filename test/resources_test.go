@@ -11,7 +11,7 @@ import (
 	"github.com/icemagno/valhalla/pkg/metamodel"
 )
 
-// MinimalObjectModel valida a raiz dos arquivos FOM segundo IEEE 1516-2010
+// MinimalObjectModel checks the root of the FOM files according to IEEE 1516-2010
 type MinimalObjectModel struct {
 	XMLName xml.Name `xml:"objectModel"`
 	ModelID struct {
@@ -46,36 +46,36 @@ func TestSprint0_RPR_FOM_Files_Integrity(t *testing.T) {
 			path := filepath.Join(resourcesDir, module)
 			data, err := os.ReadFile(path)
 			if err != nil {
-				t.Fatalf("falha ao abrir modulo RPR-FOM obrigatorio %s: %v", module, err)
+				t.Fatalf("failed to open the mandatory RPR-FOM module %s: %v", module, err)
 			}
 
 			if len(data) == 0 {
-				t.Fatalf("o modulo %s esta vazio", module)
+				t.Fatalf("module %s is empty", module)
 			}
 
 			var fom MinimalObjectModel
 			if err := xml.Unmarshal(data, &fom); err != nil {
-				t.Fatalf("falha ao decodificar XML do modulo %s: %v", module, err)
+				t.Fatalf("failed to decode the XML of module %s: %v", module, err)
 			}
 
 			if fom.XMLName.Local != "objectModel" {
-				t.Errorf("modulo %s: esperava tag raiz <objectModel>, obteve <%s>", module, fom.XMLName.Local)
+				t.Errorf("module %s: want root tag <objectModel>, got <%s>", module, fom.XMLName.Local)
 			}
 
-			t.Logf("Modulo validado: %s [Nome: %s, Versao: %s, Tamanho: %d bytes]",
+			t.Logf("Module checked: %s [Name: %s, Version: %s, Size: %d bytes]",
 				module, fom.ModelID.Name, fom.ModelID.Version, len(data))
 		})
 	}
 }
 
-// TestResources_RPR_FOM_FullMetamodelIngestion realiza a ingestão completa ponta-a-ponta
-// dos 14 módulos oficiais do RPR-FOM v2.0 (SISO-STD-001-2015) no OMTRegistry canônico do Valhalla,
-// comprovando compilação do metamodelo, herança O(1) com Euler Tour, resolução de atributos e
-// criação de federação com múltiplos módulos de FOM via FederationManager.
+// TestResources_RPR_FOM_FullMetamodelIngestion ingests, end to end, the 14 official modules of the
+// RPR-FOM v2.0 (SISO-STD-001-2015) into the canonical Valhalla OMTRegistry, checking the metamodel
+// build, O(1) inheritance with the Euler Tour, attribute resolution and the creation of a federation
+// with several FOM modules through FederationManager.
 func TestResources_RPR_FOM_FullMetamodelIngestion(t *testing.T) {
 	resourcesDir := filepath.Join("resources", "rpr-fom-v2.0")
 
-	// Ordem de carregamento dos 14 módulos do RPR-FOM v2.0
+	// Load order of the 14 RPR-FOM v2.0 modules
 	rprModules := []string{
 		"RPR-Foundation_v2.0.xml",
 		"RPR-Enumerations_v2.0.xml",
@@ -93,38 +93,38 @@ func TestResources_RPR_FOM_FullMetamodelIngestion(t *testing.T) {
 		"RPR-Warfare_v2.0.xml",
 	}
 
-	// 1. Ingestão direta no OMTRegistry
+	// 1. Direct ingestion into the OMTRegistry
 	omt := core.NewOMTRegistry()
 	for _, modName := range rprModules {
 		path := filepath.Join(resourcesDir, modName)
 		if err := metamodel.ParseFOMFile(omt, path); err != nil {
-			t.Fatalf("falha ao ingerir modulo RPR-FOM %s: %v", modName, err)
+			t.Fatalf("failed to ingest RPR-FOM module %s: %v", modName, err)
 		}
 	}
 
-	// 2. Validação estrutural de classes e herança Euler Tour entre módulos
+	// 2. Structural check of classes and Euler Tour inheritance across modules
 	// Aircraft -> Platform -> PhysicalEntity -> BaseEntity -> HLAobjectRoot
 	aircraft, ok := omt.GetObjectClassByName("Aircraft")
 	if !ok {
-		t.Fatal("classe 'Aircraft' não encontrada no OMTRegistry após ingestão dos 14 módulos")
+		t.Fatal("class 'Aircraft' not found in the OMTRegistry after ingesting the 14 modules")
 	}
 	baseEntity, ok := omt.GetObjectClassByName("BaseEntity")
 	if !ok {
-		t.Fatal("classe 'BaseEntity' não encontrada no OMTRegistry")
+		t.Fatal("class 'BaseEntity' not found in the OMTRegistry")
 	}
 	root, ok := omt.GetObjectClassByName("HLAobjectRoot")
 	if !ok {
-		t.Fatal("classe 'HLAobjectRoot' não encontrada no OMTRegistry")
+		t.Fatal("class 'HLAobjectRoot' not found in the OMTRegistry")
 	}
 
 	if !omt.IsSubclassOfObject(aircraft.Handle, baseEntity.Handle) {
-		t.Fatalf("Aircraft (%d) deveria ser subclasse de BaseEntity (%d)", aircraft.Handle, baseEntity.Handle)
+		t.Fatalf("Aircraft (%d) should be a subclass of BaseEntity (%d)", aircraft.Handle, baseEntity.Handle)
 	}
 	if !omt.IsSubclassOfObject(aircraft.Handle, root.Handle) {
-		t.Fatalf("Aircraft (%d) deveria ser subclasse de HLAobjectRoot (%d)", aircraft.Handle, root.Handle)
+		t.Fatalf("Aircraft (%d) should be a subclass of HLAobjectRoot (%d)", aircraft.Handle, root.Handle)
 	}
 
-	// 3. Validação de classes agregadas e de domínio
+	// 3. Check of aggregate and domain classes
 	domainClasses := []string{
 		"AggregateEntity",           // RPR-Aggregate
 		"RadioTransmitter",          // RPR-Communication
@@ -138,15 +138,15 @@ func TestResources_RPR_FOM_FullMetamodelIngestion(t *testing.T) {
 	for _, clsName := range domainClasses {
 		cls, exists := omt.GetObjectClassByName(clsName)
 		if !exists {
-			t.Errorf("classe de domínio '%s' esperada no metamodelo completo", clsName)
+			t.Errorf("domain class '%s' expected in the full metamodel", clsName)
 		} else {
 			if !omt.IsSubclassOfObject(cls.Handle, root.Handle) {
-				t.Errorf("classe '%s' não descende de HLAobjectRoot", clsName)
+				t.Errorf("class '%s' does not descend from HLAobjectRoot", clsName)
 			}
 		}
 	}
 
-	// 4. Validação de interações de domínio e herança Euler Tour
+	// 4. Check of domain interactions and Euler Tour inheritance
 	domainInteractions := []string{
 		"WeaponFire",         // RPR-Warfare
 		"MunitionDetonation", // RPR-Warfare
@@ -158,20 +158,20 @@ func TestResources_RPR_FOM_FullMetamodelIngestion(t *testing.T) {
 	}
 	interRoot, ok := omt.GetInteractionClassByName("HLAinteractionRoot")
 	if !ok {
-		t.Fatal("HLAinteractionRoot não encontrado no OMTRegistry")
+		t.Fatal("HLAinteractionRoot not found in the OMTRegistry")
 	}
 	for _, interName := range domainInteractions {
 		inter, exists := omt.GetInteractionClassByName(interName)
 		if !exists {
-			t.Errorf("interação de domínio '%s' esperada no metamodelo completo", interName)
+			t.Errorf("domain interaction '%s' expected in the full metamodel", interName)
 		} else {
 			if !omt.IsSubclassOfInteraction(inter.Handle, interRoot.Handle) {
-				t.Errorf("interação '%s' não descende de HLAinteractionRoot", interName)
+				t.Errorf("interaction '%s' does not descend from HLAinteractionRoot", interName)
 			}
 		}
 	}
 
-	// 5. Ingestão via FederationManager com todos os 14 módulos
+	// 5. Ingestion through FederationManager with all 14 modules
 	prevFOMDir := crc.CanonicalFOMDir
 	crc.CanonicalFOMDir = "resources"
 	defer func() { crc.CanonicalFOMDir = prevFOMDir }()
@@ -184,18 +184,18 @@ func TestResources_RPR_FOM_FullMetamodelIngestion(t *testing.T) {
 
 	fed, err := fedMgr.CreateFederationWithFOMs("RPR_Tactical_Simulation", modulePaths)
 	if err != nil {
-		t.Fatalf("falha ao criar federação via FederationManager com os 14 módulos RPR-FOM: %v", err)
+		t.Fatalf("failed to create a federation through FederationManager with the 14 RPR-FOM modules: %v", err)
 	}
 
 	fedAircraft, exists := fed.OMT().GetObjectClassByName("Aircraft")
 	if !exists {
-		t.Fatal("classe 'Aircraft' não encontrada na federação criada com os 14 módulos")
+		t.Fatal("class 'Aircraft' not found in the federation created with the 14 modules")
 	}
 	fedWeaponFire, exists := fed.OMT().GetInteractionClassByName("WeaponFire")
 	if !exists {
-		t.Fatal("interação 'WeaponFire' não encontrada na federação criada com os 14 módulos")
+		t.Fatal("interaction 'WeaponFire' not found in the federation created with the 14 modules")
 	}
 
-	t.Logf("Federação RPR completa instanciada com sucesso: %s (Handle Aircraft=%d, Handle WeaponFire=%d)",
+	t.Logf("Full RPR federation created: %s (Aircraft handle=%d, WeaponFire handle=%d)",
 		fed.Name, fedAircraft.Handle, fedWeaponFire.Handle)
 }

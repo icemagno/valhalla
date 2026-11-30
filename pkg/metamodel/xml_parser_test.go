@@ -267,49 +267,49 @@ func TestXMLParser_ClassNamingCollision_MultiBranch(t *testing.T) {
 
 	omt := core.NewOMTRegistry()
 	if err := metamodel.ParseFOMXML(omt, xmlData); err != nil {
-		t.Fatalf("falha ao realizar parsing de XML com nomes colidentes em ramos distintos: %v", err)
+		t.Fatalf("failed to parse XML with colliding names in distinct branches: %v", err)
 	}
 
-	// 1. Obter classes por FQCN
+	// 1. Get classes by FQCN
 	platformSensor, ok := omt.GetObjectClassByName("HLAobjectRoot.Platform.Sensor")
 	if !ok {
-		t.Fatalf("classe HLAobjectRoot.Platform.Sensor não encontrada")
+		t.Fatalf("class HLAobjectRoot.Platform.Sensor not found")
 	}
 	envSensor, ok := omt.GetObjectClassByName("HLAobjectRoot.Environment.Sensor")
 	if !ok {
-		t.Fatalf("classe HLAobjectRoot.Environment.Sensor não encontrada")
+		t.Fatalf("class HLAobjectRoot.Environment.Sensor not found")
 	}
 
 	if platformSensor.Handle == envSensor.Handle {
-		t.Fatalf("Platform.Sensor e Environment.Sensor não podem compartilhar o mesmo handle (%d)", platformSensor.Handle)
+		t.Fatalf("Platform.Sensor and Environment.Sensor cannot share the same handle (%d)", platformSensor.Handle)
 	}
 
-	// 2. Atributos devem ser isolados em suas respectivas classes
+	// 2. Attributes must be isolated in their own classes
 	if _, err := omt.ResolveAttributeByName(platformSensor.Handle, "SensorRange"); err != nil {
-		t.Fatalf("SensorRange deve existir em Platform.Sensor: %v", err)
+		t.Fatalf("SensorRange must exist in Platform.Sensor: %v", err)
 	}
 	if _, err := omt.ResolveAttributeByName(platformSensor.Handle, "AmbientTemp"); err == nil {
-		t.Fatalf("AmbientTemp NÃO deve existir em Platform.Sensor")
+		t.Fatalf("AmbientTemp must NOT exist in Platform.Sensor")
 	}
 	if _, err := omt.ResolveAttributeByName(envSensor.Handle, "AmbientTemp"); err != nil {
-		t.Fatalf("AmbientTemp deve existir em Environment.Sensor: %v", err)
+		t.Fatalf("AmbientTemp must exist in Environment.Sensor: %v", err)
 	}
 	if _, err := omt.ResolveAttributeByName(envSensor.Handle, "SensorRange"); err == nil {
-		t.Fatalf("SensorRange NÃO deve existir em Environment.Sensor")
+		t.Fatalf("SensorRange must NOT exist in Environment.Sensor")
 	}
 
-	// 3. Interações por FQCN
+	// 3. Interactions by FQCN
 	radarScan, ok := omt.GetInteractionClassByName("HLAinteractionRoot.Radar.Scan")
 	if !ok {
-		t.Fatalf("interação HLAinteractionRoot.Radar.Scan não encontrada")
+		t.Fatalf("interaction HLAinteractionRoot.Radar.Scan not found")
 	}
 	sonarScan, ok := omt.GetInteractionClassByName("HLAinteractionRoot.Sonar.Scan")
 	if !ok {
-		t.Fatalf("interação HLAinteractionRoot.Sonar.Scan não encontrada")
+		t.Fatalf("interaction HLAinteractionRoot.Sonar.Scan not found")
 	}
 
 	if radarScan.Handle == sonarScan.Handle {
-		t.Fatalf("Radar.Scan e Sonar.Scan não podem compartilhar o mesmo handle (%d)", radarScan.Handle)
+		t.Fatalf("Radar.Scan and Sonar.Scan cannot share the same handle (%d)", radarScan.Handle)
 	}
 }
 
@@ -354,21 +354,21 @@ func TestXMLParser_ExtensionFOM_TargetedClassMerge(t *testing.T) {
 
 	omt := core.NewOMTRegistry()
 	if err := metamodel.ParseFOMXML(omt, baseXML); err != nil {
-		t.Fatalf("falha ao ingerir base XML: %v", err)
+		t.Fatalf("failed to ingest the base XML: %v", err)
 	}
 	if err := metamodel.ParseFOMXML(omt, extXML); err != nil {
-		t.Fatalf("falha ao ingerir extension XML: %v", err)
+		t.Fatalf("failed to ingest the extension XML: %v", err)
 	}
 
 	sensor, ok := omt.GetObjectClassByName("Platform.Sensor")
 	if !ok {
-		t.Fatalf("Platform.Sensor não encontrado")
+		t.Fatalf("Platform.Sensor not found")
 	}
 
 	if _, err := omt.ResolveAttributeByName(sensor.Handle, "BaseSensitivity"); err != nil {
-		t.Fatalf("BaseSensitivity deve existir em Platform.Sensor: %v", err)
+		t.Fatalf("BaseSensitivity must exist in Platform.Sensor: %v", err)
 	}
 	if _, err := omt.ResolveAttributeByName(sensor.Handle, "ExtendedFrequency"); err != nil {
-		t.Fatalf("ExtendedFrequency deve ser mesclado em Platform.Sensor: %v", err)
+		t.Fatalf("ExtendedFrequency must be merged into Platform.Sensor: %v", err)
 	}
 }

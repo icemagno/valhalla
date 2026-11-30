@@ -21,27 +21,27 @@ func TestIntegration_LivePortico_HandshakeAndProbe(t *testing.T) {
 		t.Skip("Skipping live Portico test (set PORTICO_LIVE_TEST=true and VALHALLA_LIVE_PORTICO_ADDR=host:port to run)")
 	}
 
-	t.Logf("Iniciando conexao ao vivo contra o executivo Portico no Arcanjo: %s", endpoint)
+	t.Logf("Starting the live connection to the Portico executive: %s", endpoint)
 
 	client := transport.NewTCPClient(endpoint)
 	err := client.Connect(3 * time.Second)
 	if err != nil {
-		t.Fatalf("falha ao conectar e executar handshake com Portico real em %s: %v", endpoint, err)
+		t.Fatalf("failed to connect and handshake with the real Portico at %s: %v", endpoint, err)
 	}
 	defer client.Close()
 
 	if !client.IsConnected() {
-		t.Fatal("esperava que o cliente estivesse conectado")
+		t.Fatal("expected the client to be connected")
 	}
 
 	welcome := client.WelcomeMessage()
-	t.Logf(">>> HANDSHAKE BEM-SUCEDIDO! Resposta oficial do Portico: [%s]", welcome)
+	t.Logf(">>> HANDSHAKE SUCCEEDED. Portico answer: [%s]", welcome)
 
 	if !strings.Contains(welcome, "Portico") {
-		t.Errorf("mensagem de boas-vindas inesperada: %s", welcome)
+		t.Errorf("unexpected welcome message: %s", welcome)
 	}
 
-	// 1. Enviar JoinFederation usando o motor serializador JOS generico com nome dinamico unico
+	// 1. Send JoinFederation with the generic JOS serializer and a unique dynamic name
 	fedName := "ExampleFederation"
 	nodeName := fmt.Sprintf("Valhalla_%d", time.Now().UnixNano()%1000000)
 	fedType := "ExampleFederateType"
@@ -49,43 +49,43 @@ func TestIntegration_LivePortico_HandshakeAndProbe(t *testing.T) {
 	joinObj := wire.NewJoinFederationObject(fedName, nodeName, fedType)
 	joinPayload, err := wire.SerializePorticoControlMessage(joinObj)
 	if err != nil {
-		t.Fatalf("falha ao serializar JoinFederation com motor generico: %v", err)
+		t.Fatalf("failed to serialize JoinFederation with the generic serializer: %v", err)
 	}
 
 	joinHdr := wire.NewControlRequest(wire.MsgJoinFederation, 1, 0, 0, uint32(len(joinPayload)))
 
-	t.Logf("Enviando JoinFederation generico na %s como %s (payload %d bytes)...", fedName, nodeName, len(joinPayload))
+	t.Logf("Sending a generic JoinFederation to %s as %s (payload %d bytes)...", fedName, nodeName, len(joinPayload))
 	if err := client.SendPacket(joinHdr, joinPayload); err != nil {
-		t.Fatalf("falha ao enviar JoinFederation: %v", err)
+		t.Fatalf("failed to send JoinFederation: %v", err)
 	}
 
-	// Aguardar resposta oficial de ingresso (WelcomePack) do Portico
+	// Wait for the Portico join answer (WelcomePack)
 	joinRespHdr, joinRespPayload, err := client.ReadPacketTimeout(3 * time.Second)
 	if err != nil {
-		t.Fatalf("falha ao receber resposta de JoinFederation do Portico: %v", err)
+		t.Fatalf("failed to receive the Portico JoinFederation answer: %v", err)
 	}
 
-	t.Logf(">>> RESPOSTA RECEBIDA DO PORTICO PARA JoinFederation:")
-	t.Logf("    Tipo Mensagem : %s", joinRespHdr.MessageType)
-	t.Logf("    Tipo Chamada  : %s", joinRespHdr.CallType)
+	t.Logf(">>> PORTICO ANSWER TO JoinFederation:")
+	t.Logf("    Message type  : %s", joinRespHdr.MessageType)
+	t.Logf("    Call type     : %s", joinRespHdr.CallType)
 	t.Logf("    Request ID    : %d", joinRespHdr.RequestId)
 	t.Logf("    Source Handle : %d", joinRespHdr.SourceHandle)
 	t.Logf("    Target Handle : %d", joinRespHdr.TargetHandle)
-	t.Logf("    Tamanho Pacote: %d bytes (WelcomePack oficial)", len(joinRespPayload))
+	t.Logf("    Packet size   : %d bytes (WelcomePack)", len(joinRespPayload))
 	if len(joinRespPayload) > 64 {
-		t.Logf("    Hex Inicial   : %X", joinRespPayload[:64])
+		t.Logf("    Leading hex   : %X", joinRespPayload[:64])
 	}
 
 	if joinRespHdr.CallType != wire.CallTypeControlResponseOK {
-		t.Fatalf("CRTI retornou erro na resposta: %s", joinRespHdr.CallType)
+		t.Fatalf("the RTI answered with an error: %s", joinRespHdr.CallType)
 	}
 
-	t.Logf("Federado %s ingressou com sucesso (WelcomePack recebido, TargetHandle %d)!", nodeName, joinRespHdr.TargetHandle)
+	t.Logf("Federate %s joined (WelcomePack received, TargetHandle %d)", nodeName, joinRespHdr.TargetHandle)
 
-	// Inspecionar o objeto deserializado do WelcomePack
+	// Inspect the deserialized WelcomePack object
 	wpObj, wpErr := wire.DeserializePorticoControlMessage(joinRespPayload)
 	if wpErr != nil {
-		t.Fatalf("falha ao deserializar WelcomePack: %v", wpErr)
+		t.Fatalf("failed to deserialize the WelcomePack: %v", wpErr)
 	}
 	t.Logf("WelcomePack Class: %s (Flags: 0x%02X)", wpObj.Class.Name, wpObj.Class.Flags)
 	if idxWP := bytes.Index(joinRespPayload, []byte("WelcomePack")); idxWP != -1 {
@@ -98,56 +98,56 @@ func TestIntegration_LivePortico_HandshakeAndProbe(t *testing.T) {
 
 	wpInfo, err := wire.ParseWelcomePack(joinRespPayload)
 	if err != nil {
-		t.Fatalf("falha ao analisar WelcomePack: %v", err)
+		t.Fatalf("failed to parse the WelcomePack: %v", err)
 	}
-	t.Logf("Federado %s ingressado com sucesso absoluto! FedHandle=%d, FederateHandle=%d (%s)",
+	t.Logf("Federate %s joined: FedHandle=%d, FederateHandle=%d (%s)",
 		wpInfo.FederateName, wpInfo.FederationHandle, wpInfo.FederateHandle, wpInfo.FederateType)
 
-	// 2. Anunciar que alcançou o ponto de sincronização ReadyToRun com o handle REAL
+	// 2. Announce that the ReadyToRun synchronization point was achieved, with the REAL handle
 	syncObj := wire.NewSyncPointAchievedObject("ReadyToRun", wpInfo.FederateHandle)
 	syncObj.Set("targetFederation", wpInfo.FederationHandle)
 	syncObj.Set("sourceFederate", wpInfo.FederateHandle)
 
 	syncPayload, err := wire.SerializePorticoControlMessage(syncObj)
 	if err != nil {
-		t.Fatalf("falha ao serializar SyncPointAchieved: %v", err)
+		t.Fatalf("failed to serialize SyncPointAchieved: %v", err)
 	}
 
 	syncHdr := wire.NewControlRequest(wire.MsgAchieveSyncPoint, 2, uint16(wpInfo.FederateHandle), 0, uint32(len(syncPayload)))
 	syncHdr.SourceHandle = uint16(wpInfo.FederateHandle)
 	if err := client.SendPacket(syncHdr, syncPayload); err != nil {
-		t.Fatalf("falha ao enviar SyncPointAchieved: %v", err)
+		t.Fatalf("failed to send SyncPointAchieved: %v", err)
 	}
-	t.Logf("SyncPointAchieved ('ReadyToRun') enviado com sucesso pelo federado %s (Handle %d).", nodeName, wpInfo.FederateHandle)
+	t.Logf("SyncPointAchieved ('ReadyToRun') sent by federate %s (Handle %d).", nodeName, wpInfo.FederateHandle)
 
-	// Aguardar e processar a resposta oficial de SyncPointAchieved do CRTI
+	// Wait for and process the RTI answer to SyncPointAchieved
 	syncRespHdr, syncRespPayload, err := client.ReadPacketTimeout(3 * time.Second)
 	if err != nil {
-		t.Fatalf("falha aguardando resposta de SyncPointAchieved: %v", err)
+		t.Fatalf("failed waiting for the SyncPointAchieved answer: %v", err)
 	}
-	t.Logf(">>> RESPOSTA RECEBIDA DO PORTICO PARA SyncPointAchieved: %s / %s (req=%d, %d bytes)",
+	t.Logf(">>> PORTICO ANSWER TO SyncPointAchieved: %s / %s (req=%d, %d bytes)",
 		syncRespHdr.MessageType, syncRespHdr.CallType, syncRespHdr.RequestId, len(syncRespPayload))
 
-	// 3. Enviar ResignFederation canônico para saida graciosa e liberar o federado no CRTI
+	// 3. Send a canonical ResignFederation for a graceful exit, releasing the federate in the RTI
 	resignObj := wire.NewResignFederationObject(fedName, nodeName, "ieee1516e", "NO_ACTION")
 	resignPayload, err := wire.SerializePorticoControlMessage(resignObj)
 	if err != nil {
-		t.Fatalf("falha ao serializar ResignFederation: %v", err)
+		t.Fatalf("failed to serialize ResignFederation: %v", err)
 	}
 
 	resignHdr := wire.NewControlRequest(wire.MsgResignFederation, 3, uint16(wpInfo.FederateHandle), 0, uint32(len(resignPayload)))
 	resignHdr.SourceHandle = uint16(wpInfo.FederateHandle)
 	if err := client.SendPacket(resignHdr, resignPayload); err != nil {
-		t.Fatalf("falha ao enviar ResignFederation: %v", err)
+		t.Fatalf("failed to send ResignFederation: %v", err)
 	}
-	t.Logf("ResignFederation enviado para saida graciosa do federado %s.", nodeName)
+	t.Logf("ResignFederation sent for the graceful exit of federate %s.", nodeName)
 
-	// Aguardar e processar a resposta oficial de desligamento do CRTI
+	// Wait for and process the RTI answer to the resign
 	resignRespHdr, _, err := client.ReadPacketTimeout(3 * time.Second)
 	if err != nil {
-		t.Fatalf("falha aguardando resposta do Resign: %v", err)
+		t.Fatalf("failed waiting for the Resign answer: %v", err)
 	}
-	t.Logf(">>> RESPOSTA RECEBIDA DO PORTICO PARA ResignFederation: %s / %s", resignRespHdr.MessageType, resignRespHdr.CallType)
+	t.Logf(">>> PORTICO ANSWER TO ResignFederation: %s / %s", resignRespHdr.MessageType, resignRespHdr.CallType)
 
-	t.Logf("Sessao finalizada com sucesso.")
+	t.Logf("Session finished.")
 }
