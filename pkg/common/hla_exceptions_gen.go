@@ -2,16 +2,16 @@
 
 package common
 
-// ExceptionCode identifica, no VAL4, uma única exceção da norma. O código vai no campo ErrorCode do
-// ErrorResponsePayload; o texto da mensagem é só diagnóstico.
+// ExceptionCode identifies, on VAL4, a single exception of the standard. The code goes in the
+// ErrorCode field of ErrorResponsePayload; the message text is diagnostics only.
 //
-// Faixas (decisão T0.4.0, I-1):
-//   - 0: sem exceção (nunca enviado como erro);
-//   - 1 a 999: IEEE 1516.1-2010 (HLA Evolved), de 1 a N em ordem alfabética do nome da classe;
-//   - a partir de 1001: reservado para a IEEE 1516.1-2025 (HLA-4).
+// Ranges (decision T0.4.0, I-1):
+//   - 0: no exception (never sent as an error);
+//   - 1 to 999: IEEE 1516.1-2010 (HLA Evolved), from 1 to N in alphabetical order of the class name;
+//   - from 1001 on: reserved for IEEE 1516.1-2025 (HLA 4).
 type ExceptionCode uint16
 
-// Faixas de códigos.
+// Code ranges.
 const (
 	ExceptionNone      ExceptionCode = 0
 	Exception2010First ExceptionCode = 1
@@ -19,7 +19,7 @@ const (
 	Exception2025First ExceptionCode = 1001
 )
 
-// Códigos das exceções da IEEE 1516.1-2010 (hla.rti1516e.exceptions).
+// Codes of the IEEE 1516.1-2010 exceptions (hla.rti1516e.exceptions).
 const (
 	ExcAlreadyConnected                                 ExceptionCode = 1
 	ExcAsynchronousDeliveryAlreadyDisabled              ExceptionCode = 2
@@ -133,10 +133,10 @@ const (
 	ExcUnsupportedCallbackModel                         ExceptionCode = 110
 )
 
-// exception2010Count é o número de exceções da IEEE 1516.1-2010.
+// exception2010Count is the number of IEEE 1516.1-2010 exceptions.
 const exception2010Count = 110
 
-// exception2010Names associa cada código (índice) ao nome da classe oficial.
+// exception2010Names maps each code (index) to the name of the official class.
 var exception2010Names = [exception2010Count + 1]string{
 	1:   "AlreadyConnected",
 	2:   "AsynchronousDeliveryAlreadyDisabled",

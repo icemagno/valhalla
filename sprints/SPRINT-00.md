@@ -282,7 +282,7 @@ Portão da sprint (6.4, já com a suíte conformance_pending)
 | T0.4.0.10.3 `pkg/common`, `pkg/metamodel` e `test/` | comentários, mensagens e testes | ~150 |
 | T0.4.0.10.4 Testes do VAL4 em `pkg/crc` | `native_exceptions*_test.go`, `native_*_pending_test.go` (exceto as palavras-chave, já feitas na .1), `fom_errors_test.go`, `native_exception_test.go` | ~400 |
 | T0.4.0.10.5 Restante de `pkg/crc` | produção e demais testes de `pkg/crc` e subpacotes; dividida se a medição passar de 500 | ~400 |
-| T0.4.0.10.6 Verificação no `test-all` | testes primeiro: ferramenta em `scripts/tools` que falha se encontrar português no código (`.go`, `.sh`, `.bat`; fora os documentos de gestão, `docs/` e os arquivos de terceiros); passo novo em `scripts/test-all.sh` e `.bat`; teste no `scriptguard` de que os dois scripts têm o passo | ~200 |
+| T0.4.0.10.6 Verificação no `test-all` | testes primeiro: ferramenta em `scripts/tools` que falha se encontrar português no código (`.go`, `.sh`, `.bat`; fora os documentos de gestão, `docs/` e os arquivos de terceiros); passo novo em `scripts/test-all.sh` e `.bat`; teste no `scriptguard` de que os dois scripts têm o passo; se a verificação cobrir `assets/`, o `assets/logo.svg` entra na lista explícita de exceções, com a justificativa "decisão do desenvolvedor: comentários internos do logo mantidos" (o logo não é traduzido) | ~200 |
 
 - **Condição do portão (decisão de 29/11/2026, na T0.4.0.2):** a validação estrita do codificador passou da T0.4.0.2 para a T0.4.0.8, para a suíte não ficar vermelha enquanto os envios com códigos HTTP não são convertidos (6.1). A `sendNativeError` de transição sai obrigatoriamente na T0.4.0.8; o portão da Sprint 0 (6.4) não pode ser aprovado enquanto ela existir.
 
@@ -430,3 +430,4 @@ Nenhuma. Q1 a Q4 respondidas (tabela de decisões no topo).
 | T0.4.0.8 | aprovada (TM-032); `sendNativeError` removida (condição do portão cumprida) |
 | T0.4.0.9 | aprovada (TM-033); commits `5281333` e `f4783b1` |
 | T0.4.0.10.1 | aprovada (TM-034) |
+| T0.4.0.10.2 | concluída (TM-035); aguarda aprovação |

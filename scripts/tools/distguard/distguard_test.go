@@ -1,6 +1,6 @@
-// Package distguard garante que as ferramentas internas de scripts/tools nunca façam parte do produto
-// (decisão Q1 da Sprint 0): nenhum pacote do produto as importa, os scripts de build não as compilam e
-// nenhum binário delas pode ser versionado.
+// Package distguard makes sure that the internal tools of scripts/tools are never part of the product
+// (Sprint 0 decision Q1): no product package imports them, the build scripts do not compile them and
+// no binary of them can be versioned.
 package distguard
 
 import (
@@ -23,10 +23,10 @@ func repoRoot(t *testing.T) string {
 	}
 	data, err := os.ReadFile(filepath.Join(root, "go.mod"))
 	if err != nil {
-		t.Fatalf("go.mod da raiz: %v", err)
+		t.Fatalf("root go.mod: %v", err)
 	}
 	if !strings.Contains(string(data), "module "+modulePath) {
-		t.Fatalf("%s não é a raiz do módulo %s", root, modulePath)
+		t.Fatalf("%s is not the root of module %s", root, modulePath)
 	}
 	return root
 }
@@ -52,28 +52,28 @@ func goList(t *testing.T, root string, args ...string) []string {
 func assertNoTools(t *testing.T, deps []string) {
 	t.Helper()
 	if len(deps) == 0 {
-		t.Fatal("go list não retornou dependências")
+		t.Fatal("go list returned no dependencies")
 	}
 	for _, d := range deps {
 		if strings.HasPrefix(d, modulePath+"/scripts") {
-			t.Errorf("dependência proibida do produto: %s", d)
+			t.Errorf("forbidden dependency of the product: %s", d)
 		}
 	}
 }
 
-// O binário distribuído do CRC não contém nenhum pacote de scripts/.
+// The distributed CRC binary contains no package of scripts/.
 func TestCRCBinaryDoesNotContainTools(t *testing.T) {
 	root := repoRoot(t)
 	assertNoTools(t, goList(t, root, "-deps", "./cmd/valhalla-crc"))
 }
 
-// Nenhum pacote do produto (cmd/ e pkg/), nem os testes deles, importa scripts/.
+// No product package (cmd/ and pkg/), nor their tests, imports scripts/.
 func TestProductPackagesDoNotImportTools(t *testing.T) {
 	root := repoRoot(t)
 	assertNoTools(t, goList(t, root, "-deps", "-test", "./cmd/...", "./pkg/..."))
 }
 
-// Os scripts de build compilam só pacotes de cmd/ e não mencionam scripts/tools.
+// The build scripts compile only packages of cmd/ and do not mention scripts/tools.
 func TestBuildScriptsDoNotBuildTools(t *testing.T) {
 	root := repoRoot(t)
 	for _, name := range []string{"build-crc.sh", "build-crc.bat"} {
@@ -83,7 +83,7 @@ func TestBuildScriptsDoNotBuildTools(t *testing.T) {
 		}
 		text := string(data)
 		if strings.Contains(text, "scripts/tools") || strings.Contains(text, `scripts\tools`) {
-			t.Errorf("%s menciona scripts/tools", name)
+			t.Errorf("%s mentions scripts/tools", name)
 		}
 		builds := 0
 		for i, line := range strings.Split(text, "\n") {
@@ -99,22 +99,22 @@ func TestBuildScriptsDoNotBuildTools(t *testing.T) {
 				}
 			}
 			if len(targets) == 0 {
-				t.Errorf("%s:%d: go build sem pacote explícito: %s", name, i+1, line)
+				t.Errorf("%s:%d: go build without an explicit package: %s", name, i+1, line)
 			}
 			for _, tg := range targets {
 				if !strings.HasPrefix(filepath.ToSlash(tg), "./cmd/") {
-					t.Errorf("%s:%d: go build de pacote fora de cmd/: %s", name, i+1, tg)
+					t.Errorf("%s:%d: go build of a package outside cmd/: %s", name, i+1, tg)
 				}
 			}
 		}
 		if builds == 0 {
-			t.Errorf("%s: nenhum go build encontrado; a verificação não teria efeito", name)
+			t.Errorf("%s: no go build found; the check would have no effect", name)
 		}
 	}
 }
 
-// Os invólucros executam as ferramentas com go run (sem gerar binário) e o .gitignore impede versionar
-// qualquer binário dentro de scripts/tools, sem esconder o código-fonte nem as fixtures.
+// The wrappers run the tools with go run (no binary is produced) and .gitignore keeps any binary inside
+// scripts/tools from being versioned, without hiding the source code or the fixtures.
 func TestToolsAreNotBuiltIntoRepo(t *testing.T) {
 	root := repoRoot(t)
 	toolsDir := filepath.Join(root, "scripts", "tools")
@@ -131,7 +131,7 @@ func TestToolsAreNotBuiltIntoRepo(t *testing.T) {
 		}
 	}
 	if len(tools) == 0 {
-		t.Fatal("nenhuma ferramenta com main.go encontrada em scripts/tools")
+		t.Fatal("no tool with main.go found in scripts/tools")
 	}
 
 	gitIgnored := func(rel string) bool {
@@ -151,13 +151,13 @@ func TestToolsAreNotBuiltIntoRepo(t *testing.T) {
 		for _, bin := range []string{tool, tool + ".exe"} {
 			rel := "scripts/tools/" + tool + "/" + bin
 			if !gitIgnored(rel) {
-				t.Errorf("binário %s não é ignorado pelo .gitignore", rel)
+				t.Errorf("binary %s is not ignored by .gitignore", rel)
 			}
 		}
 		for _, src := range []string{"main.go", "testdata/x/go.mod", "testdata/x/a_test.go"} {
 			rel := "scripts/tools/" + tool + "/" + src
 			if gitIgnored(rel) {
-				t.Errorf("fonte %s está sendo ignorado pelo .gitignore", rel)
+				t.Errorf("source %s is being ignored by .gitignore", rel)
 			}
 		}
 	}
@@ -179,7 +179,7 @@ func TestToolsAreNotBuiltIntoRepo(t *testing.T) {
 			continue
 		}
 		if !strings.Contains(text, "go run ") {
-			t.Errorf("%s chama scripts/tools sem go run", filepath.Base(w))
+			t.Errorf("%s calls scripts/tools without go run", filepath.Base(w))
 		}
 		for _, v := range toolBuildViolations(text) {
 			t.Errorf("%s: %s", filepath.Base(w), v)

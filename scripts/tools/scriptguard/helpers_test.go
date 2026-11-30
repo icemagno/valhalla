@@ -12,14 +12,14 @@ import (
 
 const modulePath = "github.com/icemagno/valhalla"
 
-// Position localiza um byte em um arquivo: linha e coluna contadas em bytes, a partir de 1.
+// Position locates a byte in a file: line and column counted in bytes, from 1.
 type Position struct {
 	Line   int
 	Column int
 	Byte   byte
 }
 
-// firstNonASCII devolve a posição do primeiro byte >= 0x80. Caracteres de controle ASCII são aceitos.
+// firstNonASCII returns the position of the first byte >= 0x80. ASCII control characters are accepted.
 func firstNonASCII(data []byte) (Position, bool) {
 	line, col := 1, 0
 	for _, b := range data {
@@ -48,16 +48,16 @@ func repoRoot(t *testing.T) string {
 	}
 	data, err := os.ReadFile(filepath.Join(root, "go.mod"))
 	if err != nil {
-		t.Fatalf("go.mod da raiz: %v", err)
+		t.Fatalf("root go.mod: %v", err)
 	}
 	if !strings.Contains(string(data), "module "+modulePath) {
-		t.Fatalf("%s não é a raiz do módulo %s", root, modulePath)
+		t.Fatalf("%s is not the root of module %s", root, modulePath)
 	}
 	return root
 }
 
-// batchFiles lista, com caminhos relativos e barras, os .bat/.cmd versionados e os ainda não
-// versionados que não estão no .gitignore, em ordem.
+// batchFiles lists, with relative paths and forward slashes, the versioned .bat/.cmd files and the not
+// yet versioned ones that are not in .gitignore, in order.
 func batchFiles(t *testing.T, root string) []string {
 	t.Helper()
 	cmd := exec.Command("git", "ls-files", "-z", "--cached", "--others", "--exclude-standard")
@@ -75,7 +75,7 @@ func batchFiles(t *testing.T, root string) []string {
 			continue
 		}
 		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(f))); err != nil {
-			continue // versionado mas apagado na árvore de trabalho: nada a verificar
+			continue // versioned but deleted in the working tree: nothing to check
 		}
 		seen[f] = true
 		files = append(files, f)
@@ -93,7 +93,7 @@ func readRepoFile(t *testing.T, root, rel string) []byte {
 	return data
 }
 
-// firstBareLF devolve a linha (a partir de 1) do primeiro LF não precedido de CR.
+// firstBareLF returns the line (from 1) of the first LF not preceded by CR.
 func firstBareLF(data []byte) (int, bool) {
 	line := 1
 	for i, b := range data {
@@ -108,7 +108,7 @@ func firstBareLF(data []byte) (int, bool) {
 	return 0, false
 }
 
-// gitEOLAttributes devolve o atributo eol do .gitattributes para cada arquivo (vazio se não definido).
+// gitEOLAttributes returns the eol attribute from .gitattributes for each file (empty when not set).
 func gitEOLAttributes(t *testing.T, root string, files []string) map[string]string {
 	t.Helper()
 	attrs := map[string]string{}
@@ -123,7 +123,7 @@ func gitEOLAttributes(t *testing.T, root string, files []string) map[string]stri
 	if err != nil {
 		t.Fatalf("git check-attr: %v\n%s", err, stderr.String())
 	}
-	// Formato -z: <arquivo> NUL <atributo> NUL <valor> NUL, repetido.
+	// -z format: <file> NUL <attribute> NUL <value> NUL, repeated.
 	parts := strings.Split(string(out), "\x00")
 	for i := 0; i+2 < len(parts); i += 3 {
 		value := parts[i+2]

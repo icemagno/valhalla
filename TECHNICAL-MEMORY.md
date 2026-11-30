@@ -718,3 +718,22 @@ Abaixo, só os marcos antigos que ainda descrevem o código atual do CRC. Cada u
   - **Suítes:** `scripts\test-all.bat` com código 0 (nenhuma linha FAIL, nenhum data race na saída completa); `scripts\test-conformance-pending.bat` e `bash scripts/test-conformance-pending.sh` com código 0, 16 testes falhando como esperado e 0 violações, já com o relatório em inglês.
   - **Cobertura (três medições antes e depois):** `scripts/tools/pendingsuite` de 396/464 (85,34%) para 401/467 (85,87%), sem variação entre as medições. A medição de antes foi feita num clone com a ferramenta sem mudança desde o commit `37fab94`.
 - **Plano (textos aprovados pelo desenvolvedor):** a seção 6.6, item 2, passou a nomear as palavras-chave `Clause:` e `Target:` e a rejeição das anteriores. A seção 6.3 ganhou o item 11 (veredito pelo código de saída e pela saída completa, nunca por saída filtrada). O item 9 da seção 6.3 passou a terminar com "O commit segue a regra de commits da seção 3.", no lugar de "O desenvolvedor faz o commit.".
+
+## TM-035 · 30/11/2026 · T0.4.0.10.2 · Demais ferramentas e scripts em inglês
+
+- **Medição antes de começar:** cerca de 230 linhas com português no escopo (`exccodes`, `distguard`, `scriptguard`, os scripts `.sh` e `.bat` de `scripts/` e da raiz e o texto do arquivo gerado). Abaixo de 500, sem divisão.
+- **O que foi feito (só tradução, sem mudança de lógica):**
+  - **`scripts/tools/exccodes`:** comentários, mensagens de erro e saídas (`is out of date`, `is up to date`, `generated`) e o texto que o gerador escreve em `pkg/common/hla_exceptions_gen.go`, regerado com `go generate ./pkg/common`. O diff do arquivo gerado tem só comentários; constantes, números e nomes não mudaram. Os testes foram traduzidos com as asserções equivalentes ("1 to 999" no lugar de "1 a 999"). `TestRun_CheckMode` ganhou duas asserções sobre as mensagens do `-check`, que antes não eram verificadas.
+  - **`scripts/tools/distguard` e `scripts/tools/scriptguard`:** comentários e mensagens dos testes. A amostra de `TestBatchFilesAreASCII_DetectsNonASCII` continua com um caractere fora do ASCII na mesma posição (linha 2, coluna 16, byte `0xC3`), escrito com escape (`é`) para o código-fonte ficar em inglês.
+  - **Scripts:** cabeçalho e mensagens de `scripts/test-live-portico.sh` e `start-portico.sh`, e mensagens de `scripts/make-icons.bat` (ASCII e CRLF mantidos). Os outros `.sh` e `.bat` já estavam em inglês.
+- **Português que resta no código:** nas ferramentas de `scripts/tools`, só as palavras antigas da quarentena (TM-034). Fora delas, o código de `pkg/` e de `test/` fica para as T0.4.0.10.3 a T0.4.0.10.5.
+- **Cláusulas usadas:** nenhuma (ferramentas e scripts de desenvolvimento).
+- **Decisões pela regra 2:** nenhuma.
+- **Interpretações:** nenhuma.
+- **Evidência (veredito pelo código de saída e pela saída completa):**
+  - **Red:** com os testes novos do `exccodes` e o `main.go` antigo, 6 falhas pelas mensagens ainda em português.
+  - **Green:** `go test ./scripts/tools/exccodes/ ./pkg/common/` com código 0.
+  - **Scripts nos caminhos sem efeito colateral:** `test-live-portico.sh` sem a variável saiu com código 2 e a mensagem em inglês; `start-portico.sh` com `RTI_HOME` inexistente, com código 2; `make-icons.bat`, rodado numa cópia do repositório num clone temporário (para não regravar os `.syso` do repositório), com código 0 e as mensagens em inglês.
+  - **Suítes:** `scripts\test-all.bat` e `bash scripts/test-all.sh` com código 0, sem nenhuma linha FAIL e sem data race na saída completa; `scripts\test-conformance-pending.bat` com código 0, 16 testes falhando como esperado e 0 violações.
+  - **Cobertura (três medições antes, num `git worktree` do HEAD, e três depois):** `scripts/tools/exccodes` 93/109 e `pkg/common` 881/1363 nas seis medições de cada um, sem variação. A tradução não muda instruções. Nenhum código de produção de `pkg/crc` mudou (item 10 da 6.3).
+- **Tamanho:** 222 linhas inseridas e 214 removidas em 9 arquivos.
