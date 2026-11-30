@@ -1205,3 +1205,38 @@ Abaixo, só os marcos antigos que ainda descrevem o código atual do CRC. Cada u
   - **`TestTimeManager_CoordinatedAdvanceLockstep`:** possível divergência para a T0.4.6, com esta pergunta: o LBTS do motor corresponde ao GALT da IEEE 1516.1-2010? Se sim, um TAR(t) concedido com GALT igual a t contraria a regra de que o TAR só concede t menor que o GALT (só o TARA aceita igual). Na T0.4.6, ler e citar as cláusulas pertinentes (8.1, a do TAR e a do TARA) e, se a divergência se confirmar, parar e apresentar ao desenvolvedor antes de mexer no teste. Até lá, o teste fica como está.
   - **Espera fixa em `TestTimeManager_EvictStalledFederates`:** segue o destino do watchdog (TM-040 e TM-041). Nada muda agora.
   - **Comentários que citam 1516-2025 ou HLA-4:** a T0.4.0.10.6 inclui uma varredura de todas as referências a "1516-2025", "HLA-4" e "HLA 4" no código e nos testes, com a lista para o desenvolvedor decidir caso a caso. Um comentário é afirmação a conferir (6.7): nada é corrigido sem verificar o que o código realmente faz.
+
+## TM-052 · 30/11/2026 · T0.4.0.10.5c · Testes do caminho Portico e `server_test.go` em inglês
+
+- **Escopo (linha da 5c no `SPRINT-00.md`):** `portico_handler_test.go`, `portico/wire/*_test.go` (11 arquivos), `portico/transport/tcp_client_test.go` e `server_test.go`. Só testes; nenhum arquivo de produção.
+- **Medição antes de começar:** o filtro da TM-038 apontou 203 linhas em 14 arquivos, abaixo de 500, sem divisão. Dessas, 14 eram falso positivo (a palavra "com" em `github.com`, nos imports).
+- **O que foi feito (só tradução, sem mudança de lógica nem de asserção):**
+  - **Linhas:** 232, entre comentários e mensagens de falha, em 9 arquivos: `portico_handler_test.go`, `server_test.go`, `portico/transport/tcp_client_test.go` e, em `portico/wire`, `deserialize_register_object_test.go`, `header_test.go`, `jos_decoder_test.go`, `jos_test.go`, `register_object_test.go` e `templates_test.go`.
+  - **Já em inglês:** os outros 5 arquivos de `portico/wire`.
+  - **Dois valores de teste trocados por equivalentes em inglês, sem efeito na asserção** (como na TM-037): os nomes de federado `"ThorLegado"` → `"ThorLegacy"` e `"ValhallaNativo"` → `"ValhallaNative"`, em `server_test.go`. O teste confere os handles, não os nomes.
+- **Filtro e revisão completa (regra das 5b e 5c):**
+  - **Resultado:** 232 linhas traduzidas. O filtro pegava 189; só a revisão achou mais 43. Exemplos: "simula", "Verificar", "Testar", "Validar", "Enviar", "Envia", "Recebe", "Responde", "obtido", "esperava", "incorretos", "divergente", "inesperada", "Maximo", "apenas variavel", "Legado", "Nativo".
+  - **Falha minha na revisão, corrigida:**
+    - **O que aconteceu:** a primeira passada da lista de revisão escondia, para reduzir ruído, as strings formadas só por letras e espaços. Com isso, 9 mensagens em português ficaram de fora (por exemplo "payload vazio" e "esperava payload nao vazio para …"), e só apareceram na conferência depois da tradução.
+    - **A correção:** a revisão foi refeita sem esconder nada: a lista inteira de comentários e strings com espaço, mais a lista à parte das strings de uma palavra só.
+    - **Conferência da 5b (TM-051):** os arquivos da 5b também foram rechecados sem esse filtro, e nada tinha escapado lá. Na 5b, a revisão dos testes só escondia strings sem espaço, e a da produção mostrou todas as que tinham espaço.
+- **Prova de que só o texto mudou:**
+  - **Ferramenta:** a comparação temporária de tokens, fora do repositório, entre o HEAD (`a9cf614`) e a versão atual, sem comentários.
+  - **Resultado:** nos 9 arquivos, 0 diferenças fora dos textos entre aspas. São 173 literais alterados: 171 mensagens de `t.Fatalf`/`t.Errorf`/`t.Error`/`t.Fatal` e os 2 nomes de federado acima.
+  - **Diff filtrado:** `git diff -U0 -- '*.go'` não tem nenhuma linha com `SendControlResponseErr`, e `templates.go` e `PorticoWelcomeMsg` não aparecem no diff. Nada enviado a federados Portico mudou.
+- **Achados fora do escopo (registrados, não corrigidos; seção 6.7):**
+  - **Limiares de tempo de relógio em `server_test.go`:**
+    - **`TestServer_DedicatedPorticoPort_ZeroLatency`:** a conexão dedicada precisa responder em menos de 50 ms, mas a mensagem diz "expected < 20ms". A porta multiplexada precisa levar pelo menos 90 ms.
+    - **`TestServer_DedicatedNativePort_ZeroLatency`:** o join precisa levar menos de 200 ms.
+    - **`TestServer_ConfigurablePeekTimeout`:** precisa levar menos de 45 ms; o comentário fala em "between 10ms and 40ms".
+
+    Esses limiares dependem da carga da máquina e não seguem a seção 4.4 do `claude.md` (testes determinísticos, com condição observável e prazo explícito). Medem desempenho do multiplexador, não conformidade.
+  - **Espera fixa:** `TestCRCServer_DualProtocolMultiplexing` termina com `time.Sleep(50 * time.Millisecond)` (`server_test.go:143`), sem condição observável.
+  - **Tipo de federado `"native-hla4"`** (`server_test.go:108`): entra na varredura de "HLA-4" da T0.4.0.10.6.
+- **Matriz:** sem mudança.
+- **Cláusulas usadas:** nenhuma (tradução).
+- **Decisões pela regra 2:** nenhuma.
+- **Evidência (veredito pelo código de saída e pela saída completa):**
+  - **Suítes:** `scripts\test-all.bat` e `bash scripts/test-all.sh` saíram com código 0, sem nenhuma linha FAIL e sem data race. `scripts\test-conformance-pending.bat` saiu com código 0: 22 testes falhando como esperado, 0 violações.
+  - **Cobertura (três medições antes e três depois, todas com código 0):** `pkg/crc` em 1820/3518, `pkg/crc/portico/wire` em 618/943 e `pkg/crc/portico/transport` em 98/137 nas seis, sem variação. Nenhuma linha de produção mudou (item 10 da 6.3).
+- **Tamanho:** 232 linhas alteradas (232 inseridas e 232 removidas) em 9 arquivos de teste; nenhuma de produção.

@@ -16,101 +16,101 @@ import (
 func TestCRCServer_DualProtocolMultiplexing(t *testing.T) {
 	server := NewServer("127.0.0.1:0")
 	if err := server.Start(); err != nil {
-		t.Fatalf("falha ao iniciar servidor CRC: %v", err)
+		t.Fatalf("failed to start the CRC server: %v", err)
 	}
 	defer server.Stop()
 
 	serverAddr := server.Addr().String()
 
-	// 1. Testar conexão de Cliente Portico (Legado / Server-First)
+	// 1. Test the connection of a Portico client (legacy / server-first)
 	porticoConn, err := net.Dial("tcp", serverAddr)
 	if err != nil {
-		t.Fatalf("falha conectando como Portico: %v", err)
+		t.Fatalf("failed to connect as Portico: %v", err)
 	}
 	defer closeAndWaitServer(t, server, porticoConn)
 
-	// Portico cliente lê 0xBEEF do servidor
+	// The Portico client reads 0xBEEF from the server
 	var welcomeBuf [8]byte
 	if _, err := io.ReadFull(porticoConn, welcomeBuf[:]); err != nil {
-		t.Fatalf("falha lendo 0xBEEF: %v", err)
+		t.Fatalf("failed to read 0xBEEF: %v", err)
 	}
-	// Lê string
+	// Read the string
 	strBuf := make([]byte, len(PorticoWelcomeMsg))
 	if _, err := io.ReadFull(porticoConn, strBuf); err != nil {
-		t.Fatalf("falha lendo mensagem de boas-vindas: %v", err)
+		t.Fatalf("failed to read the welcome message: %v", err)
 	}
 
-	// Lê 0xFEED do servidor
+	// Read 0xFEED from the server
 	var srvFeed [4]byte
 	if _, err := io.ReadFull(porticoConn, srvFeed[:]); err != nil {
-		t.Fatalf("falha lendo 0xFEED do servidor: %v", err)
+		t.Fatalf("failed to read 0xFEED from the server: %v", err)
 	}
 
-	// Responde 0xFEED
+	// Answer 0xFEED
 	var ready [4]byte
 	ready[2], ready[3] = 0xFE, 0xED
 	if _, err := porticoConn.Write(ready[:]); err != nil {
-		t.Fatalf("falha enviando 0xFEED: %v", err)
+		t.Fatalf("failed to send 0xFEED: %v", err)
 	}
 
 	porticoSession := NewPorticoSession(porticoConn)
 
-	// Cria a federação formalmente no Portico
+	// Create the federation formally on the Portico path
 	createObj := wire.NewCreateFederationObject("ExampleFederation")
 	createPayload, errCreate := wire.SerializePorticoControlMessage(createObj)
 	if errCreate != nil {
-		t.Fatalf("falha serializando CreateFederation Portico: %v", errCreate)
+		t.Fatalf("failed to serialize the Portico CreateFederation: %v", errCreate)
 	}
 	createHdr := wire.NewControlRequest(wire.MsgCreateFederation, 1, 0, 0, uint32(len(createPayload)))
 	if err := porticoSession.SendPacket(createHdr, createPayload); err != nil {
-		t.Fatalf("falha enviando CreateFederation Portico: %v", err)
+		t.Fatalf("failed to send the Portico CreateFederation: %v", err)
 	}
 	cfHdr, _, err := porticoSession.ReadPacket(porticoConn)
 	if err != nil || cfHdr.CallType != wire.CallTypeControlResponseOK {
-		t.Fatalf("falha esperando resposta de CreateFederation Portico: %v", err)
+		t.Fatalf("failed waiting for the Portico CreateFederation response: %v", err)
 	}
 
-	// Envia JoinFederation
-	joinObj := wire.NewJoinFederationObject("ExampleFederation", "ThorLegado", "ieee1516e")
+	// Send JoinFederation
+	joinObj := wire.NewJoinFederationObject("ExampleFederation", "ThorLegacy", "ieee1516e")
 	joinPayload, _ := wire.SerializePorticoControlMessage(joinObj)
 	joinHdr := wire.NewControlRequest(wire.MsgJoinFederation, 2, 0, 0, uint32(len(joinPayload)))
 	if err := porticoSession.SendPacket(joinHdr, joinPayload); err != nil {
-		t.Fatalf("falha enviando Join Portico: %v", err)
+		t.Fatalf("failed to send the Portico Join: %v", err)
 	}
 
-	// Recebe WelcomePack
+	// Receive the WelcomePack
 	_, wpPayload, err := porticoSession.ReadPacket(porticoConn)
 	if err != nil {
-		t.Fatalf("falha lendo WelcomePack Portico: %v", err)
+		t.Fatalf("failed to read the Portico WelcomePack: %v", err)
 	}
 	wpInfo, err := wire.ParseWelcomePack(wpPayload)
 	if err != nil {
-		t.Fatalf("falha parseando WelcomePack: %v", err)
+		t.Fatalf("failed to parse the WelcomePack: %v", err)
 	}
 	if wpInfo.FederateHandle != 1 {
-		t.Errorf("esperado handle 1 para Thor, obtido %d", wpInfo.FederateHandle)
+		t.Errorf("expected handle 1 for Thor, got %d", wpInfo.FederateHandle)
 	}
 
-	// 2. Testar conexão de Cliente Valhalla Nativo (Client-First: envia VAL4)
+	// 2. Test the connection of a native Valhalla client (client-first: sends VAL4)
 	nativeConn, err := net.Dial("tcp", serverAddr)
 	if err != nil {
-		t.Fatalf("falha conectando como Nativo: %v", err)
+		t.Fatalf("failed to connect as native: %v", err)
 	}
 	defer closeAndWaitServer(t, server, nativeConn)
 
-	// Envia "VAL4" + NativeMsgJoin
+	// Send "VAL4" + NativeMsgJoin
 	if _, err := nativeConn.Write([]byte("VAL4")); err != nil {
-		t.Fatalf("falha enviando preambulo VAL4: %v", err)
+		t.Fatalf("failed to send the VAL4 preamble: %v", err)
 	}
 
 	joinReq := common.JoinFederationPayload{
-		FederateName:   "ValhallaNativo",
+		FederateName:   "ValhallaNative",
 		FederateType:   "native-hla4",
 		FederationName: "ExampleFederation",
 	}
 	joinPayload, errMarshal := joinReq.MarshalBinary()
 	if errMarshal != nil {
-		t.Fatalf("falha serializando JoinFederationPayload: %v", errMarshal)
+		t.Fatalf("failed to serialize JoinFederationPayload: %v", errMarshal)
 	}
 
 	hdr := NativeHeader{
@@ -123,21 +123,21 @@ func TestCRCServer_DualProtocolMultiplexing(t *testing.T) {
 	}
 	nativeSession := NewNativeSession(nativeConn)
 	if err := nativeSession.SendMessage(hdr, joinPayload); err != nil {
-		t.Fatalf("falha enviando mensagem nativa de join: %v", err)
+		t.Fatalf("failed to send the native join message: %v", err)
 	}
 
-	// Recebe resposta NativeMsgJoinSuccess
+	// Receive the NativeMsgJoinSuccess response
 	respHdr, err := ReadNativeHeader(nativeConn)
 	if err != nil {
-		t.Fatalf("falha lendo resposta nativa: %v", err)
+		t.Fatalf("failed to read the native response: %v", err)
 	}
 	if respHdr.MsgType != NativeMsgJoinSuccess {
-		t.Errorf("esperado MsgType NativeMsgJoinSuccess (%d), obtido %d", NativeMsgJoinSuccess, respHdr.MsgType)
+		t.Errorf("expected MsgType NativeMsgJoinSuccess (%d), got %d", NativeMsgJoinSuccess, respHdr.MsgType)
 	}
 
-	// Federado nativo deve ter recebido handle 2 (pois Thor foi 1 na mesma federação!)
+	// The native federate must have received handle 2 (Thor was 1 in the same federation)
 	if respHdr.FederateID != 2 {
-		t.Errorf("esperado handle 2 para ValhallaNativo na mesma federacao, obtido %d", respHdr.FederateID)
+		t.Errorf("expected handle 2 for ValhallaNative in the same federation, got %d", respHdr.FederateID)
 	}
 
 	time.Sleep(50 * time.Millisecond)
@@ -253,7 +253,7 @@ func TestServer_DedicatedPorticoPort_ZeroLatency(t *testing.T) {
 		t.Fatal("Server.PorticoAddr() is nil")
 	}
 
-	// 1. Conectar na porta dedicada do Portico: Latencia de handshake deve ser quase zero (< 20ms)
+	// 1. Connect to the dedicated Portico port: the handshake latency must be almost zero (< 20ms)
 	start := time.Now()
 	connDedicated, err := net.Dial("tcp", porticoAddr.String())
 	if err != nil {
@@ -271,7 +271,7 @@ func TestServer_DedicatedPorticoPort_ZeroLatency(t *testing.T) {
 		t.Errorf("Dedicated Portico port suffered peeking delay: %v (expected < 20ms)", elapsedDedicated)
 	}
 
-	// 2. Conectar na porta unificada multiplexada (peekTimeout = 100ms): Deve esperar os 100ms
+	// 2. Connect to the unified multiplexed port (peekTimeout = 100ms): it must wait the 100ms
 	startMux := time.Now()
 	connMux, err := net.Dial("tcp", srv.Addr().String())
 	if err != nil {
@@ -303,21 +303,21 @@ func TestServer_DedicatedNativePort_ZeroLatency(t *testing.T) {
 		t.Fatal("Server.NativeAddr() is nil")
 	}
 
-	// Conectar diretamente na porta dedicada Nativa
+	// Connect directly to the dedicated native port
 	conn, err := net.Dial("tcp", nativeAddr.String())
 	if err != nil {
 		t.Fatalf("Failed to connect to dedicated Native port: %v", err)
 	}
 	defer closeAndWaitServer(t, srv, conn)
 
-	// Enviar preambulo VAL4
+	// Send the VAL4 preamble
 	if _, err := conn.Write([]byte("VAL4")); err != nil {
 		t.Fatalf("Failed to write VAL4 preamble: %v", err)
 	}
 
 	session := NewNativeSession(conn)
 
-	// 1. Criar federação
+	// 1. Create the federation
 	createReq := common.FederationExecutionPayload{
 		FederationName: "DedicatedFed",
 	}
@@ -341,7 +341,7 @@ func TestServer_DedicatedNativePort_ZeroLatency(t *testing.T) {
 		t.Fatalf("Expected NativeMsgSuccessOK (%d), got %d", NativeMsgSuccessOK, respHdr.MsgType)
 	}
 
-	// 2. Join na federação
+	// 2. Join the federation
 	joinReq := common.JoinFederationPayload{
 		FederateName:   "FastNative",
 		FederateType:   "native-fast",
@@ -387,7 +387,7 @@ func TestServer_ConfigurablePeekTimeout(t *testing.T) {
 	}
 	defer srv.Stop()
 
-	// Portico na porta unificada com peekTimeout reduzido (10ms)
+	// Portico on the unified port with a reduced peekTimeout (10ms)
 	start := time.Now()
 	conn, err := net.Dial("tcp", srv.Addr().String())
 	if err != nil {
@@ -401,7 +401,7 @@ func TestServer_ConfigurablePeekTimeout(t *testing.T) {
 	}
 	elapsed := time.Since(start)
 
-	// Com timeout de 10ms, deve demorar entre 10ms e 40ms, bem abaixo dos 50ms forçados anteriores
+	// With a 10ms timeout, it must take between 10ms and 40ms, well below the 50ms forced before
 	if elapsed > 45*time.Millisecond {
 		t.Errorf("Elapsed time too high for 10ms peek timeout: %v", elapsed)
 	}
@@ -457,7 +457,7 @@ func TestServer_NativeRejectPQCFlag(t *testing.T) {
 		t.Fatalf("Failed to unmarshal error response: %v", err)
 	}
 
-	// Decisão I-2 (TM-020): erro de protocolo vira RTIinternalError; o texto é só diagnóstico.
+	// Decision I-2 (TM-020): a protocol error becomes RTIinternalError; the text is only a diagnostic.
 	if errResp.ErrorCode != common.ExcRTIinternalError || !strings.Contains(errResp.Message, "post-quantum cryptography") {
 		t.Fatalf("Expected RTIinternalError (%d) with PQC rejection, got code %d, message %q", common.ExcRTIinternalError, errResp.ErrorCode, errResp.Message)
 	}

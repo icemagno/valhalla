@@ -8,20 +8,20 @@ func TestJOSDecoder_Roundtrip_RtiProbe(t *testing.T) {
 	obj := NewRtiProbeObject()
 	buf, err := SerializePorticoControlMessage(obj)
 	if err != nil {
-		t.Fatalf("falha ao serializar RtiProbe: %v", err)
+		t.Fatalf("failed to serialize RtiProbe: %v", err)
 	}
 
 	decodedObj, err := DeserializePorticoControlMessage(buf)
 	if err != nil {
-		t.Fatalf("falha ao deserializar RtiProbe: %v", err)
+		t.Fatalf("failed to deserialize RtiProbe: %v", err)
 	}
 
 	if decodedObj.Class.Name != ClassDescRtiProbe.Name {
-		t.Errorf("classe esperada %s, obtida %s", ClassDescRtiProbe.Name, decodedObj.Class.Name)
+		t.Errorf("expected class %s, got %s", ClassDescRtiProbe.Name, decodedObj.Class.Name)
 	}
 
 	if decodedObj.Get("targetFederate") != int32(0) {
-		t.Errorf("targetFederate esperado 0, obtido %v", decodedObj.Get("targetFederate"))
+		t.Errorf("targetFederate expected 0, got %v", decodedObj.Get("targetFederate"))
 	}
 }
 
@@ -33,26 +33,26 @@ func TestJOSDecoder_Roundtrip_JoinFederation(t *testing.T) {
 	obj := NewJoinFederationObject(fedName, nodeName, nodeType)
 	buf, err := SerializePorticoControlMessage(obj)
 	if err != nil {
-		t.Fatalf("falha ao serializar JoinFederation: %v", err)
+		t.Fatalf("failed to serialize JoinFederation: %v", err)
 	}
 
 	decodedObj, err := DeserializePorticoControlMessage(buf)
 	if err != nil {
-		t.Fatalf("falha ao deserializar JoinFederation: %v", err)
+		t.Fatalf("failed to deserialize JoinFederation: %v", err)
 	}
 
 	if decodedObj.Class.Name != ClassDescJoinFederation.Name {
-		t.Fatalf("classe esperada %s, obtida %s", ClassDescJoinFederation.Name, decodedObj.Class.Name)
+		t.Fatalf("expected class %s, got %s", ClassDescJoinFederation.Name, decodedObj.Class.Name)
 	}
 
 	if decodedObj.Get("federationName") != fedName {
-		t.Errorf("federationName esperado %s, obtido %v", fedName, decodedObj.Get("federationName"))
+		t.Errorf("federationName expected %s, got %v", fedName, decodedObj.Get("federationName"))
 	}
 	if decodedObj.Get("federateName") != nodeName {
-		t.Errorf("federateName esperado %s, obtido %v", nodeName, decodedObj.Get("federateName"))
+		t.Errorf("federateName expected %s, got %v", nodeName, decodedObj.Get("federateName"))
 	}
 	if decodedObj.Get("federateType") != nodeType {
-		t.Errorf("federateType esperado %s, obtido %v", nodeType, decodedObj.Get("federateType"))
+		t.Errorf("federateType expected %s, got %v", nodeType, decodedObj.Get("federateType"))
 	}
 }
 
@@ -65,28 +65,28 @@ func TestJOSDecoder_Roundtrip_ResignFederationWithEnum(t *testing.T) {
 	obj := NewResignFederationObject(fedName, nodeName, nodeType, action)
 	buf, err := SerializePorticoControlMessage(obj)
 	if err != nil {
-		t.Fatalf("falha ao serializar ResignFederation: %v", err)
+		t.Fatalf("failed to serialize ResignFederation: %v", err)
 	}
 
 	decodedObj, err := DeserializePorticoControlMessage(buf)
 	if err != nil {
-		t.Fatalf("falha ao deserializar ResignFederation: %v", err)
+		t.Fatalf("failed to deserialize ResignFederation: %v", err)
 	}
 
 	if decodedObj.Class.Name != ClassDescResignFederation.Name {
-		t.Fatalf("classe esperada %s, obtida %s", ClassDescResignFederation.Name, decodedObj.Class.Name)
+		t.Fatalf("expected class %s, got %s", ClassDescResignFederation.Name, decodedObj.Class.Name)
 	}
 
 	enumVal := decodedObj.Get("resignAction")
 	enumObj, ok := enumVal.(*JavaEnum)
 	if !ok {
-		t.Fatalf("resignAction esperado *JavaEnum, obtido %T (%v)", enumVal, enumVal)
+		t.Fatalf("resignAction expected *JavaEnum, got %T (%v)", enumVal, enumVal)
 	}
 	if enumObj.Name != action {
-		t.Errorf("constante enum esperada %s, obtida %s", action, enumObj.Name)
+		t.Errorf("expected enum constant %s, got %s", action, enumObj.Name)
 	}
 	if enumObj.Class.Name != ClassDescJResignAction.Name {
-		t.Errorf("classe enum esperada %s, obtida %s", ClassDescJResignAction.Name, enumObj.Class.Name)
+		t.Errorf("expected enum class %s, got %s", ClassDescJResignAction.Name, enumObj.Class.Name)
 	}
 }
 
@@ -95,24 +95,24 @@ func TestJOSDecoder_Roundtrip_SyncPointAchieved(t *testing.T) {
 	obj := NewSyncPointAchievedObject(label, 7)
 	buf, err := SerializePorticoControlMessage(obj)
 	if err != nil {
-		t.Fatalf("falha ao serializar SyncPointAchieved: %v", err)
+		t.Fatalf("failed to serialize SyncPointAchieved: %v", err)
 	}
 
 	decodedObj, err := DeserializePorticoControlMessage(buf)
 	if err != nil {
-		t.Fatalf("falha ao deserializar SyncPointAchieved: %v", err)
+		t.Fatalf("failed to deserialize SyncPointAchieved: %v", err)
 	}
 
 	if decodedObj.Class.Name != ClassDescSyncPointAchieved.Name {
-		t.Fatalf("classe esperada %s, obtida %s", ClassDescSyncPointAchieved.Name, decodedObj.Class.Name)
+		t.Fatalf("expected class %s, got %s", ClassDescSyncPointAchieved.Name, decodedObj.Class.Name)
 	}
 	if decodedObj.Get("label") != label {
-		t.Errorf("label esperado %s, obtido %v", label, decodedObj.Get("label"))
+		t.Errorf("label expected %s, got %v", label, decodedObj.Get("label"))
 	}
 }
 
 func TestJOSDecoder_ParseWelcomePack(t *testing.T) {
-	// Payload simulando bloco serializado do WelcomePack
+	// Payload simulating the serialized block of the WelcomePack
 	// "WelcomePack" + SUID (8b) + Flags (1b: 0x0C) + NumFields (2b: 0x0000) + TC_ENDBLOCKDATA (1b: 0x78) + SuperClass (1b: 0x70) + TC_BLOCKDATA (1b: 0x77) + BlockLen (1b: 0x41)
 	prefix := []byte("WelcomePack\x03\xCC\x42\xB0\xDA\x80\x25\xD4\x0C\x00\x00\x78\x70\x77\x41")
 	// 4 bytes fedHandle (1), 4 bytes federateHandle (42)
@@ -131,36 +131,36 @@ func TestJOSDecoder_ParseWelcomePack(t *testing.T) {
 
 	info, err := ParseWelcomePack(raw)
 	if err != nil {
-		t.Fatalf("falha ao parsear WelcomePack: %v", err)
+		t.Fatalf("failed to parse the WelcomePack: %v", err)
 	}
 
 	if info.FederationHandle != 1 {
-		t.Errorf("FederationHandle esperado 1, obtido %d", info.FederationHandle)
+		t.Errorf("FederationHandle expected 1, got %d", info.FederationHandle)
 	}
 	if info.FederateHandle != 42 {
-		t.Errorf("FederateHandle esperado 42, obtido %d", info.FederateHandle)
+		t.Errorf("FederateHandle expected 42, got %d", info.FederateHandle)
 	}
 	if info.FederationName != "ExampleFederation" {
-		t.Errorf("FederationName esperado ExampleFederation, obtido %s", info.FederationName)
+		t.Errorf("FederationName expected ExampleFederation, got %s", info.FederationName)
 	}
 	if info.FederateName != "ValhallaNode" {
-		t.Errorf("FederateName esperado ValhallaNode, obtido %s", info.FederateName)
+		t.Errorf("FederateName expected ValhallaNode, got %s", info.FederateName)
 	}
 	if info.FederateType != "ieee1516e" {
-		t.Errorf("FederateType esperado ieee1516e, obtido %s", info.FederateType)
+		t.Errorf("FederateType expected ieee1516e, got %s", info.FederateType)
 	}
 }
 
 func TestJOSDecoder_InvalidHeaders(t *testing.T) {
-	// 1. Dados muito curtos
+	// 1. Data too short
 	dec := NewJOSDecoder([]byte{0xAC, 0xED})
 	if err := dec.ReadStreamHeader(); err == nil {
-		t.Error("esperava erro para header truncado")
+		t.Error("expected an error for a truncated header")
 	}
 
-	// 2. Magic incorreto
+	// 2. Wrong magic
 	dec2 := NewJOSDecoder([]byte{0x12, 0x34, 0x00, 0x05})
 	if err := dec2.ReadStreamHeader(); err == nil {
-		t.Error("esperava erro para STREAM_MAGIC incorreto")
+		t.Error("expected an error for a wrong STREAM_MAGIC")
 	}
 }

@@ -9,49 +9,49 @@ import (
 func TestTemplates_BuildWelcomePackAndSuccess(t *testing.T) {
 	succ := BuildSuccessResponsePayload()
 	if len(succ) != 83 {
-		t.Errorf("tamanho esperado de ResponseMessage 83, obtido %d", len(succ))
+		t.Errorf("expected ResponseMessage size 83, got %d", len(succ))
 	}
 
 	wp, err := BuildWelcomePackPayload(1, 42)
 	if err != nil {
-		t.Fatalf("falha ao gerar WelcomePack: %v", err)
+		t.Fatalf("failed to build the WelcomePack: %v", err)
 	}
 
 	info, err := ParseWelcomePack(wp)
 	if err != nil {
-		t.Fatalf("falha ao parsear WelcomePack gerado: %v", err)
+		t.Fatalf("failed to parse the built WelcomePack: %v", err)
 	}
 
 	if info.FederationHandle != 1 {
-		t.Errorf("FederationHandle esperado 1, obtido %d", info.FederationHandle)
+		t.Errorf("FederationHandle expected 1, got %d", info.FederationHandle)
 	}
 	if info.FederateHandle != 42 {
-		t.Errorf("FederateHandle esperado 42, obtido %d", info.FederateHandle)
+		t.Errorf("FederateHandle expected 42, got %d", info.FederateHandle)
 	}
 
 	cfResp := BuildCreateFederationResponsePayload(7)
 	if len(cfResp) == 0 {
-		t.Fatal("esperava payload nao vazio para CreateFederationResponse")
+		t.Fatal("expected a non-empty payload for CreateFederationResponse")
 	}
 
 	errResp := BuildErrorResponsePayload("test error")
 	decErr, err := DeserializePorticoControlMessage(errResp)
 	if err != nil {
-		t.Fatalf("falha ao deserializar ErrorResponse: %v", err)
+		t.Fatalf("failed to deserialize ErrorResponse: %v", err)
 	}
 	if isErr, _ := decErr.Get("isError").(bool); !isErr {
-		t.Errorf("esperava isError=true em ErrorResponse")
+		t.Errorf("expected isError=true in ErrorResponse")
 	}
 	if exc, _ := decErr.Get("exception").(string); exc != "test error" {
-		t.Errorf("esperava exception='test error', obtido %q", exc)
+		t.Errorf("expected exception='test error', got %q", exc)
 	}
 	regResp := BuildRegisterObjectResponsePayload(10, 1034, "Thor_Soda")
 	if len(regResp) == 0 {
-		t.Fatal("esperava payload nao vazio para RegisterObjectResponse")
+		t.Fatal("expected a non-empty payload for RegisterObjectResponse")
 	}
 	decReg, err := DeserializePorticoControlMessage(regResp)
 	if err != nil {
-		t.Fatalf("falha ao deserializar RegisterObjectResponse: %v", err)
+		t.Fatalf("failed to deserialize RegisterObjectResponse: %v", err)
 	}
 	results := decReg.Get("results").(*metamodel.JavaObject)
 	var handleVal any
@@ -65,10 +65,10 @@ func TestTemplates_BuildWelcomePackAndSuccess(t *testing.T) {
 		nameVal = m["object-name"]
 	}
 	if handleVal == nil {
-		t.Errorf("chave 'object-handle' nao encontrada em RegisterObjectResponse")
+		t.Errorf("key 'object-handle' not found in RegisterObjectResponse")
 	}
 	if nameVal != "Thor_Soda" {
-		t.Errorf("chave 'object-name' inesperada: %v", nameVal)
+		t.Errorf("unexpected key 'object-name': %v", nameVal)
 	}
 }
 
@@ -76,58 +76,58 @@ func TestHashSet_MetamodelRoundtrip(t *testing.T) {
 	hs := metamodel.NewJavaHashSet([]any{"item1", "item2"})
 	enc := NewJOSEncoder()
 	if err := enc.WriteObject(hs); err != nil {
-		t.Fatalf("falha ao codificar HashSet: %v", err)
+		t.Fatalf("failed to encode the HashSet: %v", err)
 	}
 
 	dec := NewJOSDecoder(enc.Bytes())
 	objAny, err := dec.ReadObject()
 	if err != nil {
-		t.Fatalf("falha ao decodificar HashSet: %v", err)
+		t.Fatalf("failed to decode the HashSet: %v", err)
 	}
 
 	obj, ok := objAny.(*metamodel.JavaObject)
 	if !ok {
-		t.Fatalf("esperava *JavaObject, obtido %T", objAny)
+		t.Fatalf("expected *JavaObject, got %T", objAny)
 	}
 
 	elements, ok := obj.Get("elements").([]any)
 	if !ok || len(elements) != 2 {
-		t.Fatalf("esperava 2 elementos no HashSet, obtido %v", elements)
+		t.Fatalf("expected 2 elements in the HashSet, got %v", elements)
 	}
 }
 
 func TestTimeManagement_MetamodelPayloads(t *testing.T) {
 	dblResp := BuildDoubleResponsePayload(0.0)
 	if len(dblResp) == 0 {
-		t.Fatal("esperava payload nao vazio para DoubleResponse")
+		t.Fatal("expected a non-empty payload for DoubleResponse")
 	}
 
 	obj, err := DeserializePorticoControlMessage(dblResp)
 	if err != nil {
-		t.Fatalf("falha ao decodificar DoubleResponse: %v", err)
+		t.Fatalf("failed to decode DoubleResponse: %v", err)
 	}
 	resultsMap, ok := obj.Get("results").(*metamodel.JavaObject)
 	if !ok {
-		t.Fatalf("esperava results HashMap, obtido %T", obj.Get("results"))
+		t.Fatalf("expected results HashMap, got %T", obj.Get("results"))
 	}
 	entries, ok := resultsMap.Get("entries").(map[any]any)
 	if !ok {
-		t.Fatalf("esperava entries map, obtido %T", resultsMap.Get("entries"))
+		t.Fatalf("expected entries map, got %T", resultsMap.Get("entries"))
 	}
 	resObj, ok := entries["result"].(*metamodel.JavaObject)
 	if !ok {
-		t.Fatalf("esperava resObj *JavaObject, obtido %T", entries["result"])
+		t.Fatalf("expected resObj *JavaObject, got %T", entries["result"])
 	}
 	val, ok := resObj.Get("value").(float64)
 	if !ok || val != 0.0 {
-		t.Fatalf("esperava double 0.0, obtido %v", resObj.Get("value"))
+		t.Fatalf("expected double 0.0, got %v", resObj.Get("value"))
 	}
 
 	tagPayload, err := BuildTimeAdvanceGrantPayload(1, 1.0)
 	if err != nil {
-		t.Fatalf("falha ao gerar TimeAdvanceGrant: %v", err)
+		t.Fatalf("failed to build TimeAdvanceGrant: %v", err)
 	}
 	if len(tagPayload) == 0 {
-		t.Fatal("esperava payload nao vazio para TimeAdvanceGrant")
+		t.Fatal("expected a non-empty payload for TimeAdvanceGrant")
 	}
 }

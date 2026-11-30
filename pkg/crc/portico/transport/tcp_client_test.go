@@ -10,7 +10,7 @@ import (
 	"github.com/icemagno/valhalla/pkg/crc/portico/wire"
 )
 
-// mockPorticoServer simula fielmente a rotina do TcpServerTransport e TcpClientProxy do Portico
+// mockPorticoServer faithfully simulates the routine of the Portico TcpServerTransport and TcpClientProxy
 func mockPorticoServer(t *testing.T, ln net.Listener, welcomeText string) {
 	conn, err := ln.Accept()
 	if err != nil {
@@ -18,50 +18,50 @@ func mockPorticoServer(t *testing.T, ln net.Listener, welcomeText string) {
 	}
 	defer conn.Close()
 
-	// 1. Enviar magic de boas-vindas 0xBEEF
+	// 1. Send the welcome magic 0xBEEF
 	if err := binary.Write(conn, binary.BigEndian, MagicWelcome); err != nil {
-		t.Errorf("mock: erro enviando 0xBEEF: %v", err)
+		t.Errorf("mock: error sending 0xBEEF: %v", err)
 		return
 	}
 
-	// 2. Enviar tamanho da string de boas-vindas
+	// 2. Send the length of the welcome string
 	msgBytes := []byte(welcomeText)
 	if err := binary.Write(conn, binary.BigEndian, int32(len(msgBytes))); err != nil {
-		t.Errorf("mock: erro enviando tamanho: %v", err)
+		t.Errorf("mock: error sending the length: %v", err)
 		return
 	}
 
-	// 3. Enviar texto de boas-vindas
+	// 3. Send the welcome text
 	if _, err := conn.Write(msgBytes); err != nil {
-		t.Errorf("mock: erro enviando texto: %v", err)
+		t.Errorf("mock: error sending the text: %v", err)
 		return
 	}
 
-	// 4. Enviar sinal de prontidao 0xFEED
+	// 4. Send the ready signal 0xFEED
 	if err := binary.Write(conn, binary.BigEndian, MagicReady); err != nil {
-		t.Errorf("mock: erro enviando 0xFEED: %v", err)
+		t.Errorf("mock: error sending 0xFEED: %v", err)
 		return
 	}
 
-	// 5. Ler resposta de prontidao do cliente (0xFEED)
+	// 5. Read the ready answer of the client (0xFEED)
 	var clientReady int32
 	if err := binary.Read(conn, binary.BigEndian, &clientReady); err != nil {
-		t.Errorf("mock: erro lendo resposta do cliente: %v", err)
+		t.Errorf("mock: error reading the client answer: %v", err)
 		return
 	}
 	if clientReady != MagicReady {
-		t.Errorf("mock: resposta do cliente invalida: 0x%X", clientReady)
+		t.Errorf("mock: invalid client answer: 0x%X", clientReady)
 		return
 	}
 
-	// 6. Loop de eco/recepcao de bundles 0xCAFE
+	// 6. Echo/receive loop of 0xCAFE bundles
 	for {
 		var magic int32
 		if err := binary.Read(conn, binary.BigEndian, &magic); err != nil {
-			return // Conexao encerrada normalmente
+			return // Connection closed normally
 		}
 		if magic != MagicTCPBundle {
-			t.Errorf("mock: magic de bundle inesperado: 0x%X", magic)
+			t.Errorf("mock: unexpected bundle magic: 0x%X", magic)
 			return
 		}
 
@@ -77,11 +77,11 @@ func mockPorticoServer(t *testing.T, ln net.Listener, welcomeText string) {
 
 		var hdr wire.Header
 		if err := hdr.UnmarshalBinary(buf[:wire.HeaderLength]); err != nil {
-			t.Errorf("mock: erro decodificando cabecalho: %v", err)
+			t.Errorf("mock: error decoding the header: %v", err)
 			return
 		}
 
-		// Responder de volta com uma confirmacao de sucesso (ControlResponseOK)
+		// Answer back with a success confirmation (ControlResponseOK)
 		respHdr := wire.Header{
 			Flags:         0,
 			PayloadLength: 0,
@@ -105,7 +105,7 @@ func mockPorticoServer(t *testing.T, ln net.Listener, welcomeText string) {
 func TestTCPClient_HandshakeAndExchange(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		t.Fatalf("falha ao abrir listener local: %v", err)
+		t.Fatalf("failed to open the local listener: %v", err)
 	}
 	defer ln.Close()
 
@@ -115,49 +115,49 @@ func TestTCPClient_HandshakeAndExchange(t *testing.T) {
 	client := NewTCPClient(ln.Addr().String())
 	err = client.Connect(2 * time.Second)
 	if err != nil {
-		t.Fatalf("falha ao conectar e executar handshake: %v", err)
+		t.Fatalf("failed to connect and run the handshake: %v", err)
 	}
 	defer client.Close()
 
 	if !client.IsConnected() {
-		t.Fatal("esperava que o cliente estivesse conectado")
+		t.Fatal("expected the client to be connected")
 	}
 
 	if client.WelcomeMessage() != welcomeStr {
-		t.Errorf("mensagem de boas-vindas incorreta: esperado %q, obtido %q", welcomeStr, client.WelcomeMessage())
+		t.Errorf("wrong welcome message: expected %q, got %q", welcomeStr, client.WelcomeMessage())
 	}
 
-	// Testar envio de pacote (RtiProbe)
+	// Test sending a packet (RtiProbe)
 	reqHdr := wire.NewControlRequest(wire.MsgRtiProbe, 101, 10, 0, 0)
 	if err := client.SendPacket(reqHdr, nil); err != nil {
-		t.Fatalf("falha ao enviar pacote bundle: %v", err)
+		t.Fatalf("failed to send the bundle packet: %v", err)
 	}
 
-	// Receber resposta de controle
+	// Receive the control response
 	respHdr, payload, err := client.ReadPacket()
 	if err != nil {
-		t.Fatalf("falha ao receber resposta bundle: %v", err)
+		t.Fatalf("failed to receive the bundle response: %v", err)
 	}
 
 	if respHdr.CallType != wire.CallTypeControlResponseOK {
-		t.Errorf("CallType inesperado na resposta: %s", respHdr.CallType)
+		t.Errorf("unexpected CallType in the response: %s", respHdr.CallType)
 	}
 	if respHdr.RequestId != 101 {
-		t.Errorf("RequestId inesperado na resposta: esperado 101, obtido %d", respHdr.RequestId)
+		t.Errorf("unexpected RequestId in the response: expected 101, got %d", respHdr.RequestId)
 	}
 	if len(payload) != 0 {
-		t.Errorf("payload inesperado na resposta: %d bytes", len(payload))
+		t.Errorf("unexpected payload in the response: %d bytes", len(payload))
 	}
 }
 
 func TestTCPClient_ConnectionFailure(t *testing.T) {
-	// Tentar conectar em porta fechada
+	// Try to connect to a closed port
 	client := NewTCPClient("127.0.0.1:54321")
 	err := client.Connect(200 * time.Millisecond)
 	if err == nil {
-		t.Fatal("esperava erro de conexao, mas passou")
+		t.Fatal("expected a connection error, but it succeeded")
 	}
 	if client.IsConnected() {
-		t.Fatal("cliente nao deveria estar marcado como conectado")
+		t.Fatal("the client should not be marked as connected")
 	}
 }

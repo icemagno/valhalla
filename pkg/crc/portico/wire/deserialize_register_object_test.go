@@ -7,12 +7,12 @@ import (
 func TestDeserializeRegisterObject(t *testing.T) {
 	data, err := NewRegisterObjectMsg(1034, "ThorObject")
 	if err != nil {
-		t.Fatalf("falha ao serializar RegisterObject: %v", err)
+		t.Fatalf("failed to serialize RegisterObject: %v", err)
 	}
 
 	obj, err := DeserializePorticoControlMessage(data)
 	if err != nil {
-		t.Fatalf("falha ao deserializar RegisterObject: %v", err)
+		t.Fatalf("failed to deserialize RegisterObject: %v", err)
 	}
 
 	t.Logf("Deserialized object: %+v", obj)
@@ -22,9 +22,9 @@ func TestDeserializeRegisterObject(t *testing.T) {
 	t.Logf("objectName: %v (ok=%v)", objectName, ok)
 
 	if classHandle != 1034 {
-		t.Errorf("esperava classHandle=1034, obteve %d", classHandle)
+		t.Errorf("expected classHandle=1034, got %d", classHandle)
 	}
 	if objectName != "ThorObject" {
-		t.Errorf("esperava objectName='ThorObject', obteve %q", objectName)
+		t.Errorf("expected objectName='ThorObject', got %q", objectName)
 	}
 }
