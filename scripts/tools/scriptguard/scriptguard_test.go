@@ -49,7 +49,7 @@ func TestBatchFilesAreASCII_DetectsNonASCII(t *testing.T) {
 	}{
 		{"ascii LF", "@echo off\nrem ok\n", false, 0, 0, 0},
 		{"ascii CRLF", "@echo off\r\nrem ok\r\n", false, 0, 0, 0},
-		{"vazio", "", false, 0, 0, 0},
+		{"empty", "", false, 0, 0, 0},
 		{"accented comment", "@echo off\nrem quarantine \u00e9\n", true, 2, 16, 0xC3},
 		{"BOM UTF-8", "\xEF\xBB\xBF@echo off\n", true, 1, 1, 0xEF},
 		{"byte 0xFF isolado", "@echo off\r\nset A=1\r\necho \xFF\r\n", true, 3, 6, 0xFF},
@@ -113,11 +113,11 @@ func TestFirstBareLF(t *testing.T) {
 		bad  bool
 		line int
 	}{
-		{"CRLF puro", "@echo off\r\nrem ok\r\n", false, 0},
-		{"vazio", "", false, 0},
+		{"pure CRLF", "@echo off\r\nrem ok\r\n", false, 0},
+		{"empty", "", false, 0},
 		{"no final line break", "@echo off", false, 0},
 		{"lone CR is not an LF break", "a\rb\r\n", false, 0},
-		{"LF puro", "@echo off\nrem x\n", true, 1},
+		{"pure LF", "@echo off\nrem x\n", true, 1},
 		{"misto", "@echo off\r\nset A=1\nrem x\r\n", true, 2},
 		{"LF at the start", "\n@echo off\r\n", true, 1},
 	}

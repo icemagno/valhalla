@@ -1259,3 +1259,60 @@ Abaixo, só os marcos antigos que ainda descrevem o código atual do CRC. Cada u
 - **Cláusulas usadas:** nenhuma (ambiente e scripts).
 - **Decisões pela regra 2:** nenhuma.
 - **Evidência (veredito pelo código de saída e pela saída completa):** `go test ./scripts/tools/scriptguard/` saiu com código 0 (ASCII e CRLF dos `.bat` que sobraram); `scripts\test-all.bat` e `bash scripts/test-all.sh` saíram com código 0, sem nenhuma linha FAIL e sem data race.
+
+## TM-054 · 30/11/2026 · T0.4.0.10.6 · Verificação de português no `test-all` e varredura de "HLA-4"
+
+- **O que foi feito:**
+  - **Ferramenta nova `scripts/tools/langcheck`:**
+    - **O que ela verifica:** em cada `.go`, todas as linhas de todo comentário e de todo texto entre aspas, com o scanner do Go; nos `.sh`, `.bat` e `.cmd`, todas as linhas. Outros arquivos não entram: os documentos de gestão (`.md`), o HTML e o `assets/logo.svg`, que por isso não precisa de exceção.
+    - **O que conta como português:** uma letra acentuada do português, ou uma das palavras de `words.go`. A lista parte do filtro das T0.4.0.10.5a a 5c, mais as palavras que só as revisões completas acharam (TM-051 e TM-052), mais "projeto". As palavras curtas comuns a nomes e ao inglês ("de", "da", "com", "em", "para", "que") ficam de fora de propósito, porque davam falso positivo: o `github.com` dos imports, "de-interleaves" e o nome do autor.
+    - **Pastas puladas:** `.git`, `node_modules` e `docs`. A pasta `testdata` é verificada.
+    - **Exceções:** cada exceção nomeia um arquivo e, opcionalmente, um texto da linha. Uma exceção que não desculpa nada vira ela mesma um achado, para a lista não virar estoque.
+    - **Códigos de saída:** 0, 1 (achados) e 2 (erro de operação).
+  - **Exceções registradas (`repoExceptions`, em `words.go`):**
+    - `scripts/tools/langcheck/words.go` (a própria lista) e `langcheck_test.go` (amostras que a verificação precisa acusar);
+    - as palavras antigas da quarentena, rejeitadas de propósito (TM-034): em `scripts/tools/pendingsuite/discover.go` ("Destino"), em `pendingsuite_test.go` ("Destino:" e "…usula:") e na fixture `testdata/violations/v/rules_test.go`;
+    - `pkg/crc/core/merkle_tree_test.go`, que sai na T2a.0b (R8, TM-042) e ficou fora da 5b (TM-051).
+  - **Passo novo no `test-all`:** `[2/5] Checking that the code has no Portuguese (go run ./scripts/tools/langcheck)`, em `scripts/test-all.sh` e `scripts/test-all.bat` (o `.bat` para com `if errorlevel 1 goto :fail`); os passos foram renumerados de 1/4–4/4 para 1/5–5/5. O `.bat` continua em ASCII com CRLF.
+  - **Teste novo no `scriptguard`:** `TestTestAllRunsLangCheck` confere que os dois scripts rodam o passo antes do `go test`, e que o `.bat` para logo depois.
+- **Restos de português traduzidos nesta tarefa, para a verificação passar** (nenhuma tarefa de tradução anterior cobria estes arquivos):
+  - **`pkg/logger/logger_test.go`:** 18 linhas, com as mensagens de log usadas pelo teste (mudadas juntas nas chamadas e nas verificações `strings.Contains`) e as mensagens de falha.
+  - **`pkg/logger/logger.go:2`:** "Projeto Valhalla" passou a "Project Valhalla". É só o comentário de cabeçalho; nenhum token de código mudou.
+  - **`scripts/tools/scriptguard`:** a mensagem "ler %s: %v" (`helpers_test.go`) e os nomes de caso "vazio", "CRLF puro" e "LF puro" (`scriptguard_test.go`).
+- **Red e Green:**
+  - **Testes da ferramenta:** escritos antes; não compilavam sem ela.
+  - **`TestRepositoryHasNoPortuguese`:** falhou listando os restos acima e, numa segunda rodada, o próprio `main.go`. As exceções e a classe de acentos passaram para o `words.go`.
+  - **A palavra "projeto":** o caso do detector falhou primeiro; com a palavra na lista, o teste do repositório acusou `pkg/logger/logger.go:2`; com o comentário traduzido, passou.
+  - **`TestTestAllRunsLangCheck`:** falhou nos dois scripts antes do passo.
+  - **Mutação:** um arquivo temporário com o comentário "// falha temporaria da mutacao" em `pkg/crc` fez o `scripts\test-all.bat` parar no passo 2, com código 1. O arquivo foi apagado.
+- **Limite conhecido:** identificadores não são verificados. Uma busca manual por palavras portuguesas em identificadores dos `.go` só achou falso positivo (`ValidateOffsets`).
+- **Varredura de "1516-2025", "HLA-4", "HLA 4" e "hla4" no código e nos testes (59 ocorrências; para o desenvolvedor decidir caso a caso, sem correção):**
+  1. **Vistas de fora do CRC (afirmações sobre a norma que o CRC não implementa):**
+     - `pkg/common/version.go:13` (`StandardVersion = "IEEE 1516-2025 (HLA-4)"`): impresso no banner do executável (`cmd/valhalla-crc/main.go:28`) e devolvido em `/api/v1/status` do gateway Web (`pkg/crc/web_gateway.go:135`);
+     - `pkg/crc/web_dispatchers.go:45`: o "connect" do gateway Web responde `"version": "IEEE 1516-2025 (HLA-4 Web Profile)"`.
+  2. **Gateway Web, que sai do acesso de federados na Sprint 12 (R7):** `pkg/common/handles.go:47` e `:57`; `cmd/valhalla-crc/main.go:59` (ajuda do flag); `pkg/crc/server.go:109`; `pkg/crc/web_gateway.go:1`, `:22`, `:76`, `:136` e `:207`; `pkg/crc/web_session.go:1` e `:59`; `test/integration/web_gateway_test.go:1`, `:17` e `:319`. Não confirmado: que exista um "HLA-4 Web Profile" na 1516-2025.
+  3. **Cláusulas atribuídas à 1516-2025 em código da fase 2010:**
+     - nos despachantes: `native_dispatchers.go:17`, `native_dispatch_declaration.go:9`, `native_dispatch_object.go:10` e `:203`, `native_dispatch_time.go:9`, `native_dispatch_ddm_omt.go:10` e `:219`, `native_handler.go:12` e `:108`;
+     - no motor e nos tipos: `core/ownership.go:21`, `core/omt_registry.go:26`, `domain_service.go:243`, `models.go:445` (a verificação de privilégio de exclusão), `pkg/common/errors.go:5`, `pkg/common/handles.go:3` e `:29`.
+
+     Os números de cláusula (4 a 10) são os da 1516.1-2010; cada item precisa ser conferido contra o que o código faz antes de mudar o texto.
+  4. **Versão do VAL4 descrita como HLA-4:** `pkg/common/protocol.go:12`, `:17` e `:113`. O byte de versão 4 é a versão do próprio VAL4, e não da norma.
+  5. **Cabeçalhos "Sovereign HLA-4 Run-Time Infrastructure":** `pkg/common/merkle.go:1`, `payloads.go:1`, `ssz.go:1`, `ssz_test.go:1`, `version.go:1`, `pkg/crc/core/merkle_tree.go:1` e `pkg/logger/logger.go:2`. Os de `merkle.go` e `merkle_tree.go` saem na T2a.0b (R8).
+  6. **Nomes e dados de teste:**
+     - `pkg/crc/normative_hla4_test.go`: `TestHLA4_DeletePrivilegeTransfer`, `TestHLA4_DivestedAttributeCannotBeUpdated` e `TestHLA4_DDM_RealOMTDimensionHandles1001`;
+     - `pkg/crc/domain_service_test.go:78` e `:216` ("Normative HLA-4 check");
+     - o tipo de federado `"native-hla4"` (`pkg/common/payloads_test.go:95`, `pkg/crc/server_test.go:108`);
+     - os dados `"valhalla-hla4"` (`pkg/common/ssz_security_test.go:10`) e `"Project Valhalla Sovereign HLA-4"` (`pkg/common/ssz_test.go:353`), que só testam determinismo e não alimentam vetor fixo.
+  7. **Corretos, a manter:** a reserva da faixa de códigos a partir de 1001 para a tabela da 1516-2025 (decisão I-1: `hla_exceptions_gen.go:11`, `hla_exceptions_test.go:56`, `scripts/tools/exccodes/main.go:22` e `:158`), e os casos que testam a rejeição de cláusula da norma errada (`pendingsuite_test.go:152` e a fixture `testdata/violations/v/rules_test.go:13`).
+  8. **Já com destino:** o cabeçalho "Project Valhalla (HLA-4 RTI)" de `scripts/test-all.sh:8` e `.bat:5` (decisão D6, Sprint 12).
+- **Cláusulas usadas:** nenhuma (ferramenta de desenvolvimento).
+- **Decisões pela regra 2:** nenhuma.
+- **Evidência (veredito pelo código de saída e pela saída completa):**
+  - **`test-all`:** `scripts\test-all.bat` e `bash scripts/test-all.sh` saíram com código 0, com "langcheck: no Portuguese found" no passo 2/5, sem nenhuma linha FAIL e sem data race.
+  - **Quarentena:** `scripts\test-conformance-pending.bat` saiu com código 0: 22 testes falhando como esperado, 0 violações.
+  - **Guardas:** `scriptguard` (10 testes) e `distguard` (5 testes) com código 0. A ferramenta nova só roda por `go run` e não entra em nenhum binário.
+  - **Cobertura (três medições antes e três depois):** `pkg/logger` em 88/125 nas seis; a produção do pacote mudou só no comentário de cabeçalho. `scripts/tools/langcheck` em 91/102 nas três medições depois; o pacote é novo.
+- **Tamanho:**
+  - **Ferramenta:** 269 linhas de produção (`main.go` com 225 e `words.go` com 44).
+  - **Testes:** 214 linhas (173 da ferramenta e 41 do `scriptguard`).
+  - **Tradução e scripts:** 39 linhas alteradas nos arquivos existentes.

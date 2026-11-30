@@ -15,33 +15,33 @@ func TestLogger_BasicLevelsAndFlush(t *testing.T) {
 		module: "TEST_MOD",
 	}
 
-	log.Debug("mensagem de debug: %d", 42)
-	log.Info("mensagem de info")
-	log.Warn("alerta de warn")
-	log.Error("erro ocorrido")
-	log.Critical("falha critica")
-	log.Trace("trace ignorado porque level e debug")
+	log.Debug("debug message: %d", 42)
+	log.Info("info message")
+	log.Warn("warn alert")
+	log.Error("error occurred")
+	log.Critical("critical failure")
+	log.Trace("trace ignored because the level is debug")
 
 	Flush()
 
 	output := buf.String()
-	if !strings.Contains(output, "mensagem de debug: 42") {
-		t.Errorf("esperava conter debug: %s", output)
+	if !strings.Contains(output, "debug message: 42") {
+		t.Errorf("expected to contain debug: %s", output)
 	}
-	if !strings.Contains(output, "mensagem de info") {
-		t.Errorf("esperava conter info: %s", output)
+	if !strings.Contains(output, "info message") {
+		t.Errorf("expected to contain info: %s", output)
 	}
-	if !strings.Contains(output, "alerta de warn") {
-		t.Errorf("esperava conter warn: %s", output)
+	if !strings.Contains(output, "warn alert") {
+		t.Errorf("expected to contain warn: %s", output)
 	}
-	if !strings.Contains(output, "erro ocorrido") {
-		t.Errorf("esperava conter error: %s", output)
+	if !strings.Contains(output, "error occurred") {
+		t.Errorf("expected to contain error: %s", output)
 	}
-	if !strings.Contains(output, "falha critica") {
-		t.Errorf("esperava conter critical: %s", output)
+	if !strings.Contains(output, "critical failure") {
+		t.Errorf("expected to contain critical: %s", output)
 	}
-	if strings.Contains(output, "trace ignorado") {
-		t.Errorf("nao esperava conter trace: %s", output)
+	if strings.Contains(output, "trace ignored") {
+		t.Errorf("did not expect to contain trace: %s", output)
 	}
 }
 

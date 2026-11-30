@@ -88,7 +88,7 @@ func readRepoFile(t *testing.T, root, rel string) []byte {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
 	if err != nil {
-		t.Fatalf("ler %s: %v", rel, err)
+		t.Fatalf("read %s: %v", rel, err)
 	}
 	return data
 }
