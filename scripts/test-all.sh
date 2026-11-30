@@ -8,13 +8,16 @@ echo "===================================================================="
 echo "  Project Valhalla (HLA-4 RTI) - Full Verification & Test Suite"
 echo "===================================================================="
 
-echo "[1/3] Running go vet ./..."
+echo "[1/4] Checking gofmt formatting and LF line endings (go run ./scripts/tools/gofmtcheck)"
+go run ./scripts/tools/gofmtcheck
+
+echo "[2/4] Running go vet ./..."
 go vet ./...
 
-echo "[2/3] Running go build ./..."
+echo "[3/4] Running go build ./..."
 go build ./...
 
-echo "[3/3] Running go test -race -count=1 -cover ./..."
+echo "[4/4] Running go test -race -count=1 -cover ./..."
 go test -race -count=1 -cover ./...
 
 echo ""
