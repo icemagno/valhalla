@@ -195,7 +195,7 @@ Serviços e callbacks da norma: 201 (150 + 51).
 | 9.5 | `registerObjectInstanceWithRegions` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
 | 9.6 | `associateRegionsForUpdates` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ | peça central do DDM da norma |
 | 9.7 | `unassociateRegionsForUpdates` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
-| 9.8 | `subscribeObjectClassAttributesWithRegions` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | uma região só, sem pares atributos/regiões |
+| 9.8 | `subscribeObjectClassAttributesWithRegions` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | uma região só, sem pares atributos/regiões; achados da TM-059 (destino Sprint 5; testes pelo fio na T0.4.7, só pelo caminho da norma): (a) a região usa intervalos fechados (`pkg/crc/core/morton.go:193-195` e `:229-240`), e a 9.1.4 define `[lower, upper)`; (b) quem assina com região descobre qualquer instância da classe, sem considerar a região (`pkg/crc/core/interest_matcher.go:309-315`); (c) a atualização comum (tipo 42) não considera as assinaturas com região (`pkg/crc/domain_service.go:290-297`); (d) o casamento é de ponto em caixa, não de sobreposição de regiões (a 9.6 não existe) |
 | 9.8 | `subscribeObjectClassAttributesPassivelyWithRegions` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
 | 9.9 | `unsubscribeObjectClassAttributesWithRegions` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
 | 9.10 | `subscribeInteractionClassWithRegions` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
@@ -236,7 +236,7 @@ Serviços e callbacks da norma: 201 (150 + 51).
 | 10.27 | `getDimensionUpperBound` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
 | 10.28 | `getDimensionHandleSet` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
 | 10.29 | `getRangeBounds` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
-| 10.30 | `setRangeBounds` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | `audit3` 3.7: handles 0..3; sem commit; região de outro federado é aceita, em vez de `RegionNotCreatedByThisFederate` (`pkg/crc/models.go:565`); teste em quarentena `TestVAL4Pending_SetRangeBounds_RegionNotCreatedByThisFederate` (TM-030, destino Sprint 5) |
+| 10.30 | `setRangeBounds` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | `audit3` 3.7: handles 0..3; sem commit; região de outro federado é aceita, em vez de `RegionNotCreatedByThisFederate` (`pkg/crc/models.go:565`); teste em quarentena `TestVAL4Pending_SetRangeBounds_RegionNotCreatedByThisFederate` (TM-030, destino Sprint 5); limites acima de 2^21 − 1 são truncados em silêncio pela codificação Morton (`pkg/crc/core/morton.go:31`), e o casamento com a atualização espacial erra nos dois sentidos (TM-059); o limite superior não é conferido contra o limite da dimensão no FOM, e o limite inferior igual ao superior é aceito, em vez de `InvalidRangeBound` (10.30.3 h e i; `pkg/crc/models.go:573`); testes pelo fio na T0.4.7 (TM-059, destino Sprint 5) |
 | 10.31 | `normalizeFederateHandle` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC/SDK, não envolve o CRC |
 | 10.32 | `normalizeServiceGroup` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC/SDK, não envolve o CRC |
 | 10.33 | `enableObjectClassRelevanceAdvisorySwitch` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
@@ -298,8 +298,8 @@ Nada disto pode ser visível ao federado. Remover ou manter estritamente interno
 
 | Item | Onde | Ação proposta |
 | :--- | :--- | :--- |
-| `NativeMsgSetMetricBounds` (coordenadas ECEF) | `pkg/common`, `pkg/crc` | Remover; o DDM passa a receber só regiões e extensões da norma |
-| `NativeMsgUpdateAttributesSpatial` (x, y, z por atualização) | `pkg/common`, `pkg/crc` | Remover; o Morton é derivado das regiões dentro do motor |
+| `NativeMsgSetMetricBounds` (coordenadas ECEF) | `pkg/common`, `pkg/crc` | Remover (T5.1a, R10); o DDM passa a receber só regiões e extensões da norma |
+| `NativeMsgUpdateAttributesSpatial` (x, y, z por atualização) | `pkg/common`, `pkg/crc` | Remover; o motor calcula a sobreposição das regiões pela 9.1.4 (R10, T5.1a). Até lá (TM-059): a conversão métrica para a grade de cerca de 9,5 m faz um ponto até cerca de 4,8 m fora da região contar como dentro, e pontos além de ±10.000 km são levados à borda da grade e contam como dentro das regiões que a tocam |
 | Árvore Merkle: `NativeMsgGetMerkleProof`, raiz no cabeçalho VAL4, recusa por raiz divergente, `FederationStateTree` e auditoria por objeto | `pkg/common`, `pkg/crc` | Remover inteira (R8, TM-042): tarefas T2a.0a e T2a.0b |
 | `NativeMsgHeartbeat` | `pkg/common`, `pkg/crc` | Só como mecanismo interno do protocolo |
 | Gateway Web em JSON e `web_dashboard.html` | `pkg/crc/web_*` | Decisão R7 do plano: remover o acesso de federados na Sprint 12; o painel fica só para operação e, a partir da Sprint 9, usa o MOM |

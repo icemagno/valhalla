@@ -34,7 +34,7 @@
 Consequências:
 - **Somente a API do HLA Evolved** (`hla.rti1516e` em Java, headers `RTI/` em C++) nesta fase. O HLA-4 é a fase seguinte (seção 9).
 - **Nada proprietário visível ao federado:** nenhum método, sobrecarga, parâmetro, tipo, pacote auxiliar ou "extensão Valhalla". Nenhum SDK C, API Go ou SDK Web próprio como produto.
-- O motor próprio (Euler Tour, bitsets, Morton, SSZ) existe apenas dentro do CRC e do LRC, atrás de chamadas agnósticas.
+- O motor próprio (Euler Tour, bitsets, SSZ) existe apenas dentro do CRC e do LRC, atrás de chamadas agnósticas.
 - Federados, exemplos e SDKs antigos do próprio projeto (inclusive `cert/`, que está no repositório `valhalla-legacy`, com uma cópia de referência em `hla-rti-docs/cert`, fora dos repositórios) não são restrição.
 
 ## 3. Regras de trabalho (resumo do `claude.md`)
@@ -68,10 +68,10 @@ LRC (DLL em Go)                               sessão, correlação pedido/respo
 CRC
  ├─ Mensagem   formato do pedido no VAL4
  ├─ Handler    valida, chama o domínio, responde ou envia callbacks
- └─ Motor      implementação concreta e soberana (Euler Tour, bitsets, Morton)
+ └─ Motor      implementação concreta e soberana (Euler Tour, bitsets)
 ```
 
-As chamadas acima do motor são agnósticas e iguais às de qualquer RTI conforme. Exemplo: `setRangeBounds` e `associateRegionsForUpdates` chegam ao motor só com dados da norma; ali as regiões viram códigos Morton e bitsets.
+As chamadas acima do motor são agnósticas e iguais às de qualquer RTI conforme. Exemplo: `setRangeBounds` e `associateRegionsForUpdates` chegam ao motor só com dados da norma; ali o motor calcula a sobreposição das regiões pela regra da 9.1.4.
 
 ### Receita para cada serviço (de cima para baixo)
 
@@ -95,6 +95,7 @@ As chamadas acima do motor são agnósticas e iguais às de qualquer RTI conform
 | R7 | **Gateway Web em JSON (antiga A3), opção (c):** o gateway Web em JSON (`pkg/crc/web_*`) deixa de ser forma de acesso de federados, porque não faz parte da norma. O painel web (`web_dashboard.html`) fica apenas como ferramenta de operação e monitoramento, sem agir como federado; quando o MOM existir (Sprint 9), ele passa a obter os dados pelo MOM. A execução fica para a Sprint 12. |
 | R8 | **Merkle fora do CRC e do VAL4** (TM-042, que substitui a TM-031). A árvore de estado (`FederationStateTree`), o comprovador (`NativeMsgGetMerkleProof`) e tudo o que depende deles saem do motor do CRC e do VAL4: a raiz no cabeçalho (que encolhe de 56 para 24 bytes), o `FlagNativeMerkle`, a recusa por raiz divergente (`ErrMerkleRootMismatch`) e a auditoria por objeto. O SSZ continua como codificação do VAL4 (R4). Motivos: a norma não usa Merkle; nenhum federado pode usar a prova; não há consumidor nomeado; a integridade e a autenticidade do transporte são papel do TLS, que o CRC ainda não tem (pendência A6), e não de uma raiz de estado. Se surgir um caso concreto (por exemplo, auditoria ou VV&A), ele será construído fora do caminho das mensagens, calculando o `hash_tree_root` do SSZ por uma ferramenta à parte em `scripts/tools`, sem mudar o protocolo. Execução: tarefas T2a.0a e T2a.0b da Sprint 2a. |
 | R9 | **Suíte de conformidade independente de RTI** (TM-045). Produto à parte, com repositório próprio, nome neutro (sem citar o Valhalla) e licença Apache 2.0, oferecido à comunidade. Princípios: (1) testa qualquer RTI pela API oficial da IEEE, primeiro Java (`hla.rti1516e`) e depois C++, escolhendo o RTI pela `RtiFactoryFactory` e pelo classpath, sem nada específico do Valhalla; (2) cada teste cita a cláusula e verifica o que a norma manda (seção 6.7); (3) é simples de usar: um arquivo de configuração (RTI, classpath, endereço ou designador de configuração local, FOM) e um comando; (4) produz um relatório de conformidade por cláusula, legível e em formato de máquina (JUnit XML e JSON), e métricas de desempenho medidas com método declarado; (5) não reproduz texto da norma, só cita números de cláusula; os arquivos da API da IEEE entram com a atribuição exigida pela licença deles (a mesma da R2), apenas para compilação, e em execução vale a API que vem com o RTI testado; (6) o primeiro alvo de validação é o Portico 3.0.0 instalado (TM-009), antes de o Valhalla ter LRC; os desvios do Portico encontrados alimentam a regra 2 da seção 2. O repositório é criado pelo desenvolvedor; até lá, nada da suíte é escrito. |
+| R10 | **Morton fora do Valhalla** (TM-059, que substitui a parte da TM-048 sobre o Morton). O DDM do HLA é sobreposição de retângulos em dimensões definidas no FOM (9.1.4), não um problema geoespacial; a literatura do DDM não usa curvas de Morton (as referências são força bruta, grade, ordenação e árvore de intervalos); e não há problema de desempenho medido que justifique o mecanismo. O DDM é implementado de forma direta, a partir da norma (Sprint 5). **Princípio:** nenhum mecanismo entra ou permanece sem um problema medido que ele resolva. O Euler Tour e os bitsets continuam como hipóteses (TM-048), julgados por esse princípio. |
 
 ### Em aberto
 
@@ -259,14 +260,15 @@ O CRC atual não é fonte da verdade. É uma peça antiga, mantida só porque es
 - `audit3` (demais pendentes de objetos e do fio Portico): 3.9, caminho legado de `ParseWelcomePack` com deslocamento fixo, sintetizador do modelo Portico com `order`, `transport`, `sharing`, `datatypes` e `spaces` fixos, e nomes padrão inventados em `templates.go`; 4.1c e 4.1e, exclusão no Portico traduz erros para `DeletePrivilegeNotHeld`, mensagem malformada vira `ObjectInstanceNotKnown`, unpublish/unsubscribe ignoram erro, decodificadores JOS ignoram erros de leitura; 6.3d e 6.3f, caminho quente de `UpdateAndRouteAttributes` e crescimento do `InterestMatcher`, a verificar; 8.1.5, 8.1.6 e 8.3, testes fracos do fio Portico.
 - Portão: teste ao vivo com Portico (`scripts/test-live-portico.bat`), com a saída apresentada.
 
-### Sprint 5: DDM canônico, com Morton oculto no motor
+### Sprint 5: DDM canônico, implementado diretamente a partir da norma
 
-- **T5.1 Oráculo de sobreposição:** no teste, um oráculo de força bruta conforme a cláusula 9 da 1516.1-2010 (intervalos `[lower, upper)` dimensão a dimensão e a regra normativa para dimensões ausentes). No mínimo 10.000 pares de regiões aleatórias (seed fixa) comparando o motor com o oráculo: zero divergências.
-- **T5.2 Dimensões arbitrárias do FOM:** 1 a 6 dimensões, espaciais ou não. Acima de 3 dimensões (ou sem mapeamento espacial), verificação exata por intervalos. O Morton só acelera, nunca muda o resultado.
+- **T5.1a Remoção do caminho espacial fora da norma (antiga T5.4, R10):** saem `NativeMsgSetMetricBounds`, `NativeMsgUpdateAttributesSpatial`, os payloads deles e as operações espaciais do gateway Web.
+- **T5.1b DDM direto (R10):** a implementação do motor é a própria verificação de força bruta da cláusula 9 da 1516.1-2010 (intervalos `[lower, upper)` dimensão a dimensão, igualdade dos limites inferiores e a regra das dimensões ausentes, 9.1.4), com testes escritos a partir da norma. Saem `core/morton.go` e os testes dele.
+- **T5.2 Dimensões arbitrárias do FOM:** qualquer número de dimensões definidas no FOM, espaciais ou não, com verificação exata por intervalos, sem o limite atual de 3 eixos e sem os handles legados 0..3 (`audit3` 3.7).
 - **T5.3** Todos os serviços da cláusula 9 e os de apoio (`getDimensionHandleSet`, `getDimensionUpperBound`, `getAvailableDimensionsFor…`, `getRangeBounds`, `setRangeBounds`, `commitRegionModifications`, `deleteRegion`), com todas as exceções normativas. Corrige o `audit3` 3.7.
 - Exceções da cláusula 9 e da 10.30 já identificadas: `createRegion` com dimensão desconhecida (`InvalidDimensionHandle`) e `setRangeBounds` em região de outro federado (`RegionNotCreatedByThisFederate`), tirando da quarentena os dois testes correspondentes de `pkg/crc/native_ddm_pending_test.go` (TM-030).
-- **T5.4** Remover do CRC `NativeMsgSetMetricBounds` e `NativeMsgUpdateAttributesSpatial`; o motor deriva o Morton das regiões. `EncodeECEF` e funções Morton restritas ao motor.
-- **T5.5** Benchmarks com 1.000 e 10.000 regiões, números reais publicados, comparando com o oráculo de força bruta da T5.1 (TM-048); sem ganho medido, o Morton sai.
+- **T5.4** (antecipada como T5.1a, R10).
+- **T5.5** Benchmarks com 1.000 e 10.000 regiões, com método declarado e números reais publicados (TM-048, R10). Otimização só se um problema de desempenho for medido, e então com um algoritmo validado na literatura do DDM; a implementação direta da T5.1b passa a ser o oráculo do algoritmo otimizado.
 - `audit3` 6.3f: remoção das regiões no `resign`, a verificar.
 
 ### Sprint 6: gerenciamento de tempo (cláusula 8)

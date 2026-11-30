@@ -1485,3 +1485,52 @@ Abaixo, só os marcos antigos que ainda descrevem o código atual do CRC. Cada u
   - **Suítes:** `scripts\test-all.bat` e `bash scripts/test-all.sh` saíram com código 0 (gofmtcheck e langcheck limpos, nenhuma linha FAIL, nenhum data race). `scripts\test-conformance-pending.bat` saiu com código 0: 29 testes falhando como esperado, 0 passando inesperadamente, 0 violações.
   - **Cobertura de `pkg/crc`:** 1827/3518 antes (fim da T0.4.2, mesma produção) e 1839/3518 nas três medições depois. Item 2: nenhum bloco coberto nas três medições de antes ficou descoberto nas três de depois; 10 blocos passaram a ser cobertos (`domain_service.go` e `native_session.go`). No arquivo do comentário, as linhas foram comparadas com o deslocamento de uma linha.
 - **Tamanho:** 393 linhas de teste novas (318 de confirmação e 75 de quarentena); 2 linhas de comentário de produção (1 substituída por 2).
+
+## TM-059 · 30/11/2026 · R10 · Morton fora do Valhalla
+
+- **Decisão do desenvolvedor (R10 do plano):** o Morton sai do Valhalla. Motivos: o DDM do HLA é sobreposição de retângulos em dimensões definidas no FOM (9.1.4), não um problema geoespacial; a literatura do DDM não usa curvas de Morton (as referências são força bruta, grade, ordenação e árvore de intervalos); e não existe problema de desempenho medido que justifique o mecanismo.
+- **Princípio que motivou a decisão:** nenhum mecanismo entra ou permanece sem um problema medido que ele resolva. O Euler Tour e os bitsets continuam como hipóteses (TM-048), julgados por esse princípio.
+- **Relação com a TM-048:** esta entrada substitui a parte da TM-048 sobre o Morton (a solução simples de referência e o benchmark da T5.5 como condição para manter o mecanismo). A TM-048 não é reescrita. O que ela diz do Euler Tour e dos bitsets continua valendo.
+- **Consequências no plano:**
+  - nova linha R10;
+  - o Morton sai da regra da seção 2, do diagrama da seção 4 e do exemplo que o seguia; o ponto de partida (seção 1) fica como fato histórico, como foi feito com o Merkle;
+  - Sprint 5 com o título "DDM canônico, implementado diretamente a partir da norma";
+  - a primeira tarefa é dividida em T5.1a (remoção do caminho espacial fora da norma, a antiga T5.4) e T5.1b (DDM direto, com testes escritos a partir da 9.1.4, sem oráculo circular, e saída de `core/morton.go` e dos testes dele);
+  - T5.2 sem o Morton;
+  - T5.4 antecipada como T5.1a;
+  - T5.5 com otimização só se um problema de desempenho for medido, e então com algoritmo validado na literatura do DDM.
+- **Levantamento do que depende do Morton (só leitura):**
+  - **Produção:**
+    - `pkg/crc/core/morton.go` (262 linhas);
+    - `pkg/crc/core/interest_matcher.go:50-53`, `:415-447`, `:449-490` e `:570-580`;
+    - `pkg/crc/models.go:103`, `:135`, `:537`, `:565-623`, `:626-640` e `:645-651`;
+    - `pkg/crc/domain_service.go:235` e `:281-288`;
+    - `pkg/crc/native_dispatch_ddm_omt.go:87-120` (tipo 103) e `:163-219` (tipo 105);
+    - `pkg/common/payloads_ownership_ddm_omt.go:242-279` e `:325-400`, `pkg/common/protocol.go:78` e `:80`, `pkg/crc/native_handler.go:57-59`;
+    - gateway Web: `pkg/crc/web_dispatch_object_time.go:98` e `:125-140`, `pkg/crc/web_dispatchers.go:276`.
+  - **Testes:**
+    - `pkg/crc/core/morton_test.go` (262 linhas) e `morton_race_test.go` (34);
+    - `pkg/crc/core/interest_matcher_test.go:200-261`;
+    - `pkg/common/payloads_test.go:471-524` e `ssz_test.go:325-327`;
+    - a parte métrica e espacial de `pkg/crc/native_exceptions_clause9_10_test.go:114-158`;
+    - `scripts/tools/langcheck/langcheck_test.go:26`, onde o nome é só um exemplo de texto.
+  - **Documentos:** o plano e a matriz, atualizados por esta entrada. Ficam como registro histórico a TM (marcos antigos e TM-048), `sprints/SPRINT-00.md:70`, a triagem do `audit3` e `docs/audit3.md`. Os scripts `.sh` e `.bat` não citam o Morton. As linhas do `README.md` ficam com o desenvolvedor.
+- **O Morton muda resultados visíveis (verificação):**
+  - **Método:** um programa à parte, fora dos repositórios, importou só o pacote `pkg/crc/core` e comparou `ContainsMorton` com a comparação direta dos mesmos limites (`ContainsPoint`), além da regra de intervalos da 9.1.4. Os limites foram montados como faz o `SetRegionRangeBounds` (campos da região e `RecomputeMortonBounds`) e como faz o `SetRegionMetricBounds`.
+  - **Dentro da grade de 21 bits:** 0 diferenças em 200.000 pares de caixa e ponto sorteados (semente fixa).
+  - **Limites acima de 2^21 − 1** (o `setRangeBounds` aceita qualquer `uint32`): a codificação mascara cada eixo em 21 bits (`core/morton.go:31`), e o casamento erra nos dois sentidos. X em [0, 2^21] e ponto x = 5: a comparação direta diz dentro, o Morton diz fora. X em [2^21, 2^21 + 10] e ponto x = 5: direta fora, Morton dentro.
+  - **Caminho métrico** (tipos 103 e 105): a grade tem células de cerca de 9,5 m. Na região [0, 100] m, os pontos em 101 m e 104 m contam como dentro, e o de 105 m como fora. Pontos além de ±10.000 km são levados à borda da grade: na região [9,99e6, 1e7] m, os pontos em 2e7 m e 4e7 m contam como dentro.
+- **Achados do mesmo levantamento que não dependem do Morton (DDM):**
+  - (a) a região usa intervalos fechados (`core/morton.go:193-195` e `:229-240`), e a 9.1.4 define `[lower, upper)`;
+  - (b) quem assina com região descobre qualquer instância da classe, sem considerar a região (`core/interest_matcher.go:309-315`);
+  - (c) a atualização comum (tipo 42) não considera as assinaturas com região (`domain_service.go:290-297`);
+  - (d) o casamento é de ponto em caixa, não de sobreposição de regiões (a 9.6 não existe).
+  - **Na 10.30:** o limite superior não é conferido contra o limite da dimensão no FOM, e o limite inferior igual ao superior é aceito (`models.go:573`). A 10.30.3 h e i e a 10.30.5 a preveem `InvalidRangeBound`.
+- **Registro:**
+  - **Matriz:** as observações da 9.8, da 10.30 e das linhas `NativeMsgSetMetricBounds` e `NativeMsgUpdateAttributesSpatial` da tabela "Sobrando no CRC", todas com destino Sprint 5; os símbolos não mudaram.
+  - **T0.4.7:** os testes pelo fio, em quarentena, entram na lista dela, usando só o caminho da norma (regiões por `setRangeBounds` e as associações de região), nunca os tipos 103 e 105. Assim continuam válidos depois da T5.1a (6.6.3). O que depender de uma mensagem que o VAL4 ainda não tem fica como divergência registrada até a T2a.0c.
+- **Tamanho estimado da remoção:**
+  - **T5.1a:** cerca de 350 linhas de produção removidas e cerca de 170 de teste removidas;
+  - **T5.1b:** cerca de 150 linhas de produção novas, cerca de 200 de testes a partir da 9.1.4 e cerca de 300 removidas.
+- **Cláusulas usadas:** IEEE 1516.1-2010 9.1.4, 9.6, 9.8 e 10.30.
+- **Decisões pela regra 2:** nenhuma.

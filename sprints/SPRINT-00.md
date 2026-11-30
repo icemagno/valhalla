@@ -367,6 +367,7 @@ Portão da sprint (6.4, já com a suíte conformance_pending)
 - **Camadas e arquivos:** `pkg/crc/val4_ddm_support_test.go` e `…_pending_test.go`.
 - **Depende de:** T0.4.2.
 - **Testes a escrever primeiro:** nome inexistente (`NameNotFound`); atributo de outra classe; região com dimensões do FOM e handles reais (não `0..3`, `audit3` 3.7); `subscribeWithRegions` com mais de um par atributos/regiões.
+- **Divergências do DDM da TM-059 (R10), em quarentena com destino Sprint 5:** intervalos `[lower, upper)` da 9.1.4; descoberta só de instâncias cuja região se sobrepõe à assinatura; atualização comum entregue conforme as regiões; limites conferidos contra o limite superior da dimensão definido no FOM e limite inferior igual ao superior recusado, com `InvalidRangeBound` (10.30.3 h e i), porque hoje o `setRangeBounds` aceita qualquer `uint32`. Condição (decisão do desenvolvedor): os testes usam só o caminho da norma (regiões por `setRangeBounds` e as associações de região), nunca os tipos 103 e 105, que saem na T5.1a; assim continuam válidos depois da remoção (6.6.3). O que depender de uma mensagem que o VAL4 ainda não tem (por exemplo, a associação de regiões da 9.6) fica como divergência registrada até a T2a.0c.
 - **Critérios de aceite:** linhas confirmadas ou rebaixadas; divergências do DDM com destino na Sprint 5.
 
 ### T0.4.8 Linhas só de motor (🟡) e MOM (❓)
