@@ -755,3 +755,22 @@ Abaixo, só os marcos antigos que ainda descrevem o código atual do CRC. Cada u
   - **Suítes:** `scripts\test-all.bat` e `bash scripts/test-all.sh` com código 0, sem nenhuma linha FAIL e sem data race na saída completa; `scripts\test-conformance-pending.bat` com código 0, 16 testes falhando como esperado e 0 violações.
   - **Cobertura (três medições antes, num `git worktree` do HEAD, e três depois):** `pkg/common` 881/1363 e `pkg/metamodel` 55/77 nas seis medições de cada um, sem variação; a tradução não muda instruções.
 - **Tamanho:** 136 linhas inseridas e 135 removidas em 6 arquivos.
+
+## TM-037 · 30/11/2026 · T0.4.0.10.4 · Testes do VAL4 em `pkg/crc` em inglês
+
+- **Medição antes de começar:** cerca de 170 linhas com português nos testes do VAL4 de `pkg/crc` (os testes de exceções das T0.4.0.2 a T0.4.0.5, `fom_errors_test.go` e o texto dos testes em quarentena além das palavras-chave). Abaixo de 500, sem divisão.
+- **O que foi feito (só tradução de testes, sem mudança de lógica nem de asserções):**
+  - **Arquivos:** `native_exceptions_test.go`, `native_exceptions_clause4_test.go`, `native_exceptions_clause5_test.go`, `native_exceptions_clause6_test.go`, `native_exception_test.go`, `fom_errors_test.go` e os testes em quarentena `native_object_pending_test.go`, `native_dm_pending_test.go` e `fom_conflict_pending_test.go`.
+  - **Texto traduzido:** comentários, mensagens de falha, nomes de casos e de subtestes e os rótulos dos casos de ponta a ponta (por exemplo `not joined`, `malformed payload`, `undefined class`).
+  - **Auxiliares:** as mensagens de `expectException` e `expectType` (T0.4.0.3), que todos os testes do VAL4 usam, agora saem em inglês, por exemplo "4.1.4.1 conflicting modules on create: response type 90, want error (91) with InconsistentFDD".
+  - **Linhas de cláusula:** as linhas `Cláusula:` dos testes da suíte padrão passaram a `Clause:`, como na quarentena.
+  - **Valores de teste:** três valores de texto trocados por equivalentes em inglês, sem efeito na asserção: o nome de arquivo inexistente (`missing.xml`, `missing-fdd-t0403.xml`), a mensagem do erro enviado em `TestSendNativeException_WritesErrorWithExceptionCode` (`object 7 unknown`, conferida no mesmo teste) e o nome de objeto do teste em quarentena da 6.8 (`NotReserved`).
+- **Cláusulas usadas:** nenhuma (tradução).
+- **Decisões pela regra 2:** nenhuma.
+- **Interpretações:** nenhuma.
+- **Evidência (veredito pelo código de saída e pela saída completa):**
+  - **Verificações:** `gofmtcheck` com código 0; `go vet ./pkg/crc/` com e sem a tag `conformance_pending`, com código 0; `go test ./pkg/crc/` com código 0 e nenhuma falha.
+  - **Mensagens em inglês:** dois testes em quarentena rodados de propósito falham (código 1, como esperado) com mensagens em inglês.
+  - **Suítes:** `scripts\test-all.bat` e `bash scripts/test-all.sh` com código 0, sem nenhuma linha FAIL e sem data race na saída completa; `scripts\test-conformance-pending.bat` com código 0, 16 testes falhando como esperado e 0 violações.
+  - **Cobertura (três medições antes, num `git worktree` do HEAD, e três depois):** `pkg/crc` 1714/3505 nas seis medições, sem variação. Só testes mudaram.
+- **Tamanho:** 228 linhas inseridas e 228 removidas em 9 arquivos.

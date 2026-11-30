@@ -1,6 +1,6 @@
 package crc
 
-// sendNativeException: resposta de erro do VAL4 com o código de exceção da norma (T0.4.0.2, TM-020).
+// sendNativeException: VAL4 error response with the exception code of the standard (T0.4.0.2, TM-020).
 
 import (
 	"errors"
@@ -36,15 +36,15 @@ func TestSendNativeException_WritesErrorWithExceptionCode(t *testing.T) {
 		got <- frame{hdr: hdr, payload: payload, err: err}
 	}()
 
-	if err := sendNativeException(sess, 4242, common.ExcObjectInstanceNotKnown, errors.New("objeto 7 desconhecido")); err != nil {
+	if err := sendNativeException(sess, 4242, common.ExcObjectInstanceNotKnown, errors.New("object 7 unknown")); err != nil {
 		t.Fatalf("sendNativeException: %v", err)
 	}
 	f := <-got
 	if f.err != nil {
-		t.Fatalf("leitura da resposta: %v", f.err)
+		t.Fatalf("reading the response: %v", f.err)
 	}
 	if f.hdr.MsgType != NativeMsgError || f.hdr.ReqID != 4242 || f.hdr.Flags != 0x01 {
-		t.Fatalf("cabeçalho: tipo %d, ReqID %d, flags 0x%02X; esperado tipo %d, ReqID 4242, flags 0x01",
+		t.Fatalf("header: type %d, ReqID %d, flags 0x%02X; want type %d, ReqID 4242, flags 0x01",
 			f.hdr.MsgType, f.hdr.ReqID, f.hdr.Flags, NativeMsgError)
 	}
 	var resp common.ErrorResponsePayload
@@ -52,10 +52,10 @@ func TestSendNativeException_WritesErrorWithExceptionCode(t *testing.T) {
 		t.Fatalf("payload: %v", err)
 	}
 	if resp.ErrorCode != common.ExcObjectInstanceNotKnown || resp.ErrorCode.Name() != "ObjectInstanceNotKnown" {
-		t.Fatalf("código %d (%q), esperado ObjectInstanceNotKnown", resp.ErrorCode, resp.ErrorCode.Name())
+		t.Fatalf("code %d (%q), want ObjectInstanceNotKnown", resp.ErrorCode, resp.ErrorCode.Name())
 	}
-	if resp.Message != "objeto 7 desconhecido" {
-		t.Fatalf("mensagem %q", resp.Message)
+	if resp.Message != "object 7 unknown" {
+		t.Fatalf("message %q", resp.Message)
 	}
 }
 
@@ -65,6 +65,6 @@ func TestSendNativeException_ClosedSessionReturnsError(t *testing.T) {
 	sess := NewNativeSession(c1)
 	sess.Close()
 	if err := sendNativeException(sess, 1, common.ExcRTIinternalError, errors.New("x")); err == nil {
-		t.Fatal("envio em sessão fechada deveria falhar")
+		t.Fatal("a send on a closed session should fail")
 	}
 }
