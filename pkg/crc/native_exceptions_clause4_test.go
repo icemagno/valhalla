@@ -222,6 +222,9 @@ func TestVAL4Exceptions_JoinFederationExecution(t *testing.T) {
 	srv := newVAL4TestServer(t)
 	c := dialVAL4Test(t, srv)
 	c.expectException("4.9 malformed payload", NativeMsgJoin, common.FlagNativeSSZ, malformedPayload, common.ExcRTIinternalError)
+	// Characterization, not conformance evidence (plan 6.7): 4.9.1 a has the RTI assign a unique name; the
+	// divergence is in quarantine (TestVAL4Pending_Join_EmptyNameAssignedByRTI, Sprint 3), and this assertion
+	// leaves when Sprint 3 corrects it (TM-057).
 	c.expectException("4.9 empty federate name", NativeMsgJoin, common.FlagNativeSSZ,
 		mustMarshal(t, common.JoinFederationPayload{FederateType: "t", FederationName: "X"}), common.ExcRTIinternalError)
 	c.expectException("4.9 federation does not exist", NativeMsgJoin, common.FlagNativeSSZ,
@@ -249,6 +252,9 @@ func TestVAL4Exceptions_RegisterFederationSynchronizationPoint(t *testing.T) {
 	c.expectType("4.11", NativeMsgRegisterSyncPoint, label, NativeMsgSuccessOK)
 	// Repeated label: the standard declares no exception (the result comes through the 4.12 callback);
 	// without a suitable declared exception, RTIinternalError (TM-022).
+	// Characterization, not conformance evidence (plan 6.7): the divergence is in quarantine
+	// (TestVAL4Pending_SyncPoint_RepeatedLabelHasNoException, Sprint 3), and this assertion leaves when
+	// Sprint 3 corrects it (TM-057).
 	c.expectException("4.11 repeated label", NativeMsgRegisterSyncPoint, common.FlagNativeSSZ, label, common.ExcRTIinternalError)
 }
 

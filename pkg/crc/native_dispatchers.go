@@ -14,7 +14,8 @@ type nativeContext struct {
 	resignedID int32 // federate that resigned explicitly on this connection (endOfConnection)
 }
 
-// handleFederationManagement handles IEEE 1516-2025 Clause 4 services
+// handleFederationManagement handles the federation management services of IEEE 1516.1-2010 clause 4
+// that reach the CRC: 4.5, 4.6, 4.9, 4.10, 4.11 and 4.14, with the callbacks 4.12, 4.13 and 4.15.
 func (ctx *nativeContext) handleFederationManagement(hdr NativeHeader, payload []byte) (bool, error) {
 	switch hdr.MsgType {
 	case NativeMsgCreateFederation:

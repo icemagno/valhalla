@@ -396,6 +396,7 @@ Portão da sprint (6.4, já com a suíte conformance_pending)
   - Adversariais: arquivo truncado no meio de uma assinatura, parênteses desbalanceados → erro explícito com linha, nunca lista parcial silenciosa.
 - **Critérios de aceite:** contagens 150/51 confirmadas ou corrigidas na matriz; cláusula de cada linha conferida contra o PDF (em particular o bloco 10.44); referência "Decisão A1" corrigida para R4; nova seção "Diferenças da API C++" na matriz (sobrecargas de callbacks, `decode…Handle`, `getHLAversion`, `getTimeFactory`).
 - **Evidência exigida:** Red; Green; saída da ferramenta; `pdftotext -f N -l N` das páginas consultadas; `git diff CONFORMANCE-MATRIX.md`; suíte completa.
+- **Varredura de citações literais da norma (decisão do desenvolvedor, 30/11/2026, TM-057):** procurar frases da IEEE 1516.1-2010 e da 1516.2-2010 reproduzidas entre aspas na matriz, na TM, no plano, nos SPRINTs e nos comentários do código. Cada uma vira paráfrase com o número da cláusula. Nas TMs já aprovadas, a correção é feita por uma TM nova que registra a troca, sem apagar o histórico de decisões.
 - **Fora de escopo:** alterar as colunas do CRC.
 - **Riscos e dúvidas normativas:** se o texto normativo e as interfaces oficiais divergirem em nome ou cláusula, paro e consulto (6.5).
 
@@ -446,6 +447,7 @@ Nenhuma. Q1 a Q4 respondidas (tabela de decisões no topo).
 | T0.3 | concluída (TM-016) |
 | T0.3.1 | concluída (TM-017) |
 | T0.4.1 | aprovada (TM-019, TM-056) |
+| T0.4.2 | aprovada (TM-057) |
 | T0.4.0.1 | aprovada (TM-020) |
 | T0.4.0.2 | aprovada (TM-021) |
 | T0.4.0.3 | aprovada (TM-022, TM-023) |
