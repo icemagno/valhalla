@@ -94,7 +94,7 @@
   .cell.is-current { outline: 2px solid var(--ink); outline-offset: 2px; }
   .clause-label { font-family: var(--display); font-stretch: 100%; line-height: 1.2; border-top: 2px solid var(--ink); padding-top: 0.5rem; }
   .clause-label b { display: block; font-weight: 800; font-stretch: 118%; font-size: 1.35rem; }
-  .clause-label span { font-size: 0.85rem; color: var(--muted); }
+  .clause-label span { display: block; min-height: 2.4em; font-size: 0.85rem; color: var(--muted); }
   .readout {
     min-height: 1.6em; margin: 1.5rem 0 0;
     font-family: var(--display); font-stretch: 100%; font-size: 1rem; color: var(--ink);
@@ -248,7 +248,7 @@
       <ul class="tally" id="tally"></ul>
 
       <p class="hall-note">
-        Each square is one service or callback of IEEE 1516.1-2010, grouped by the clause that defines it. The colors show what the CRC, Valhalla's server, does today. There is no client library yet, so no federate can call any of these services through Valhalla until the SDK and LRC are rebuilt.
+        Each square is one service or callback of IEEE 1516.1-2010, grouped by the clause that defines it. Clauses 1 to 3 of the standard cover scope, references and definitions; the services start in clause 4. The colors show what the CRC, Valhalla's server, does today. There is no client library yet, so no federate can call any of these services through Valhalla until the SDK and LRC are rebuilt.
         <small>Snapshot of 30 November 2026, taken from the <a href="https://github.com/icemagno/valhalla/blob/main/CONFORMANCE-MATRIX.md">conformance matrix</a>, which records the evidence for every line and is being confirmed test by test.</small>
       </p>
 

@@ -1,4 +1,4 @@
-// Project Valhalla - Sovereign HLA-4 Run-Time Infrastructure
+// Project Valhalla - HLA Run-Time Infrastructure
 // Lead Developer: Carlos Magno Oliveira de Abreu (@icemagno / magno.mabreu@gmail.com)
 //
 // Canonical Simple Serialize (SSZ) Payloads for Valhalla Native Wire Protocol (VAL4).

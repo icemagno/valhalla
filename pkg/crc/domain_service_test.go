@@ -75,7 +75,7 @@ func TestDomainService_RegisterAndBroadcastObject(t *testing.T) {
 	cls, _ := fed.OMT().GetObjectClassByName("TestClass")
 	attr1, _ := fed.OMT().ResolveAttributeByName(cls.Handle, "Attr1")
 
-	// Normative HLA-4 check: registering without publishing MUST fail with ErrNotPublished
+	// Registering an instance of a class that is not published must fail with ErrNotPublished
 	if _, err := fed.RegisterAndBroadcastObject(int32(cls.Handle), "UnpublishedEntity", 1); err != core.ErrNotPublished {
 		t.Fatalf("expected ErrNotPublished when registering without publishing, got: %v", err)
 	}
@@ -213,7 +213,7 @@ func TestDomainService_RouteInteraction(t *testing.T) {
 
 	interCls, _ := fed.OMT().GetInteractionClassByName("TestInteraction")
 
-	// Normative HLA-4 check: sending interaction without publishing MUST fail with ErrNotPublished
+	// Sending an interaction that is not published must fail with ErrNotPublished
 	if err := fed.RouteInteraction(1, interCls.Handle, nil, nil, false, 0); err != core.ErrNotPublished {
 		t.Fatalf("expected ErrNotPublished when sending unpublished interaction, got: %v", err)
 	}

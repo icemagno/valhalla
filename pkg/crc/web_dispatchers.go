@@ -42,7 +42,7 @@ func (ctx *webContext) handleFederationManagement(action string, params map[stri
 	case "connect":
 		ctx.sendSuccess(map[string]interface{}{
 			"server":  "Valhalla CRC",
-			"version": "IEEE 1516-2025 (HLA-4 Web Profile)",
+			"version": "Valhalla Web gateway (non-standard)",
 		})
 		return true
 

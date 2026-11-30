@@ -1,4 +1,4 @@
-// Project Valhalla - Sovereign HLA-4 Run-Time Infrastructure
+// Project Valhalla - HLA Run-Time Infrastructure
 // Lead Developer: Carlos Magno Oliveira de Abreu (@icemagno / magno.mabreu@gmail.com)
 //
 // Canonical Ethereum 2.0 Simple Serialize (SSZ) Implementation.

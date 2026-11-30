@@ -9,12 +9,12 @@ import (
 
 const (
 	NativeHeaderMagic   uint16 = 0x5641           // "VA" (Valhalla)
-	NativeProtocolVer   uint8  = 4                // HLA-4 (IEEE 1516-2025)
+	NativeProtocolVer   uint8  = 4                // version of the VAL4 protocol
 	NativeHeaderLength         = 56               // 24 aligned header bytes + 32-byte Merkle Root
 	MaxNativePayloadLen uint32 = 64 * 1024 * 1024 // 64 MB maximum safety limit against OOM DoS
 )
 
-// Native Protocol Message Types (HLA-4 / IEEE 1516-2025)
+// Message types of the VAL4 protocol
 const (
 	// 01-19: Federation Management & Lifecycle
 	// Types 1 and 2 (the former Connect and Disconnect) are unused: connect and disconnect are local
@@ -110,7 +110,7 @@ const (
 // NativeHeader defines the canonical, high-speed linear binary header for Project Valhalla
 type NativeHeader struct {
 	Magic      uint16   // 0x5641 ("VA")
-	Version    uint8    // 4 (HLA-4 / IEEE 1516-2025)
+	Version    uint8    // version of the VAL4 protocol (4)
 	Flags      uint8    // Bit 0: SSZ, Bit 1: Merkle, Bit 2: PQC (Reserved)
 	PayloadLen uint32   // SSZ payload length
 	MsgType    uint8    // Native message type identifier

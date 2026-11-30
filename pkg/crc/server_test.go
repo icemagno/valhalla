@@ -105,7 +105,7 @@ func TestCRCServer_DualProtocolMultiplexing(t *testing.T) {
 
 	joinReq := common.JoinFederationPayload{
 		FederateName:   "ValhallaNative",
-		FederateType:   "native-hla4",
+		FederateType:   "native-test",
 		FederationName: "ExampleFederation",
 	}
 	joinPayload, errMarshal := joinReq.MarshalBinary()

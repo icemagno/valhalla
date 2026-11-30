@@ -92,7 +92,7 @@ func TestPayloads_RoundTrip(t *testing.T) {
 	t.Run("JoinFederationPayload", func(t *testing.T) {
 		orig := JoinFederationPayload{
 			FederateName:   "ThorValhalla",
-			FederateType:   "native-hla4",
+			FederateType:   "native-test",
 			FederationName: "NordicSimulation",
 		}
 		data, err := orig.MarshalBinary()

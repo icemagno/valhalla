@@ -1,5 +1,5 @@
 /*
- * Project Valhalla - High-Performance Sovereign HLA-4 (IEEE 1516-2025) Run-Time Infrastructure
+ * Project Valhalla - HLA Run-Time Infrastructure
  * Lead Developer: Carlos Magno O. Abreu (magno.mabreu@gmail.com)
  */
 

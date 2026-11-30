@@ -7,7 +7,7 @@ import (
 )
 
 func TestHashTreeRootByteList_NoOverflowAtMaxUint64(t *testing.T) {
-	data := []byte("valhalla-hla4")
+	data := []byte("valhalla-test")
 	rootNoLimit := HashTreeRootByteList(data, 0)
 	rootMaxLimit := HashTreeRootByteList(data, math.MaxUint64)
 

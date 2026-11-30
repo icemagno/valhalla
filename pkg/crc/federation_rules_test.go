@@ -8,7 +8,7 @@ import (
 	"github.com/icemagno/valhalla/pkg/crc/core"
 )
 
-func TestHLA4_DeletePrivilegeTransfer(t *testing.T) {
+func TestDeleteObjectInstance_DeletePrivilegeTransferred(t *testing.T) {
 	fed := NewFederationExecution(1, "DeletePrivFed")
 	cls, err := fed.OMT().AddObjectClass("Tank", core.HLAobjectRootHandle)
 	if err != nil {
@@ -54,7 +54,7 @@ func TestHLA4_DeletePrivilegeTransfer(t *testing.T) {
 	}
 }
 
-func TestHLA4_DivestedAttributeCannotBeUpdated(t *testing.T) {
+func TestUpdateObjectAttributes_DivestedAttributeRejected(t *testing.T) {
 	fed := NewFederationExecution(1, "DivestUpdateFed")
 	cls, err := fed.OMT().AddObjectClass("Drone", core.HLAobjectRootHandle)
 	if err != nil {
@@ -93,7 +93,7 @@ func TestHLA4_DivestedAttributeCannotBeUpdated(t *testing.T) {
 	}
 }
 
-func TestHLA4_DDM_RealOMTDimensionHandles1001(t *testing.T) {
+func TestRegion_RangeBoundsUseOMTDimensionHandles(t *testing.T) {
 	fed := NewFederationExecution(1, "DDMFed")
 	dimX, err := fed.OMT().RegisterDimension("X", "HLAinteger32BE", 1000000)
 	if err != nil {

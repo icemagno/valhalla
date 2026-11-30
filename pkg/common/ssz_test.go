@@ -1,4 +1,4 @@
-// Project Valhalla - Sovereign HLA-4 Run-Time Infrastructure
+// Project Valhalla - HLA Run-Time Infrastructure
 // Lead Developer: Carlos Magno Oliveira de Abreu (@icemagno / magno.mabreu@gmail.com)
 
 package common
@@ -350,7 +350,7 @@ func TestSSZMerkleization(t *testing.T) {
 	}
 
 	// Byte list merkleization determinism
-	data := []byte("Project Valhalla Sovereign HLA-4")
+	data := []byte("Project Valhalla test data")
 	root1 := HashTreeRootByteList(data, 1024)
 	root2 := HashTreeRootByteList(data, 1024)
 	if root1 != root2 {

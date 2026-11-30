@@ -9,7 +9,7 @@ import (
 	"github.com/icemagno/valhalla/pkg/common"
 )
 
-// Message types for the native Valhalla HLA-4 protocol
+// Message types of the VAL4 protocol
 const (
 	NativeMsgCreateFederation            = common.NativeMsgCreateFederation
 	NativeMsgDestroyFederation           = common.NativeMsgDestroyFederation

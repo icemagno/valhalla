@@ -1316,3 +1316,59 @@ Abaixo, só os marcos antigos que ainda descrevem o código atual do CRC. Cada u
   - **Ferramenta:** 269 linhas de produção (`main.go` com 225 e `words.go` com 44).
   - **Testes:** 214 linhas (173 da ferramenta e 41 do `scriptguard`).
   - **Tradução e scripts:** 39 linhas alteradas nos arquivos existentes.
+
+## TM-055 · 30/11/2026 · T0.4.0.10.7 · Referências à versão da norma
+
+- **Origem:** a varredura da TM-054 (59 ocorrências de "1516-2025", "HLA-4", "HLA 4" e "hla4"). Escopo definido pelo desenvolvedor nos itens (a) a (f).
+- **(a) Textos vistos de fora do CRC (únicas mudanças de valor em produção):**
+  - **`pkg/common/version.go`:** `StandardVersion` passou de "IEEE 1516-2025 (HLA-4)" a "IEEE 1516-2010 (HLA Evolved)". O valor aparece no banner do executável (`cmd/valhalla-crc/main.go:28`) e no campo `standard` de `/api/v1/status` (`pkg/crc/web_gateway.go:135`).
+  - **`pkg/crc/web_dispatchers.go`:** a resposta do "connect" do gateway Web passou de "IEEE 1516-2025 (HLA-4 Web Profile)" a "Valhalla Web gateway (non-standard)".
+  - **Testes:** nenhum teste conferia esses textos, então foram escritos testes novos com a asserção exata: `TestStandardVersion_IsHLAEvolved` (`pkg/common/version_test.go`); `TestWebGateway_StatusReportsHLAEvolved` e `TestWebGateway_ConnectAnswersNonStandardGateway` (`pkg/crc/web_version_text_test.go`; o segundo chama o "connect" sobre `net.Pipe` e decodifica o quadro WebSocket).
+  - **Red:** os três falharam mostrando os textos antigos; passaram depois da mudança.
+- **(b) Cabeçalhos "Sovereign HLA-4":** saíram de `pkg/common/payloads.go`, `ssz.go`, `ssz_test.go` e `version.go` ("Project Valhalla - HLA Run-Time Infrastructure"), e de `pkg/logger/logger.go`. Neste último, também saíram "High-Performance" e "(IEEE 1516-2025)", porque desempenho só se afirma quando medido (`claude.md`, seção 6). Os de `pkg/common/merkle.go` e `pkg/crc/core/merkle_tree.go` ficam: saem na T2a.0b (R8).
+- **(c) Versão do VAL4:**
+  - **`pkg/common/protocol.go`:** as três descrições ("HLA-4 (IEEE 1516-2025)") passaram a "version of the VAL4 protocol" e "Message types of the VAL4 protocol". O valor 4 não mudou.
+  - **`pkg/crc/native_handler.go:12`:** pela mesma natureza, "Message types for the native Valhalla HLA-4 protocol" passou a "Message types of the VAL4 protocol". A TM-054 o listava no grupo 3, mas ele não cita cláusula; a linha 108 do mesmo arquivo fica no item (e).
+- **(d) Nomes e dados de teste:**
+  - **Funções renomeadas para dizer o que verificam:**
+    - `TestHLA4_DeletePrivilegeTransfer` → `TestDeleteObjectInstance_DeletePrivilegeTransferred`;
+    - `TestHLA4_DivestedAttributeCannotBeUpdated` → `TestUpdateObjectAttributes_DivestedAttributeRejected`;
+    - `TestHLA4_DDM_RealOMTDimensionHandles1001` → `TestRegion_RangeBoundsUseOMTDimensionHandles`.
+
+    O arquivo passou de `pkg/crc/normative_hla4_test.go` a `pkg/crc/federation_rules_test.go`. **Correspondência:** os nomes antigos continuam citados no `sprints/SPRINT-00-audit3-triage.md` (linhas 40 a 42, achados 3.5, 3.6 e 3.7) e na TM-054, que não são reescritos.
+  - **Comentários de `pkg/crc/domain_service_test.go:78` e `:216`:** de "Normative HLA-4 check" para a descrição do que o teste verifica.
+  - **Dados de teste, conferidos antes da troca:**
+    - **`"native-hla4"`:** nenhum código de produção o usa; é só o tipo de federado mandado ao próprio CRC do teste. Passou a `"native-test"` em `pkg/common/payloads_test.go` e `pkg/crc/server_test.go`.
+    - **`"valhalla-hla4"` e `"Project Valhalla Sovereign HLA-4"`:** só testam determinismo, sem vetor fixo. Passaram a `"valhalla-test"` e `"Project Valhalla test data"`.
+    - **Valores de protocolo:** nenhum é valor trocado com um cliente.
+- **(e) Cláusulas atribuídas à 1516-2025 em código da fase 2010:** não mudaram. A distribuição entre as T0.4.x está nas regras comuns das T0.4.x do `SPRINT-00.md`.
+  - T0.4.1: `native_handler.go:108`.
+  - T0.4.2: `native_dispatchers.go:17`.
+  - T0.4.3: `native_dispatch_declaration.go:9`.
+  - T0.4.4: `native_dispatch_object.go:10`, `domain_service.go:243` e `models.go:445`.
+  - T0.4.5: `native_dispatch_object.go:203` e `core/ownership.go:21`.
+  - T0.4.6: `native_dispatch_time.go:9`.
+  - T0.4.7: `native_dispatch_ddm_omt.go:10` e `:219`.
+  - T0.4.8: `pkg/common/handles.go:29` e `core/omt_registry.go:26` (constantes do MIM).
+  - T0.5: `pkg/common/errors.go:5` e `pkg/common/handles.go:3`.
+- **(f) Mantidos:**
+  - a reserva de códigos a partir de 1001 (`hla_exceptions_gen.go`, `hla_exceptions_test.go`, `scripts/tools/exccodes/main.go`);
+  - os testes que rejeitam cláusula da norma errada (`pendingsuite`);
+  - as ocorrências internas do gateway Web (Sprint 12, R7): `pkg/common/handles.go:47` e `:57`, `cmd/valhalla-crc/main.go:59`, `pkg/crc/server.go:109`, `web_gateway.go`, `web_session.go` e `test/integration/web_gateway_test.go`;
+  - o cabeçalho "(HLA-4 RTI)" do `test-all` (D6).
+- **Prova de que nenhuma lógica mudou fora do item (a)** (comparação temporária de tokens com o HEAD `7ae52f5`, sem comentários):
+  - **Produção:** em `payloads.go`, `protocol.go`, `ssz.go`, `native_handler.go` e `logger.go`, 0 diferenças. Em `version.go` e `web_dispatchers.go`, só 1 literal cada, os do item (a).
+  - **Testes:** `payloads_test.go`, `ssz_security_test.go`, `ssz_test.go` e `server_test.go` têm 1 literal de dado cada; `domain_service_test.go` tem 0 diferenças; `federation_rules_test.go` tem só os três identificadores das funções renomeadas.
+  - **Arquivos novos:** os dois de teste.
+- **Varredura depois:** restam só as ocorrências dos itens (e) e (f) e os dois cabeçalhos do Merkle.
+- **Cláusulas usadas:** nenhuma (textos); a fase vem do plano, seção 2, e do `claude.md`, seção 1.
+- **Decisões pela regra 2:** nenhuma.
+- **Evidência (veredito pelo código de saída e pela saída completa):**
+  - **Suítes:** `scripts\test-all.bat` e `bash scripts/test-all.sh` saíram com código 0 (gofmtcheck e langcheck limpos, nenhuma linha FAIL, nenhum data race). `scripts\test-conformance-pending.bat` saiu com código 0: 22 testes falhando como esperado, 0 violações.
+  - **Cobertura (três medições antes e três depois):**
+    - `pkg/crc` subiu de 1820/3518 para 1824/3518, porque o handler do "connect" Web passou a ser coberto;
+    - `pkg/common` ficou em 881/1363, porque a produção mudou só no valor de uma constante e em comentários, sem criar nem remover instrução;
+    - `cmd/valhalla-crc` ficou em 22/33.
+- **Tamanho:**
+  - **Produção:** 15 linhas alteradas em 8 arquivos, das quais 2 mudam valor (item a).
+  - **Testes:** 2 arquivos novos (71 linhas) e 9 linhas alteradas, mais o arquivo renomeado.
