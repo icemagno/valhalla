@@ -175,7 +175,7 @@ func (c *val4TestConn) createAndJoin(federation, federate string) {
 
 var malformedPayload = []byte{0xFF}
 
-// Decision I-2: protocol errors (PQC bit, unknown type) become RTIinternalError.
+// Decision I-2 of T0.4.0 (TM-032): protocol errors (PQC bit, unknown type) become RTIinternalError.
 func TestVAL4Exceptions_ProtocolErrors(t *testing.T) {
 	c := dialVAL4Test(t, newVAL4TestServer(t))
 	c.expectException("I-2 PQC", NativeMsgCreateFederation, common.FlagNativePQC, nil, common.ExcRTIinternalError)

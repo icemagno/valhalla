@@ -296,28 +296,30 @@ Portão da sprint (6.4, já com a suíte conformance_pending)
 ### Regras comuns às tarefas T0.4.x
 
 - **Citações da 1516-2025 em código da fase 2010 (TM-054, T0.4.0.10.7 item e):** cada T0.4.x confere o serviço contra a norma e só então corrige a citação da sua cláusula: T0.4.1, `native_handler.go:108`; T0.4.2, `native_dispatchers.go:17`; T0.4.3, `native_dispatch_declaration.go:9`; T0.4.4, `native_dispatch_object.go:10`, `domain_service.go:243` e `models.go:445`; T0.4.5, `native_dispatch_object.go:203` e `core/ownership.go:21`; T0.4.6, `native_dispatch_time.go:9`; T0.4.7, `native_dispatch_ddm_omt.go:10` e `:219`; T0.4.8, `pkg/common/handles.go:29` e `core/omt_registry.go:26` (constantes do MIM); T0.5, `pkg/common/errors.go:5` e `pkg/common/handles.go:3` (tipos e erros vistos pela API).
-- Cliente VAL4 só em arquivos `_test.go` de `test/integration/` (não importável, não é produto), contra o CRC real (`crc.NewServer("127.0.0.1:0")`).
+- Cliente VAL4 de teste: o `val4TestConn` de `pkg/crc` (arquivos `_test.go`, não importáveis, não são produto), contra o CRC real (`NewServer("127.0.0.1:0")`). Os testes de confirmação falam com o CRC só pelo fio e conferem só o que um cliente observaria: respostas, exceções, notificações e o fechamento da conexão. Nada de chamar funções internas nem ler o estado do motor para decidir se o teste passou (decisão do desenvolvedor, 30/11/2026).
 - Cada teste cita a cláusula. Teste conforme a norma que falha por divergência já existente no CRC vai para a quarentena (6.6), em arquivo `val4_<grupo>_pending_test.go` com `//go:build conformance_pending`, citando cláusula e destino, e a linha da matriz passa a citá-lo e é rebaixada para 🟡/❌. Testes que passam ficam na suíte padrão e confirmam ✅.
 - Os testes do próprio cliente de teste (framing, prazos) nunca vão para quarentena (6.6.1).
-- **Evidência de cada T0.4.x:** Red dos testes; `go test -race -count=1 -v ./test/integration/ -run VAL4`; suíte completa; `scripts\test-all.bat`; `scripts\test-conformance-pending.bat` com a contagem; `git diff CONFORMANCE-MATRIX.md`.
+- **Evidência de cada T0.4.x:** Red dos testes; `go test -race -count=1 -v ./pkg/crc/ -run VAL4`; suíte completa; `scripts\test-all.bat`; `scripts\test-conformance-pending.bat` com a contagem; `git diff CONFORMANCE-MATRIX.md`.
 - **Fora de escopo de toda T0.4.x:** corrigir divergências do CRC; criar API pública de cliente.
 - **R-T0.4-a:** se não houver mapeamento definido entre `ErrorCode` do VAL4 e as exceções da norma, o teste só afirma "erro", e a linha não pode ser ✅. Confirmo em T0.4.1 e, se faltar, paro (6.5): definir esse mapeamento é decisão de protocolo.
 - **Estimativa de linhas de produção das T0.4.x:** 0 em todas (só testes; o cliente VAL4 de teste da T0.4.1, cerca de 250 linhas, existe apenas em `_test.go`). Uma divergência que exija mudança de produção vira tarefa própria, com estimativa.
 
-### T0.4.1 Cliente VAL4 de teste e confirmação de `connect`/`disconnect` (4.2, 4.3)
+### T0.4.1 Lado do CRC na sessão VAL4 (4.2, 4.3; nova redação aprovada em 30/11/2026)
 
-- **Objetivo:** cliente VAL4 mínimo de teste e confirmação de `connect` e `disconnect`.
-- **Base normativa:** 1516.1-2010 4.2, 4.3.
-- **Camadas e arquivos:** `test/integration/val4_client_test.go` (framing com `common.WriteNativeHeader`/`ReadNativeHeader`, prazos de leitura e escrita, limite de tamanho antes de alocar) e `test/integration/val4_federation_test.go`.
-- **Depende de:** T0.2 (e T0.3, se a T0.3 gerar T0.2.N no CRC nativo).
-- **Testes a escrever primeiro:** `TestVAL4_Connect_Succeeds` (4.2); `TestVAL4_Connect_Twice_AlreadyConnected` (4.2); `TestVAL4_Disconnect_WithoutConnect_NotConnected` (4.3); `TestVAL4_Disconnect_WhileJoined_FederateIsExecutionMember` (4.3); adversariais do cliente contra o CRC (cabeçalho truncado, tamanho inflado, tipo desconhecido → `Error` ou fechamento, sem panic e sem alocar o tamanho declarado), citando o teste existente em `pkg/crc/dos_adversarial_test.go` quando já coberto, em vez de duplicar.
-- **Critérios de aceite:** linhas 4.2 e 4.3 confirmadas ou rebaixadas; R-T0.4-a respondido.
+- **Objetivo:** confirmar, só pelo fio, o lado do CRC na sessão VAL4 de que o LRC vai depender: a sessão só abre com o preâmbulo `VAL4`; o fim da sessão de um federado na federação faz o resign em nome dele (4.1.5, TM-040); o enquadramento VAL4 resiste a entradas hostis.
+- **Base normativa:** 1516.1-2010 4.1.5, 4.2, 4.3; decisões do protocolo VAL4 (TM-019, I-2 da TM-020, TM-040).
+- **Camadas e arquivos:** `pkg/crc/val4_session_test.go` (novo), com o cliente de teste `val4TestConn`; comentários de citação nos testes já existentes que servem de evidência; `pkg/crc/native_handler.go:108` (citação, item e da T0.4.0.10.7); `CONFORMANCE-MATRIX.md` (observação das linhas 4.2 e 4.3).
+- **Depende de:** T0.4.0 e T0.4.0.10.
+- **Testes a escrever primeiro:** sessão sem o preâmbulo `VAL4` fechada pelo CRC; fim da sessão de um federado na federação, em cada modo (fechamento ordenado, reset, cabeçalho truncado, payload truncado, payload acima do máximo), com o resign observado pelo outro federado; o truncamento usa a constante do tamanho do cabeçalho (`common.NativeHeaderLength`), que cai para 24 bytes na T2a.0a. Testes existentes citados como evidência quando cobrem o caso pelo fio (por exemplo `TestVAL4Exceptions_ProtocolErrors`, `TestVAL4_RemovedTypesOneAndTwoAreUnknown`), com a cláusula ou a TM no comentário; testes que não falam pelo fio ou que só registram o comportamento atual não contam como evidência.
+- **Destino dos testes de `connect` e `disconnect` da redação anterior** (TM-019: as exceções são do LRC): (a) requisito do LRC na Sprint 2a, que lança `AlreadyConnected` (4.2), `NotConnected` e `FederateIsExecutionMember` (4.3); (b) testes da cláusula 4 da suíte de conformidade na Sprint 0b, pela API oficial.
+- **Critérios de aceite:** observação das linhas 4.2 e 4.3 com os testes do CRC e os dois destinos; citação de `native_handler.go:108` corrigida depois de conferir os despachantes contra as cláusulas 4 a 10.
+- **Estimativa:** cerca de 120 linhas de teste; 1 linha de comentário de produção.
 
 ### T0.4.2 Cláusula 4 (4.5, 4.6, 4.9 a 4.15)
 
 - **Objetivo:** confirmar `create`, `destroy`, `join`, `resign` e pontos de sincronização, e as observações da matriz (variantes com MIM próprio, nome do federado e módulos FOM adicionais, conjunto de federados, indicador de sucesso, lista de federados que falharam).
 - **Base normativa:** 1516.1-2010 4.5, 4.6, 4.9 a 4.15; 1516.2-2010 (fusão de módulos), só para registrar divergência.
-- **Camadas e arquivos:** `test/integration/val4_federation_test.go` e `…_pending_test.go`; FOMs de `test/foms/` e Restaurant oficial, sem modificação.
+- **Camadas e arquivos:** `pkg/crc/val4_federation_test.go` e `…_pending_test.go`; FOMs de `test/foms/` e Restaurant oficial, sem modificação.
 - **Depende de:** T0.4.1.
 - **Testes a escrever primeiro:** `TestVAL4_CreateFederation_Duplicate_FederationExecutionAlreadyExists` (4.5); `TestVAL4_Destroy_WithJoinedFederates_FederatesCurrentlyJoined` (4.6); `TestVAL4_Join_UnknownFederation_FederationExecutionDoesNotExist` (4.9); `TestVAL4_Join_DuplicateFederateName_FederateNameAlreadyInUse` (4.9); `TestVAL4_Join_AdditionalFOMModules_Merged` (4.9); `TestVAL4_Resign_EachResignAction` (4.10); `TestVAL4_SyncPoint_Duplicate_LabelNotUnique` (4.12); `TestVAL4_SyncPoint_WithFederateSet_OnlyMembersAnnounced` (4.11, 4.13); `TestVAL4_SyncPoint_AchievedUnsuccessfully_ReportedInFailedSet` (4.14, 4.15); `TestVAL4_SyncPoint_TwoFederates_FederationSynchronized` (4.13 a 4.15); adversariais: nome vazio, label vazio, achieve sem announce.
 - **Critérios de aceite:** cada linha confirmada ou rebaixada, com os testes citados.
@@ -326,7 +328,7 @@ Portão da sprint (6.4, já com a suíte conformance_pending)
 
 - **Objetivo:** confirmar publicação e assinatura; decidir por teste se existem `unpublishObjectClassAttributes` e `unsubscribeObjectClassAttributes` por subconjunto.
 - **Base normativa:** 1516.1-2010 5.2 a 5.9.
-- **Camadas e arquivos:** `test/integration/val4_declaration_test.go` e `…_pending_test.go`.
+- **Camadas e arquivos:** `pkg/crc/val4_declaration_test.go` e `…_pending_test.go`.
 - **Depende de:** T0.4.2.
 - **Testes a escrever primeiro:** por serviço; `TestVAL4_UnpublishAttributeSubset_KeepsOthersPublished` (5.3); `TestVAL4_UnsubscribeAttributeSubset_KeepsOthersSubscribed` (5.7); handles inválidos (`ObjectClassNotDefined`, `AttributeNotDefined`, `InteractionClassNotDefined`); chamada sem `join` (`FederateNotExecutionMember`).
 - **Critérios de aceite:** linhas 5.2 a 5.9 confirmadas ou rebaixadas; os dois ❓ resolvidos.
@@ -335,7 +337,7 @@ Portão da sprint (6.4, já com a suíte conformance_pending)
 
 - **Objetivo:** confirmar registro, descoberta, atualização/reflexão, interações e exclusão, com as observações da matriz.
 - **Base normativa:** 1516.1-2010 6.8 a 6.15.
-- **Camadas e arquivos:** `test/integration/val4_object_test.go` e `…_pending_test.go`.
+- **Camadas e arquivos:** `pkg/crc/val4_object_test.go` e `…_pending_test.go`.
 - **Depende de:** T0.4.3.
 - **Testes a escrever primeiro:** dois federados; `register` → `discover` para quem assina; `update` → `reflect` só para assinantes do atributo; `update` de atributo não publicado/não possuído (`AttributeNotOwned`, `audit3` 3.4); `delete` sem privilégio (`DeletePrivilegeNotHeld`, `audit3` 3.5); interação com parâmetros, só para assinantes; campos de `SupplementalReflectInfo` e `SupplementalReceiveInfo` (federado produtor) presentes; variantes com tempo de `update`, `send` e `delete`.
 - **Critérios de aceite:** linhas confirmadas ou rebaixadas. Divergências do `audit3` triadas em T0.3 apontam para o mesmo teste, sem duplicar.
@@ -344,7 +346,7 @@ Portão da sprint (6.4, já com a suíte conformance_pending)
 
 - **Objetivo:** confirmar divestitura incondicional, aquisição, `queryAttributeOwnership` e `isAttributeOwnedByFederate`; decidir por teste se o CRC envia `attributeOwnershipAcquisitionNotification`.
 - **Base normativa:** 1516.1-2010 7.2, 7.7, 7.8, 7.17 a 7.19.
-- **Camadas e arquivos:** `test/integration/val4_ownership_test.go` e `…_pending_test.go`.
+- **Camadas e arquivos:** `pkg/crc/val4_ownership_test.go` e `…_pending_test.go`.
 - **Depende de:** T0.4.4.
 - **Testes a escrever primeiro:** aquisição após divestitura → 7.7 ao adquirente; aquisição de atributo possuído por outro (`audit3` 3.6); `queryAttributeOwnership` → callback 7.18 (hoje resposta síncrona: quarentena, destino Sprint 7); `isAttributeOwnedByFederate` com atributo de outro federado.
 - **Critérios de aceite:** linhas confirmadas ou rebaixadas; ❓ resolvido.
@@ -353,7 +355,7 @@ Portão da sprint (6.4, já com a suíte conformance_pending)
 
 - **Objetivo:** confirmar regulação, restrição, TAR, NMR, `flushQueueRequest` e TAG.
 - **Base normativa:** 1516.1-2010 8.2 a 8.8, 8.10, 8.12, 8.13.
-- **Camadas e arquivos:** `test/integration/val4_time_test.go` e `…_pending_test.go`.
+- **Camadas e arquivos:** `pkg/crc/val4_time_test.go` e `…_pending_test.go`.
 - **Depende de:** T0.4.4.
 - **Testes a escrever primeiro:** regulador e restrito; TAR do restrito concedido só quando o GALT permite; `enableTimeRegulation` duas vezes (`TimeRegulationAlreadyEnabled`); lookahead negativo (`InvalidLookahead`); TAR para tempo passado (`LogicalTimeAlreadyPassed`); `flushQueueRequest` entrega TSO pendentes em ordem de tempo; mensagens TSO entregues antes do TAG correspondente; antes de tudo, responder à pergunta registrada na TM-051: o LBTS do motor corresponde ao GALT da 1516.1-2010? Ler e citar a 8.1 (em especial a 8.1.5), a cláusula do TAR (8.8) e a do TARA (8.9); se `TestTimeManager_CoordinatedAdvanceLockstep` (TAR(t) concedido com GALT igual a t) contrariar a norma, parar e apresentar ao desenvolvedor antes de mexer no teste.
 - **Critérios de aceite:** linhas confirmadas ou rebaixadas. O uso de `double` é registrado (risco da seção 8), não corrigido.
@@ -362,7 +364,7 @@ Portão da sprint (6.4, já com a suíte conformance_pending)
 
 - **Objetivo:** confirmar `createRegion`, `setRangeBounds`, `subscribeObjectClassAttributesWithRegions` e as consultas de handle existentes (10.6, 10.11, 10.15, 10.17, 10.25).
 - **Base normativa:** 1516.1-2010 9.2, 9.8, 10.6, 10.11, 10.15, 10.17, 10.25, 10.30.
-- **Camadas e arquivos:** `test/integration/val4_ddm_support_test.go` e `…_pending_test.go`.
+- **Camadas e arquivos:** `pkg/crc/val4_ddm_support_test.go` e `…_pending_test.go`.
 - **Depende de:** T0.4.2.
 - **Testes a escrever primeiro:** nome inexistente (`NameNotFound`); atributo de outra classe; região com dimensões do FOM e handles reais (não `0..3`, `audit3` 3.7); `subscribeWithRegions` com mais de um par atributos/regiões.
 - **Critérios de aceite:** linhas confirmadas ou rebaixadas; divergências do DDM com destino na Sprint 5.
@@ -443,7 +445,7 @@ Nenhuma. Q1 a Q4 respondidas (tabela de decisões no topo).
 | T0.2.1 | concluída (TM-014), commit 7e9e588; suíte completa verde |
 | T0.3 | concluída (TM-016) |
 | T0.3.1 | concluída (TM-017) |
-| T0.4.1 | parada (regra 6.5) no levantamento; matriz 4.2 a 4.4 corrigida (TM-019); aguarda a T0.4.0 |
+| T0.4.1 | aprovada (TM-019, TM-056) |
 | T0.4.0.1 | aprovada (TM-020) |
 | T0.4.0.2 | aprovada (TM-021) |
 | T0.4.0.3 | aprovada (TM-022, TM-023) |

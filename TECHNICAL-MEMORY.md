@@ -1372,3 +1372,32 @@ Abaixo, só os marcos antigos que ainda descrevem o código atual do CRC. Cada u
 - **Tamanho:**
   - **Produção:** 15 linhas alteradas em 8 arquivos, das quais 2 mudam valor (item a).
   - **Testes:** 2 arquivos novos (71 linhas) e 9 linhas alteradas, mais o arquivo renomeado.
+
+## TM-056 · 30/11/2026 · T0.4.1 · Lado do CRC na sessão VAL4
+
+- **Parada e nova redação (decisão do desenvolvedor):** a redação aprovada da T0.4.1 pedia testes de `connect` e `disconnect` com `AlreadyConnected`, `NotConnected` e `FederateIsExecutionMember`. Pela TM-019, essas exceções são do LRC, e o CRC não tem como produzi-las. A tarefa parou pela regra 6.5 e foi reescrita.
+  - **Destino dos três testes, que não se perdem:** (a) requisito do LRC na Sprint 2a; (b) testes da cláusula 4 da suíte de conformidade na Sprint 0b, pela API oficial. Os dois foram registrados no plano. A observação das linhas 4.2 e 4.3 da matriz aponta para os dois destinos e para os testes do CRC.
+  - **Regras comuns das T0.4.x:** o cliente de teste passa a ser o `val4TestConn` de `pkg/crc`. Os testes de confirmação falam com o CRC só pelo fio e conferem só o que um cliente observaria (respostas, exceções, notificações e o fechamento da conexão), sem chamar funções internas nem ler o estado do motor para decidir o resultado. As T0.4.2 a T0.4.8 passaram a citar arquivos `pkg/crc/val4_*_test.go`.
+- **Testes novos (`pkg/crc/val4_session_test.go`, só pelo fio):**
+  - **`TestVAL4Session_PreambleRequired` (decisão do protocolo VAL4, TM-019):** uma conexão aberta com bytes alheios ("GET /status HTTP/1.1…") é encerrada pelo CRC sem resposta, e o mesmo CRC responde a um pedido numa conexão aberta com o preâmbulo `VAL4`.
+  - **`TestVAL4Session_EndResignsFederate` (4.1.5, 4.3, TM-040):** B regula e A, restrito, espera um avanço que só B segura. B encerra a sessão de cinco modos: fechamento ordenado, reset, cabeçalho truncado, payload truncado e payload acima do máximo. No último modo, B também observa o CRC encerrar a conexão. Em todos, A recebe a concessão para 10, faz o resign e destrói a federação, o que falharia com `FederatesCurrentlyJoined` (4.6) se B continuasse na federação.
+  - **Constante:** o truncamento do cabeçalho usa `common.NativeHeaderLength / 2`, e não o número 56. O cabeçalho cai para 24 bytes na T2a.0a, e o teste continua válido.
+  - **Red:** a recusa do preâmbulo foi tirada temporariamente (`multiplexer.go`: bytes alheios tratados como Portico), e o primeiro teste falhou recebendo a saudação Portico. O resign em `endOfConnection` foi tirado temporariamente, e os cinco modos do segundo teste falharam sem a concessão. A produção foi restaurada com `git diff` vazio.
+- **Testes existentes conferidos como evidência:**
+  - **Contam (falam pelo fio e citam a base):**
+    - `TestVAL4Exceptions_ProtocolErrors` (bit de PQC e tipo desconhecido, decisão I-2). O comentário ganhou a referência "Decision I-2 of T0.4.0 (TM-032)"; nenhum token mudou.
+    - `TestVAL4_RemovedTypesOneAndTwoAreUnknown`, que já citava a TM-019 e a TM-032.
+  - **Não contam como evidência de confirmação**, porque não falam pelo fio. Continuam valendo como testes unitários, e nenhum deles é teste de caracterização:
+    - `TestNativeHandler_RejectsOversizedPayloadBeforeAlloc`, que chama `HandleNativeConnection` diretamente;
+    - os testes de `multiplexer_test.go` e `multiplexer_scripted_test.go`, que chamam `DetectProtocol` diretamente;
+    - `TestFederateLost_VAL4`, que também lê os federados do estado do motor (`federateNames`).
+- **Citação corrigida (item e da T0.4.0.10.7):**
+  - **Verificação antes da correção:** o laço de `HandleNativeConnection` despacha para os grupos de serviços na ordem das cláusulas 4 a 10 da IEEE 1516.1-2010 (`handleFederationManagement`, `handleDeclarationManagement`, `handleObjectManagement`, `handleOwnershipManagement`, `handleTimeManagement`, `handleDDMManagement`, `handleMetadataManagement`), e o último também atende as mensagens internas do VAL4.
+  - **Correção:** o comentário de `native_handler.go:108` passou a dizer isso, no lugar de "IEEE 1516-2025 service dispatchers". Nenhum token mudou.
+- **Matriz:** observação das linhas 4.2 e 4.3 (texto aprovado pelo desenvolvedor). Os símbolos ➖ não mudam.
+- **Cláusulas usadas:** IEEE 1516.1-2010 4.1.5, 4.2, 4.3, 4.6, 4.10 e 8.13 (nos testes).
+- **Decisões pela regra 2:** nenhuma.
+- **Evidência (veredito pelo código de saída e pela saída completa):**
+  - **Suítes:** `scripts\test-all.bat` e `bash scripts/test-all.sh` saíram com código 0 (gofmtcheck e langcheck limpos, nenhuma linha FAIL, nenhum data race). `scripts\test-conformance-pending.bat` saiu com código 0: 22 testes falhando como esperado, 0 violações.
+  - **Cobertura de `pkg/crc`:** subiu de 1824/3518 (medições do fim da T0.4.0.10.7, mesma produção) para 1827/3518 nas três medições depois. Os testes novos passam pelo servidor.
+- **Tamanho:** 111 linhas de teste novas; 3 linhas de comentário de produção (1 linha substituída por 3) e 1 de comentário de teste.

@@ -105,7 +105,9 @@ func convertToAttrHandles(attrs []uint32) []common.AttributeHandle {
 }
 
 // HandleNativeConnection manages a connected native client using the Valhalla binary protocol.
-// Network framing and protocol dispatch are cleanly separated into IEEE 1516-2025 service dispatchers.
+// Framing and dispatch are separate: each message goes to the dispatcher of its group of services, in the
+// order of the clauses of IEEE 1516.1-2010 (4 federation, 5 declaration, 6 object, 7 ownership, 8 time,
+// 9 DDM, 10 support services); the last dispatcher also handles the internal VAL4 messages.
 func HandleNativeConnection(conn net.Conn, reader io.Reader, fedManager *FederationManager) (loopErr error) {
 	session := NewNativeSession(conn)
 	defer session.Close()
