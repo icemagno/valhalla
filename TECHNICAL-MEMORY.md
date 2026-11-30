@@ -1434,3 +1434,54 @@ Abaixo, só os marcos antigos que ainda descrevem o código atual do CRC. Cada u
   - **Suítes:** `scripts\test-all.bat` e `bash scripts/test-all.sh` saíram com código 0 (gofmtcheck e langcheck limpos, nenhuma linha FAIL, nenhum data race). `scripts\test-conformance-pending.bat` saiu com código 0: 25 testes falhando como esperado, 0 passando inesperadamente, 0 violações.
   - **Cobertura de `pkg/crc`:** 1827/3518 antes (fim da T0.4.1, mesma produção) e 1827/3518 nas três medições depois. Os caminhos de sincronização já eram executados por testes anteriores; os testes novos acrescentam a confirmação pelo fio, não linhas cobertas.
 - **Tamanho:** 204 linhas de teste novas (147 de confirmação e 57 de quarentena); 2 linhas de comentário de produção (1 substituída por 2) e 6 de comentário de teste.
+
+## TM-058 · 30/11/2026 · T0.4.3 · Cláusula 5 (5.2 a 5.9)
+
+- **Parada pela regra 6.5 e decisões do desenvolvedor:**
+  - **Conjunto opcional de atributos (5.3 e 5.7):** a norma separa "conjunto não informado" (a classe inteira) de "conjunto vazio" (nada é removido), e mesmo o conjunto vazio exige validar as exceções do serviço (federado fora da federação, classe inexistente, save ou restore em andamento). Os tipos 21 e 25 do VAL4 levam uma lista que não distingue os dois casos, e o CRC a ignora. **Decisão:** o VAL4 espelha a API, com um tipo de mensagem por método do `RTIambassador` (e por callback do `FederateAmbassador`), sem sobrecarregar o significado de campos. A decisão foi registrada no plano como T2a.0c (Sprint 2a). As linhas ❓ da 5.3 e da 5.7 viraram 🟡. Os testes de subconjunto não entram na quarentena, porque só serão válidos com o tipo novo; fica a divergência registrada (6.6.3).
+  - **`Active=false` (5.6 e 5.8):** é o indicador de assinatura passiva. Como o CRC não implementa os avisos da 5.10 a 5.13, a assinatura passiva deve se comportar como a ativa: descobrir, refletir e receber. Testes em quarentena, destino Sprint 4. Quando a T2a.0c criar os tipos próprios dos métodos passivos, esses testes passam para o tipo novo.
+  - **Descoberta de recuperação (defeito da TM-040):** o destino passa de "T0.4.3" para a Sprint 4, sem tarefa nova; a Sprint 0 registra e não corrige. O defeito não é provocável pelo fio: uma instância válida não falha ao serializar, e a falha de escrita já é perda legítima. A observação da linha 5.6 da matriz foi atualizada. Esta entrada não reescreve a TM-040: só registra a mudança de destino.
+  - **Perda de posse no unpublish:** a norma a exige (5.3, parágrafo da perda de posse, e 5.3.4 e). Teste em quarentena (abaixo).
+- **Pares de métodos que hoje dividem um tipo de mensagem no VAL4 (para a T2a.0c):**
+  - **Pedidos:**
+    - tipo 3, `createFederationExecution`: cinco sobrecargas na API Java; o VAL4 só leva a lista de módulos, sem o MIM nem a implementação de tempo lógico (4.5.1 c e d);
+    - tipo 5, `joinFederationExecution`: quatro sobrecargas; o nome vazio faz as vezes de "nome não informado" (4.9.1 a), e os módulos adicionais não existem (TM-022);
+    - tipo 8, `registerFederationSynchronizationPoint`: com e sem o conjunto de federados (o conjunto não existe no VAL4);
+    - tipo 10, `synchronizationPointAchieved`: com e sem o indicador de sucesso (não existe no VAL4);
+    - tipo 21, `unpublishObjectClass` e `unpublishObjectClassAttributes`;
+    - tipo 24, `subscribeObjectClassAttributes` e `subscribeObjectClassAttributesPassively`, pelo `Active`; as variantes com taxa de atualização não existem;
+    - tipo 25, `unsubscribeObjectClass` e `unsubscribeObjectClassAttributes`;
+    - tipo 26, `subscribeInteractionClass` e `subscribeInteractionClassPassively`, pelo `Active`;
+    - tipo 40, `registerObjectInstance` com e sem nome, pelo nome vazio;
+    - tipo 42, `updateAttributeValues` com e sem tempo, pelo `HasTime`;
+    - tipo 44, `sendInteraction` com e sem tempo, pelo `HasTime`;
+    - tipo 46, `deleteObjectInstance`: a variante com tempo não existe.
+  - **Callbacks:**
+    - tipo 41, `discoverObjectInstance` com e sem o federado produtor (o campo não existe);
+    - tipo 43, `reflectAttributeValues`, e tipo 45, `receiveInteraction`: as variantes com e sem tempo, pelo `HasTime`;
+    - tipo 47, `removeObjectInstance`: a variante com tempo não existe.
+  - **Nomes genéricos, para a mesma revisão:** o tipo 82 ("divest") é só `unconditionalAttributeOwnershipDivestiture`, e o tipo 83 ("acquire") é só `attributeOwnershipAcquisition`. As outras variantes da cláusula 7 não existem.
+- **Já coberto e só citado:** as exceções da 5.2 a 5.9 (sem join, payload malformado, classe ou atributo indefinido, sucesso) em `native_exceptions_clause5_test.go`, e a classe indefinida no unpublish e no unsubscribe nas quarentenas de `native_dm_pending_test.go` (TM-025).
+- **Testes novos de confirmação (`pkg/crc/val4_declaration_test.go`, só pelo fio):** os handles são resolvidos pelas consultas da cláusula 10 (tipos 120 a 129), sem ler o estado do motor. Para provar que algo não chegou, B assina a interação sentinela J, A a envia depois da ação testada, e a próxima notificação de B tem de ser J.
+  - `TestVAL4_Publish_AddsToPreviousPublications` (5.2): depois de publicar só `x`, o federado não atualiza `y` da instância registrada (`AttributeNotOwned`); depois de publicar `y`, a nova instância aceita atualizar `x` e `y`.
+  - `TestVAL4_Publish_EmptySetAddsNothing` (5.2, 5.2.4 b): conjunto vazio, e o registro recebe `ObjectClassNotPublished`.
+  - `TestVAL4_UnpublishObjectClass_NoRegistration` (5.3, 5.3.4 c e d) e `TestVAL4_UnpublishObjectClass_NoLongerUpdates` (5.3.4 e): depois do unpublish da classe, não há registro nem atualização.
+  - `TestVAL4_Subscribe_DiscoverAndReflect`, `TestVAL4_Subscribe_AddsToPreviousSubscriptions` e `TestVAL4_Subscribe_EmptySetAddsNothing` (5.6).
+  - `TestVAL4_UnsubscribeObjectClass_NoDiscoverNoReflect` (5.7, 5.7.4 c e d).
+  - `TestVAL4_UnpublishInteractionClass_NoSend` (5.4 e 5.5), `TestVAL4_SubscribeInteractionClass_Received` (5.8, com o valor do parâmetro) e `TestVAL4_UnsubscribeInteractionClass_NotReceived` (5.9).
+  - **Red:** dez mutações temporárias em `core/interest_matcher.go`, uma por comportamento: a publicação e a assinatura que substituem as anteriores, o conjunto vazio tratado como o atributo `HLAprivilegeToDeleteObject`, os quatro cancelamentos sem efeito, a assinatura de interação sem efeito e nenhum assinante de classe. Cada teste falhou na sua mutação, e a produção voltou com `git diff` vazio.
+  - **Teste reforçado no Red:** a primeira versão de `TestVAL4_Subscribe_AddsToPreviousSubscriptions` atualizava `x` e `y` juntos e passava mesmo quando a assinatura nova substituía a anterior. Isso acontecia por causa da divergência da reflexão (abaixo): B recebia os dois atributos através da assinatura de `y`. O teste passou a atualizar um atributo por vez.
+- **Quarentena nova (`pkg/crc/val4_declaration_pending_test.go`, destino Sprint 4), os quatro falhando pelo motivo certo:**
+  - `TestVAL4Pending_Subscribe_ReflectsOnlySubscribedAttributes` (5.6): a reflexão leva também os atributos que o assinante não assinou. O motor escolhe os destinatários atributo por atributo, mas envia o mapa inteiro da atualização (`domain_service.go:290-318`). As linhas 5.6 e 6.11 descem para 🟡 no motor.
+  - `TestVAL4Pending_SubscribeObjectClassPassively_DiscoversAndReflects` (5.6) e `TestVAL4Pending_SubscribeInteractionClassPassively_Receives` (5.8): com `Active=false`, o motor remove a assinatura (`core/interest_matcher.go:151` e `:266`), e nada chega; os testes falham pelo prazo de 5 s.
+  - `TestVAL4Pending_UnpublishObjectClass_OwnershipReleased` (5.3, 5.3.4 e): depois do unpublish, outro federado ainda vê o federado como dono pela consulta da 7.17. A recusa da atualização vem da checagem de publicação (`domain_service.go:258`), não da liberação da posse.
+- **Para a T0.4.4 (registrado, fora desta tarefa):** a descoberta de recuperação também manda ao assinante os objetos que ele mesmo registrou (6.9).
+- **Citação corrigida (item e da T0.4.0.10.7):** conferidos os oito cases do despachante; o comentário de `native_dispatch_declaration.go:9` passou a citar os serviços 5.2 a 5.9 da IEEE 1516.1-2010 (5.3 e 5.7 só para a classe inteira). Nenhum token mudou.
+- **Matriz:** linhas 5.2 a 5.9 e 6.11. Resumo recalculado pela contagem das 201 linhas: mensagem ✅ 43, 🟡 12, ❌ 119, ➖ 26, ❓ 1; handler ✅ 41, 🟡 12, ❌ 121, ➖ 26, ❓ 1; motor ✅ 26, 🟡 46, ❌ 102, ➖ 26, ❓ 1.
+- **Plano:** T2a.0c na Sprint 2a. Na aprovação, o desenvolvedor ampliou a decisão: o VAL4 nasce completo, com um tipo por método e callback e também com todos os parâmetros de cada um, inclusive os que o CRC ainda não usa (MIM e tempo lógico no create, módulos adicionais no join, conjunto de federados no registro de sincronização, indicador de sucesso no achieve, federado produtor no discover, variantes com tempo do delete e do remove). O LRC repassa tudo desde o primeiro dia; o CRC ignora cada campo novo até a sprint do serviço, com divergência registrada na matriz.
+- **Cláusulas usadas:** IEEE 1516.1-2010 5.2 a 5.13 (5.10 a 5.13 só para os avisos da assinatura passiva), 6.8, 6.10, 6.12 e 7.17.
+- **Decisões pela regra 2:** nenhuma.
+- **Evidência (veredito pelo código de saída e pela saída completa):**
+  - **Suítes:** `scripts\test-all.bat` e `bash scripts/test-all.sh` saíram com código 0 (gofmtcheck e langcheck limpos, nenhuma linha FAIL, nenhum data race). `scripts\test-conformance-pending.bat` saiu com código 0: 29 testes falhando como esperado, 0 passando inesperadamente, 0 violações.
+  - **Cobertura de `pkg/crc`:** 1827/3518 antes (fim da T0.4.2, mesma produção) e 1839/3518 nas três medições depois. Item 2: nenhum bloco coberto nas três medições de antes ficou descoberto nas três de depois; 10 blocos passaram a ser cobertos (`domain_service.go` e `native_session.go`). No arquivo do comentário, as linhas foram comparadas com o deslocamento de uma linha.
+- **Tamanho:** 393 linhas de teste novas (318 de confirmação e 75 de quarentena); 2 linhas de comentário de produção (1 substituída por 2).

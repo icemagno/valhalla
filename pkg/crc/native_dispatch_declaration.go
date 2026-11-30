@@ -6,7 +6,8 @@ import (
 	"github.com/icemagno/valhalla/pkg/common"
 )
 
-// handleDeclarationManagement handles IEEE 1516-2025 Clause 5 services
+// handleDeclarationManagement handles the declaration management services of IEEE 1516.1-2010 clause 5
+// that reach the CRC: 5.2 to 5.9 (5.3 and 5.7 only for the whole class; TM-058).
 func (ctx *nativeContext) handleDeclarationManagement(hdr NativeHeader, payload []byte) (bool, error) {
 	switch hdr.MsgType {
 	case NativeMsgPublishObjectClass:
