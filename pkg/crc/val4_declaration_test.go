@@ -55,12 +55,15 @@ func (c *val4TestConn) lookup(clause string, msgType, respType uint8, payload []
 
 // newVAL4DeclEnv creates the federation with the inline FOM, joins A and B, resolves the handles through
 // the wire and prepares the sentinel: A publishes J and B subscribes to it.
-func newVAL4DeclEnv(t *testing.T) *val4DeclEnv {
+func newVAL4DeclEnv(t *testing.T) *val4DeclEnv { return newVAL4DeclEnvWithFOM(t, declarationFOM) }
+
+// newVAL4DeclEnvWithFOM is newVAL4DeclEnv with another FOM, which must define A (x, y), I (p) and J (q).
+func newVAL4DeclEnvWithFOM(t *testing.T, fom string) *val4DeclEnv {
 	t.Helper()
 	srv := newVAL4TestServer(t)
 	a := dialVAL4Test(t, srv)
 	a.expectType("4.5", NativeMsgCreateFederation,
-		mustMarshal(t, common.FederationExecutionPayload{FederationName: declarationFederation, FOMModules: []string{declarationFOM}}), NativeMsgSuccessOK)
+		mustMarshal(t, common.FederationExecutionPayload{FederationName: declarationFederation, FOMModules: []string{fom}}), NativeMsgSuccessOK)
 	a.joinVAL4(declarationFederation, "A")
 	b := dialVAL4Test(t, srv)
 	b.joinVAL4(declarationFederation, "B")

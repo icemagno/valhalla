@@ -240,7 +240,9 @@ func (f *FederationExecution) UpdateAndRouteAttributes(
 		return [32]byte{}, common.ErrObjectInstanceNotKnown
 	}
 
-	// 1. Verify attribute ownership (owned by sender, and not divested/unowned) and publication (IEEE 1516-2025)
+	// 1. Verify attribute ownership and publication (IEEE 1516.1-2010 6.10): an attribute owned by another
+	// federate or divested is rejected; an unowned attribute that was never divested is still accepted, a
+	// divergence in quarantine (TestVAL4Pending_Update_PublishedButUnownedAttribute, TM-060).
 	if f.ownershipMgr != nil {
 		for attrHandle := range attrs {
 			owner, isOwned := f.ownershipMgr.QueryAttributeOwnership(objHandle, attrHandle)

@@ -1534,3 +1534,48 @@ Abaixo, só os marcos antigos que ainda descrevem o código atual do CRC. Cada u
   - **T5.1b:** cerca de 150 linhas de produção novas, cerca de 200 de testes a partir da 9.1.4 e cerca de 300 removidas.
 - **Cláusulas usadas:** IEEE 1516.1-2010 9.1.4, 9.6, 9.8 e 10.30.
 - **Decisões pela regra 2:** nenhuma.
+
+## TM-060 · 30/11/2026 · T0.4.4 · Cláusula 6 (6.8 a 6.15)
+
+- **Já coberto e só citado:**
+  - as exceções da 6.8, 6.10, 6.12 e 6.14 (sem join, payload malformado, objeto ou classe desconhecidos, classe não publicada) em `native_exceptions_clause6_test.go`;
+  - as quarentenas da TM-026 em `native_object_pending_test.go` (nome não reservado, atributo e parâmetro não definidos);
+  - a descoberta, a reflexão e o recebimento básicos e a reflexão com atributos não assinados, na T0.4.3 (TM-058).
+- **Testes novos de confirmação (`pkg/crc/val4_object_test.go`, só pelo fio):** os handles são resolvidos pelas consultas da cláusula 10. O FOM inline tem as subclasses `A2` e `I2`. A sentinela J funciona nos dois sentidos.
+  - `TestVAL4_Register_RTIAssignsUniqueNames` (6.8 e 6.9): sem nome, o RTI cria nomes distintos; o handle descoberto é o mesmo devolvido no registro.
+  - `TestVAL4_Update_TagReachesReflect_UpdaterExcluded` (6.10, 6.11, 6.11.3 e) e `TestVAL4_Update_TimestampReachesReflect` (6.11): o tag chega à reflexão; quem atualizou não recebe a própria reflexão, mesmo assinando o atributo; o timestamp chega em ordem de recebimento, porque o emissor não regula e o receptor não é restrito.
+  - `TestVAL4_Update_KnownObjectAttributeOwnedByAnother` (6.10.5 b, `audit3` 3.4): quem conhece o objeto e não possui o atributo recebe `AttributeNotOwned`.
+  - `TestVAL4_Send_TagAndParameters_SenderExcluded` (6.12, 6.13, 6.13.3 d) e `TestVAL4_Send_TimestampReachesReceive` (6.13).
+  - `TestVAL4_Delete_RemoveWithTag_DeleterExcluded` (6.14, 6.15, 6.15.3 d).
+  - `TestVAL4_Delete_KnownObjectWithoutPrivilege` (6.14.5 b, `audit3` 3.5): quem conhece o objeto e não tem o privilégio recebe `DeletePrivilegeNotHeld`.
+  - `TestVAL4_Delete_NoLongerKnown_HandleNotReused` (6.14.4 b): depois do delete em ordem de recebimento, o update e um novo delete recebem `ObjectInstanceNotKnown`, e o designador não é reutilizado.
+  - **Federado que conhece o objeto:** nos testes de `AttributeNotOwned` e `DeletePrivilegeNotHeld`, o federado B primeiro descobre o objeto. Assim só uma exceção da lista se aplica, e o teste não depende da ordem entre elas.
+  - **Red:** 13 mutações temporárias em `models.go`, `native_session.go` e `domain_service.go`, uma por comportamento: o nome constante, o handle reutilizado, o tag e o timestamp retirados da reflexão, do recebimento e do remove, a exclusão do emissor retirada nos três caminhos, a checagem do dono retirada, o privilégio ignorado e o objeto mantido depois do delete. Cada teste falhou na sua mutação, e a produção voltou com `git diff` vazio.
+  - **Lição do Red:** na primeira versão, as três mutações que tiravam a exclusão do emissor não derrubaram os testes. O CRC trata o pedido de forma síncrona e manda ao próprio emissor a notificação indevida antes da resposta; o auxiliar `request` descarta as notificações que chegam antes da resposta, e a sentinela, posta depois dela, não as via. A ação do emissor passou a usar `requestKeepingNotifications`, exigindo que nenhuma notificação chegue antes da resposta. Os testes da T0.4.3 foram conferidos: as verificações de "não chegou" de lá olham o federado B enquanto A age, e não são afetadas. A regra vale para as próximas T0.4.x.
+- **Quarentena nova (`pkg/crc/val4_object_pending_test.go`), os sete falhando pelo motivo certo:**
+  - `TestVAL4Pending_Discover_RequiresSubscribedAttributeOwnedByAnother` (6.9.3 d, Sprint 4): B assina só `y`, que ninguém possui, e mesmo assim descobre o objeto.
+  - `TestVAL4Pending_Discover_NotOwnObjects` (6.9.3 d e e, Sprint 4): a descoberta de recuperação manda ao federado os objetos que ele mesmo registrou (o caso combinado na T0.4.3).
+  - `TestVAL4Pending_Discover_KnownObjectNotDiscoveredAgain` (6.9.3 e, Sprint 4): uma nova assinatura repete a descoberta de um objeto já conhecido.
+  - `TestVAL4Pending_Discover_ClosestSubscribedSuperclass` (5.6 e 6.9, Sprint 4): a classe descoberta é a registrada (`A2`), e não a superclasse assinada `A`.
+  - `TestVAL4Pending_Receive_ClosestSubscribedSuperclassAndItsParameters` (5.8 e 6.13, Sprint 4): o recebimento leva a classe enviada (`I2`) com todos os parâmetros, e não `I` só com os parâmetros dela.
+  - `TestVAL4Pending_Remove_ReachesFederatesThatKnowTheObject` (6.14 e 6.15, Sprint 4): o remove vai só a quem assina a classe naquele momento (`DeleteAndBroadcastObject`), e não chega a quem conhece o objeto e cancelou a assinatura.
+  - `TestVAL4Pending_Update_PublishedButUnownedAttribute` (6.10, 6.8.4 b; `audit3` 3.6; Sprint 7, como na triagem): um atributo publicado depois do registro, sem dono, é aceito na atualização.
+- **Campos que o VAL4 não leva (sem teste em quarentena, 6.6.3; entram na T2a.0c):**
+  - **Na 6.11, 6.13 e 6.15:** tipo de ordem enviado e recebido, tipo de transporte, designador de retração, regiões enviadas e federado produtor.
+  - **Na 6.9:** federado produtor.
+  - **Na 6.14:** a variante com timestamp do delete.
+  - **Na 6.10 e 6.12:** o designador de retração devolvido só existe em TSO, assunto da T0.4.6.
+- **Citações corrigidas (item e da T0.4.0.10.7), com 0 diferenças de token:**
+  - `native_dispatch_object.go:9`: agora cita os serviços 6.8, 6.10, 6.12 e 6.14, os callbacks 6.9, 6.11, 6.13 e 6.15 e os serviços de posse 7.2, 7.8 e 7.17 da 1516.1-2010.
+  - `domain_service.go:243`: o comentário afirmava que atributos sem dono eram recusados; passou a dizer o que o código faz e a citar a quarentena do `audit3` 3.6.
+  - `models.go:445`: agora cita a 6.14.
+  - **Deslocamento de linhas:** `domain_service.go` andou 2 linhas depois da 243, e as referências da matriz foram atualizadas (`:292-320`, `:385`, `:292-299`). A referência `native_dispatch_object.go:203`, da lista de citações do SPRINT-00 para a T0.4.5, agora está na linha 205. A TM-059 cita `domain_service.go:290-297`, que agora é `:292-299`; a entrada não é reescrita.
+- **Questão aberta por omissão da norma (decisão do desenvolvedor):** a precedência entre `ObjectInstanceNotKnown` e `AttributeNotOwned` (6.10) ou `DeletePrivilegeNotHeld` (6.14), quando o federado não conhece o objeto e por isso também não o possui. A norma lista as exceções sem ordem. Dois testes existentes assumem a segunda exceção com um federado que não conhece o objeto: `TestVAL4Exceptions_UpdateAttributeValues` e `TestVAL4Exceptions_DeleteObjectInstance`. A resposta vem da suíte de conformidade (R9), comparando RTIs, e a decisão fica para a Sprint 4. Não foi verificado no Portico agora.
+- **Ajuste de teste existente:** `newVAL4DeclEnv` (T0.4.3) passou a delegar para `newVAL4DeclEnvWithFOM`, que recebe o FOM. Nenhuma verificação mudou.
+- **Matriz:** linhas 6.8 a 6.15. Resumo recalculado: mensagem ✅ 38, 🟡 17, ❌ 119, ➖ 26, ❓ 1; handler sem mudança; motor ✅ 22, 🟡 50, ❌ 102, ➖ 26, ❓ 1.
+- **Cláusulas usadas:** IEEE 1516.1-2010 5.6, 5.8, 6.8 a 6.15 e 10.6, 10.11, 10.15 e 10.17 (consultas de handle).
+- **Decisões pela regra 2:** nenhuma.
+- **Evidência (veredito pelo código de saída e pela saída completa):**
+  - **Suítes:** `scripts\test-all.bat` e `bash scripts/test-all.sh` saíram com código 0 (gofmtcheck e langcheck limpos, nenhuma linha FAIL, nenhum data race). `scripts\test-conformance-pending.bat` saiu com código 0: 36 testes falhando como esperado, 0 passando inesperadamente, 0 violações.
+  - **Cobertura de `pkg/crc`:** 1839/3518 antes (fim da T0.4.3, mesma produção) e 1847/3518 nas três medições depois. Item 2: nenhum bloco coberto nas três medições de antes ficou descoberto nas três de depois; 7 blocos passaram a ser cobertos (`domain_service.go` e `native_session.go`). As linhas deslocadas foram compensadas na comparação.
+- **Tamanho:** 369 linhas de teste novas (258 de confirmação e 111 de quarentena); 5 linhas de teste ajustadas; 7 linhas de comentário de produção (4 substituídas).

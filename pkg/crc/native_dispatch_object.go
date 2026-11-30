@@ -7,7 +7,9 @@ import (
 	"github.com/icemagno/valhalla/pkg/common"
 )
 
-// handleObjectManagement handles IEEE 1516-2025 Clause 6 services
+// handleObjectManagement handles the object management services of IEEE 1516.1-2010 clause 6 that reach
+// the CRC (6.8, 6.10, 6.12 and 6.14, with the callbacks 6.9, 6.11, 6.13 and 6.15) and the ownership
+// services 7.2, 7.8 and 7.17.
 func (ctx *nativeContext) handleObjectManagement(hdr NativeHeader, payload []byte) (bool, error) {
 	switch hdr.MsgType {
 	case NativeMsgRegisterObject:

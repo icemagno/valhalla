@@ -442,8 +442,8 @@ func (f *FederationExecution) DeleteObjectInstance(objHandle int32, federateID i
 		return nil, common.ErrObjectInstanceNotKnown
 	}
 
-	// Strict IEEE 1516-2025 standard validation:
-	// Only the federate holding HLAprivilegeToDeleteObject (or initial owner if privilege not tracked) may delete
+	// IEEE 1516.1-2010 6.14: only the federate that owns HLAprivilegeToDeleteObject may delete the instance
+	// (the initial owner when the privilege is not tracked).
 	canDelete := false
 	if f.ownershipMgr != nil {
 		if privOwner, isOwned := f.ownershipMgr.QueryAttributeOwnership(common.ObjectInstanceHandle(objHandle), core.HLAprivilegeToDeleteObjectHandle); isOwned {
