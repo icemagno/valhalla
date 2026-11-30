@@ -9,14 +9,15 @@
 # command never exits 0 unless the live test really ran.
 #
 # Setup (reference Portico 3.0.0, installed in folder portico-2.2.0: TECHNICAL-MEMORY.md, TM-002 and TM-009):
-#   1. Central executive, started from C:\Magno\Projetos\portico\portico-2.2.0:
+#   1. Central executive, started from ../portico-2.2.0 (the portico-2.2.0 folder next to this
+#      repository in the workspace; start-portico.sh at the repository root does it):
 #        "$JAVA_HOME/bin/java" -jar lib/portico.jar rti
 #      (bin/rtiexec.bat of this installation points to jre/, a Java 11 runtime for Linux that does not
 #      run on Windows; the command above is the rtiexec command with this machine's JDK). Listens on
 #      SITE_LOCAL:52295 (installation RTI.rid). Port 52295 is also the valhalla-crc default: do not run
 #      both at the same time.
 #   2. Federation ExampleFederation: example federate of the Portico installation, from
-#      C:\Magno\Projetos\portico\portico-2.2.0\examples\java\ieee1516e, "windows.bat execute Federate1"
+#      ../portico-2.2.0/examples/java/ieee1516e, "windows.bat execute Federate1"
 #      (or linux.sh; JAVA_HOME points to a JDK of this machine; java-ieee1516e.jar ships compiled and
 #      "windows.bat compile" rebuilds it). The federate creates the federation, registers the
 #      ReadyToRun point and waits for Enter; do not press Enter before the test finishes.

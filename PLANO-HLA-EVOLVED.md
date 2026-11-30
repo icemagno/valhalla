@@ -1,7 +1,7 @@
 # Plano de trabalho: Valhalla 100% aderente ao HLA Evolved (IEEE 1516-2010)
 
 > Documento de passagem de contexto para o assistente que vai executar o trabalho.
-> Leia antes, nesta ordem: `gemini.md` (diretiva obrigatória), este plano (em especial a seção 6, protocolo de execução), `CONFORMANCE-MATRIX.md`.
+> Leia antes, nesta ordem: `claude.md` (diretiva obrigatória), este plano (em especial a seção 6, protocolo de execução), `CONFORMANCE-MATRIX.md`.
 >
 > **Norma:**
 > - Textos normativos (consultar por seção, nunca ler inteiros; extrair páginas com `pdftotext -f <página> -l <página>`; só as capas saem ilegíveis):
@@ -35,9 +35,9 @@ Consequências:
 - **Somente a API do HLA Evolved** (`hla.rti1516e` em Java, headers `RTI/` em C++) nesta fase. O HLA-4 é a fase seguinte (seção 9).
 - **Nada proprietário visível ao federado:** nenhum método, sobrecarga, parâmetro, tipo, pacote auxiliar ou "extensão Valhalla". Nenhum SDK C, API Go ou SDK Web próprio como produto.
 - O motor próprio (Euler Tour, bitsets, Morton, SSZ) existe apenas dentro do CRC e do LRC, atrás de chamadas agnósticas.
-- Federados, exemplos e SDKs antigos do próprio projeto (inclusive `cert/`, hoje só no repositório `valhalla-legacy`) não são restrição.
+- Federados, exemplos e SDKs antigos do próprio projeto (inclusive `cert/`, que está no repositório `valhalla-legacy`, com uma cópia de referência em `hla-rti-docs/cert`, fora dos repositórios) não são restrição.
 
-## 3. Regras de trabalho (resumo do `gemini.md`)
+## 3. Regras de trabalho (resumo do `claude.md`)
 
 - TDD estrito: o teste nasce da norma (interfaces oficiais e texto da 1516.1-2010), falha primeiro (Red), depois vem o código (Green), depois a refatoração.
 - Testes adversariais além do caminho feliz: buffers truncados, contagens infladas, handles estranhos, chamadas fora de ordem, concorrência. Proibido teste circular.
@@ -159,7 +159,7 @@ A tarefa só é apresentada como concluída quando todos os itens forem verdadei
 Ao fim de cada sprint, antes de decompor a seguinte:
 1. Regressão completa de todas as camadas.
 2. Execução da suíte `conformance_pending` (seção 6.6), com o número de testes falhando e os que passaram inesperadamente; a sprint não é aprovada com um teste passando inesperadamente sem resolução (6.6.4).
-3. **Revisão independente:** uma sessão nova, sem o contexto da implementação, revisa a sprint contra este plano, o `gemini.md` e a norma (prompt de revisão fornecido ao desenvolvedor). Achados corrigidos antes de prosseguir.
+3. **Revisão independente:** uma sessão nova, sem o contexto da implementação, revisa a sprint contra este plano, o `claude.md` e a norma (prompt de revisão fornecido ao desenvolvedor). Achados corrigidos antes de prosseguir.
 4. Relatório de sprint: tarefas entregues, cobertura de testes por pacote, linhas da matriz que mudaram, riscos novos (seção 8) e débitos.
 5. Aprovação explícita do desenvolvedor.
 

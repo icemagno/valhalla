@@ -6,8 +6,9 @@
 #   RTI_HOME=/other/portico JAVA_HOME=/other/jdk ./start-portico.sh
 #
 # Environment variables (optional):
-#   RTI_HOME   Portico installation (default: C:/Magno/Projetos/portico/portico-2.2.0; the folder is
-#              named 2.2.0, but the version is 3.0.0)
+#   RTI_HOME   Portico installation (default: ../portico-2.2.0, relative to the folder of this script,
+#              that is, the portico-2.2.0 folder next to this repository in the workspace; the folder
+#              is named 2.2.0, but the version is 3.0.0)
 #   JAVA_HOME  JDK used to run Portico (default: C:/jdk-22)
 #
 # What it does:
@@ -22,7 +23,7 @@
 #   - The executive runs in the foreground; Ctrl+C stops it. The output is Portico's own.
 set -uo pipefail
 
-RTI_HOME="${RTI_HOME:-C:/Magno/Projetos/portico/portico-2.2.0}"
+RTI_HOME="${RTI_HOME:-$(cd "$(dirname "$0")/.." && pwd)/portico-2.2.0}"
 JAVA_HOME="${JAVA_HOME:-C:/jdk-22}"
 
 fail() { echo "start-portico: $*" >&2; exit 2; }

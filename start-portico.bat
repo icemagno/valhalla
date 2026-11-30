@@ -6,8 +6,9 @@ rem   start-portico.bat
 rem   set RTI_HOME=D:\other\portico & set JAVA_HOME=D:\other\jdk & start-portico.bat
 rem
 rem Environment variables (optional):
-rem   RTI_HOME   Portico installation (default: C:\Magno\Projetos\portico\portico-2.2.0; the folder is
-rem              named 2.2.0 but the version is 3.0.0)
+rem   RTI_HOME   Portico installation (default: ..\portico-2.2.0, relative to the folder of this script,
+rem              that is, the portico-2.2.0 folder next to this repository in the workspace; the folder
+rem              is named 2.2.0 but the version is 3.0.0)
 rem   JAVA_HOME  JDK used to run Portico (default: C:\jdk-22)
 rem
 rem What it does:
@@ -25,7 +26,7 @@ rem No labels on purpose: with LF line endings (enforced by .gitattributes) cmd.
 rem batch labels ("cannot find the batch label specified"), so this script uses only if/for blocks.
 
 setlocal enabledelayedexpansion
-if not defined RTI_HOME set "RTI_HOME=C:\Magno\Projetos\portico\portico-2.2.0"
+if not defined RTI_HOME for %%I in ("%~dp0..\portico-2.2.0") do set "RTI_HOME=%%~fI"
 if not defined JAVA_HOME set "JAVA_HOME=C:\jdk-22"
 
 if not exist "%RTI_HOME%\" (

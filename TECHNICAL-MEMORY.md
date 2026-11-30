@@ -1130,3 +1130,28 @@ Abaixo, só os marcos antigos que ainda descrevem o código atual do CRC. Cada u
 
 - **Registro (decisão do desenvolvedor):** a R4 passa a dizer o motivo do SSZ: usar uma especificação pública de serialização, com implementações independentes, em vez de um formato próprio. O VAL4 continua interno e codificado em SSZ, com implementação do Valhalla. O texto anterior da R4 dizia "serializador SSZ próprio", o que podia ser lido como formato próprio.
 - **Discrição sobre o motor (decisão do desenvolvedor):** o plano fica como está, porque é documento de gestão e descreve escopo. O README, o `gemini.md` e a landing page (`docs/index.html`) são do desenvolvedor e não foram alterados.
+
+## TM-050 · 30/11/2026 · Reorganização da pasta de trabalho e `claude.md`
+
+- **O que mudou (feito pelo desenvolvedor):**
+  - **Pasta de trabalho:** a raiz passou a ser `C:\Magno\Projetos\Valhalla`. Ela não é repositório e reúne projetos independentes: `hla-rti/` (este repositório), `hla-rti-conformance/` (a suíte da R9, repositório próprio), `hla-rti-docs/` (material de referência, só leitura) e `portico-2.2.0/` (o Portico 3.0.0 de referência, TM-009, antes em `C:\Magno\Projetos\portico\portico-2.2.0`).
+  - **Homologação:** o `portico-3.0-homolog/` fica agora em `hla-rti-docs/`.
+  - **Orientação ao agente:** a diretiva de engenharia `gemini.md` foi substituída por `claude.md`, reescrito pelo desenvolvedor, e as regras da pasta de trabalho estão em `../CLAUDE.md`. O commit dessa troca é do desenvolvedor.
+- **Caminho padrão do Portico nos scripts:**
+  - **`start-portico.bat` e `start-portico.sh`:** o `RTI_HOME` padrão passou a ser `..\portico-2.2.0`, resolvido a partir da pasta do próprio script (`%~dp0`, `dirname "$0"`) e normalizado para caminho absoluto. A variável `RTI_HOME` continua tendo precedência.
+  - **Por que relativo, e não absoluto:** a estrutura da pasta de trabalho é fixada pelo `../CLAUDE.md`. Um caminho relativo ao script continua válido se a pasta `Valhalla` for movida ou montada em outra máquina, e não depende do diretório de onde o script é chamado. Um caminho absoluto prenderia o script a esta máquina, como aconteceu com o caminho antigo. Um clone isolado, fora da pasta de trabalho, não acha o Portico e sai com código 2 e a mensagem que manda definir `RTI_HOME`, como antes.
+  - **`scripts/test-live-portico.bat` e `.sh`:** não têm `RTI_HOME` padrão. Só os comentários do cabeçalho citavam o caminho antigo, e passaram a citar `..\portico-2.2.0`.
+  - **Formato dos arquivos:** os `.bat` continuam em ASCII com CRLF, e os `.sh` em LF.
+- **Referências ao `gemini.md`:** as do plano passaram a `claude.md`: o cabeçalho, o título da seção 3 e o item 3 da seção 6.4. Nenhum script citava o `gemini.md`.
+- **Não reescritos (registros históricos):**
+  - as entradas aprovadas do TM que citam o caminho antigo do Portico (TM-002, TM-008, TM-009, TM-011, TM-027 e TM-035) e a que cita o `gemini.md` (TM-049);
+  - as linhas aprovadas do `sprints/SPRINT-00.md` (decisões D4 e Q4, e as T0.0, T0.1.3, T0.1.5 e T0.3.1).
+
+  Esta entrada é a correspondência: onde elas dizem `C:\Magno\Projetos\portico\portico-2.2.0`, hoje é `..\portico-2.2.0` a partir da raiz deste repositório; onde dizem `gemini.md`, hoje é `claude.md`.
+- **Cláusulas usadas:** nenhuma (ambiente e scripts).
+- **Decisões pela regra 2:** nenhuma.
+- **Evidência (veredito pelo código de saída e pela saída completa):**
+  - **Guardas e suítes:** `go test ./scripts/tools/scriptguard/` saiu com código 0 (os 9 testes passaram, entre eles os de ASCII e CRLF dos `.bat`). `scripts\test-all.bat` e `bash scripts/test-all.sh` saíram com código 0, sem nenhuma linha FAIL e sem data race.
+  - **`start-portico.bat`:** chamado de `scripts\`, sem `RTI_HOME` definido, mostrou `RTI_HOME=C:\Magno\Projetos\Valhalla\portico-2.2.0` e `executive listening at 192.168.1.160:52295` (Portico 3.0.0 (build 0)).
+  - **`start-portico.sh`:** chamado de `scripts/`, mostrou `RTI_HOME=/c/Magno/Projetos/Valhalla/portico-2.2.0` e a mesma porta em escuta.
+  - **Encerramento:** nos dois casos, o executivo foi encerrado em seguida e a porta 52295 ficou livre. Em segundo plano, sem entrada padrão, o console interativo do Portico repete "NullPointerException … commandline is null"; isso é do Portico, não do script.

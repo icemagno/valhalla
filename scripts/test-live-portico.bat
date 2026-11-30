@@ -10,14 +10,15 @@ rem the variable is not set, when the test fails, when it is skipped or when no 
 rem this command never exits 0 unless the live test really ran.
 rem
 rem Setup (reference Portico 3.0.0, installed in folder portico-2.2.0: TECHNICAL-MEMORY.md, TM-002 and TM-009):
-rem   1. Central executive, started from C:\Magno\Projetos\portico\portico-2.2.0:
+rem   1. Central executive, started from ..\portico-2.2.0 (the portico-2.2.0 folder next to this
+rem      repository in the workspace; start-portico.bat at the repository root does it):
 rem        "%JAVA_HOME%\bin\java" -jar lib\portico.jar rti
 rem      (bin\rtiexec.bat of this installation points to jre\, a Java 11 runtime for Linux that does not
 rem      run on Windows; the command above is the rtiexec command with this machine's JDK). Listens on
 rem      SITE_LOCAL:52295 (installation RTI.rid). Port 52295 is also the valhalla-crc default: do not
 rem      run both at the same time.
 rem   2. Federation ExampleFederation: example federate of the Portico installation, from
-rem      C:\Magno\Projetos\portico\portico-2.2.0\examples\java\ieee1516e, "windows.bat execute Federate1"
+rem      ..\portico-2.2.0\examples\java\ieee1516e, "windows.bat execute Federate1"
 rem      (JAVA_HOME must point to a Windows JDK; java-ieee1516e.jar ships compiled, "windows.bat compile" rebuilds it).
 rem      The federate creates the federation, registers the ReadyToRun point and waits for Enter;
 rem      do not press Enter before the test finishes.
