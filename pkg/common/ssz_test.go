@@ -283,9 +283,9 @@ func TestSSZAntiOOMDoS(t *testing.T) {
 	// A malicious packet claiming an immense offset / count in a tiny buffer
 	// e.g. 25-byte packet claiming first offset of 20,000,000 * 4 bytes
 	malicious := make([]byte, 25)
-	Endian.PutUint32(malicious[0:4], 1) // ObjectHandle
-	malicious[4] = 0x00                 // HasTime = false
-	Endian.PutUint64(malicious[5:13], 0) // Time
+	Endian.PutUint32(malicious[0:4], 1)    // ObjectHandle
+	malicious[4] = 0x00                    // HasTime = false
+	Endian.PutUint64(malicious[5:13], 0)   // Time
 	Endian.PutUint32(malicious[13:17], 21) // TagOffset = 21 (valid start)
 	Endian.PutUint32(malicious[17:21], 21) // AttrOffset = 21
 	// Now at byte 21, try to forge an offset table with huge fake count:

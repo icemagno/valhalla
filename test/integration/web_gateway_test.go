@@ -204,8 +204,8 @@ func TestHLA4_WebProfile_11Stages(t *testing.T) {
 	callAction("setMetricBounds", map[string]interface{}{
 		"regionHandle": regH,
 		"minX":         0.0, "maxX": 1000.0,
-		"minY":         0.0, "maxY": 1000.0,
-		"minZ":         0.0, "maxZ": 1000.0,
+		"minY": 0.0, "maxY": 1000.0,
+		"minZ": 0.0, "maxZ": 1000.0,
 	})
 
 	callAction("subscribeObjectClassAttributesWithRegions", map[string]interface{}{
@@ -261,7 +261,7 @@ func TestHLA4_WebProfile_11Stages(t *testing.T) {
 	}
 
 	callAction("unconditionalAttributeOwnershipDivestiture", map[string]interface{}{
-		"objectHandle":      objH,
+		"objectHandle":     objH,
 		"attributeHandles": []int32{posH},
 	})
 
@@ -274,9 +274,9 @@ func TestHLA4_WebProfile_11Stages(t *testing.T) {
 	}
 
 	callAction("attributeOwnershipAcquisition", map[string]interface{}{
-		"objectHandle":      objH,
+		"objectHandle":     objH,
 		"attributeHandles": []int32{posH},
-		"tag":               "AcqTag",
+		"tag":              "AcqTag",
 	})
 
 	ownRes3 := callAction("isAttributeOwnedByFederate", map[string]interface{}{

@@ -16,12 +16,12 @@ import (
 
 // PorticoSession implementa Session para conexões de federados legados Portico
 type PorticoSession struct {
-	id         int32
-	fedHandle  int32
-	conn       net.Conn
-	writer     *bufio.Writer
-	writeMu    sync.Mutex
-	isClosed   bool
+	id        int32
+	fedHandle int32
+	conn      net.Conn
+	writer    *bufio.Writer
+	writeMu   sync.Mutex
+	isClosed  bool
 }
 
 // NewPorticoSession instancia uma nova sessão para o cliente Portico
@@ -49,7 +49,8 @@ func (s *PorticoSession) Protocol() ProtocolType {
 }
 
 // SendPacket sends a packet using official 0xCAFE framing:
-//   [int32: 0xCAFE] [int32: bundleLength] [Header: 12 bytes] [Payload: N bytes]
+//
+//	[int32: 0xCAFE] [int32: bundleLength] [Header: 12 bytes] [Payload: N bytes]
 func (s *PorticoSession) SendPacket(hdr wire.Header, payload []byte) error {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()

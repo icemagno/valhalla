@@ -393,5 +393,6 @@ func getStringMap(m map[string]interface{}, key string) map[string]string {
 }
 
 // Built-in Lightweight Tactical Radar Dashboard HTML (loaded via go:embed)
+//
 //go:embed web_dashboard.html
 var valhallaDashboardHTML string

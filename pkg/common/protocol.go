@@ -8,9 +8,9 @@ import (
 )
 
 const (
-	NativeHeaderMagic   uint16 = 0x5641 // "VA" (Valhalla)
-	NativeProtocolVer   uint8  = 4      // HLA-4 (IEEE 1516-2025)
-	NativeHeaderLength         = 56     // 24 aligned header bytes + 32-byte Merkle Root
+	NativeHeaderMagic   uint16 = 0x5641           // "VA" (Valhalla)
+	NativeProtocolVer   uint8  = 4                // HLA-4 (IEEE 1516-2025)
+	NativeHeaderLength         = 56               // 24 aligned header bytes + 32-byte Merkle Root
 	MaxNativePayloadLen uint32 = 64 * 1024 * 1024 // 64 MB maximum safety limit against OOM DoS
 )
 
@@ -33,14 +33,14 @@ const (
 	NativeMsgSyncPointRegFailed     uint8 = 14
 
 	// 20-39: Declaration Management (Pub/Sub)
-	NativeMsgPublishObjectClass           uint8 = 20
-	NativeMsgUnpublishObjectClass         uint8 = 21
-	NativeMsgPublishInteractionClass      uint8 = 22
-	NativeMsgUnpublishInteractionClass    uint8 = 23
-	NativeMsgSubscribeObjectClassAttrs    uint8 = 24
-	NativeMsgUnsubscribeObjectClass       uint8 = 25
-	NativeMsgSubscribeInteractionClass    uint8 = 26
-	NativeMsgUnsubscribeInteractionClass  uint8 = 27
+	NativeMsgPublishObjectClass          uint8 = 20
+	NativeMsgUnpublishObjectClass        uint8 = 21
+	NativeMsgPublishInteractionClass     uint8 = 22
+	NativeMsgUnpublishInteractionClass   uint8 = 23
+	NativeMsgSubscribeObjectClassAttrs   uint8 = 24
+	NativeMsgUnsubscribeObjectClass      uint8 = 25
+	NativeMsgSubscribeInteractionClass   uint8 = 26
+	NativeMsgUnsubscribeInteractionClass uint8 = 27
 
 	// 40-59: Object & Interaction Management
 	NativeMsgRegisterObject       uint8 = 40
@@ -53,17 +53,17 @@ const (
 	NativeMsgRemoveObjectInstance uint8 = 47
 
 	// 60-79: Time Management
-	NativeMsgEnableTimeRegulation    uint8 = 60
-	NativeMsgTimeRegulationEnabled   uint8 = 61
-	NativeMsgDisableTimeRegulation   uint8 = 62
-	NativeMsgEnableTimeConstrained   uint8 = 63
-	NativeMsgTimeConstrainedEnabled  uint8 = 64
-	NativeMsgDisableTimeConstrained  uint8 = 65
-	NativeMsgTimeAdvanceRequest      uint8 = 66
-	NativeMsgTimeAdvanceGrant        uint8 = 67
-	NativeMsgNextMessageRequest      uint8 = 68
-	NativeMsgFlushQueueRequest       uint8 = 69
-	NativeMsgHeartbeat               uint8 = 70
+	NativeMsgEnableTimeRegulation   uint8 = 60
+	NativeMsgTimeRegulationEnabled  uint8 = 61
+	NativeMsgDisableTimeRegulation  uint8 = 62
+	NativeMsgEnableTimeConstrained  uint8 = 63
+	NativeMsgTimeConstrainedEnabled uint8 = 64
+	NativeMsgDisableTimeConstrained uint8 = 65
+	NativeMsgTimeAdvanceRequest     uint8 = 66
+	NativeMsgTimeAdvanceGrant       uint8 = 67
+	NativeMsgNextMessageRequest     uint8 = 68
+	NativeMsgFlushQueueRequest      uint8 = 69
+	NativeMsgHeartbeat              uint8 = 70
 
 	// 80-89: Ownership Management
 	NativeMsgQueryAttributeOwnership    uint8 = 80

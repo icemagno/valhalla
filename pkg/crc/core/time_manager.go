@@ -18,12 +18,12 @@ const TimeEpsilon = 1e-9
 type TimeState uint8
 
 const (
-	TimeStateGranted         TimeState = 0 // Idle, time is granted
-	TimeStateAdvancingTAR     TimeState = 1 // TimeAdvanceRequest pending
-	TimeStateAdvancingTARA    TimeState = 2 // TimeAdvanceRequestAvailable pending
-	TimeStateAdvancingNMR     TimeState = 3 // NextMessageRequest pending
-	TimeStateAdvancingNMRA    TimeState = 4 // NextMessageRequestAvailable pending
-	TimeStateAdvancingFlush   TimeState = 5 // FlushQueueRequest pending
+	TimeStateGranted        TimeState = 0 // Idle, time is granted
+	TimeStateAdvancingTAR   TimeState = 1 // TimeAdvanceRequest pending
+	TimeStateAdvancingTARA  TimeState = 2 // TimeAdvanceRequestAvailable pending
+	TimeStateAdvancingNMR   TimeState = 3 // NextMessageRequest pending
+	TimeStateAdvancingNMRA  TimeState = 4 // NextMessageRequestAvailable pending
+	TimeStateAdvancingFlush TimeState = 5 // FlushQueueRequest pending
 )
 
 func (s TimeState) String() string {

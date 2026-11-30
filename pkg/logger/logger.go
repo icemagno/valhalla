@@ -126,12 +126,12 @@ type logEntry struct {
 }
 
 var (
-	globalLogger      Logger
-	once              sync.Once
-	logQueue          = make(chan logEntry, 10000) // Decoupled FIFO buffer
-	droppedLogCount   uint64                      // Cumulative count of dropped non-critical logs on saturation
-	writerMutexes     sync.Map                    // map[io.Writer]*sync.Mutex (per-destination lock to avoid cross-writer HoL blocking)
-	fallbackWriteMu   sync.Mutex
+	globalLogger    Logger
+	once            sync.Once
+	logQueue        = make(chan logEntry, 10000) // Decoupled FIFO buffer
+	droppedLogCount uint64                       // Cumulative count of dropped non-critical logs on saturation
+	writerMutexes   sync.Map                     // map[io.Writer]*sync.Mutex (per-destination lock to avoid cross-writer HoL blocking)
+	fallbackWriteMu sync.Mutex
 )
 
 func writerMutexFor(w io.Writer) *sync.Mutex {

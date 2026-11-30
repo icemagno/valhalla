@@ -180,7 +180,8 @@ func (c *TCPClient) Close() error {
 }
 
 // SendPacket empacota um cabecalho Portico e payload no enquadramento TCP bundle oficial (0xCAFE):
-//   [int32: 0xCAFE] [int32: bundleLength] [Header: 12 bytes] [Payload: N bytes]
+//
+//	[int32: 0xCAFE] [int32: bundleLength] [Header: 12 bytes] [Payload: N bytes]
 func (c *TCPClient) SendPacket(hdr wire.Header, payload []byte) error {
 	c.sendMu.Lock()
 	defer c.sendMu.Unlock()
@@ -224,7 +225,8 @@ func (c *TCPClient) SendPacket(hdr wire.Header, payload []byte) error {
 }
 
 // ReadPacket aguarda e recebe o proximo pacote enquadrado com 0xCAFE:
-//   [int32: 0xCAFE] [int32: bundleLength] [Header: 12 bytes] [Payload: N bytes]
+//
+//	[int32: 0xCAFE] [int32: bundleLength] [Header: 12 bytes] [Payload: N bytes]
 func (c *TCPClient) ReadPacket() (wire.Header, []byte, error) {
 	c.recvMu.Lock()
 	defer c.recvMu.Unlock()
@@ -302,4 +304,3 @@ func (c *TCPClient) ReadPacketTimeout(timeout time.Duration) (wire.Header, []byt
 	}
 	return c.ReadPacket()
 }
-

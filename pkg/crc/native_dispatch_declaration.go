@@ -294,4 +294,3 @@ func (ctx *nativeContext) handleDeclarationManagement(hdr NativeHeader, payload 
 	}
 	return false, nil
 }
-

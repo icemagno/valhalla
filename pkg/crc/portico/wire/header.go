@@ -88,9 +88,9 @@ const (
 	MsgRequestClassUpdate      MessageType = 69
 
 	// Prioritárias / Simulação em tempo real (254, 255)
-	MsgUpdateAttributes  MessageType = 254
-	MsgReflectAttributes MessageType = 254
-	MsgSendInteraction   MessageType = 255
+	MsgUpdateAttributes   MessageType = 254
+	MsgReflectAttributes  MessageType = 254
+	MsgSendInteraction    MessageType = 255
 	MsgReceiveInteraction MessageType = 255
 
 	// Federation Save & Restore (081-098)
@@ -111,17 +111,17 @@ const (
 	MsgRestoreQueryResponse MessageType = 98
 
 	// Ownership Management (100-110)
-	MsgAttributeDivest         MessageType = 100
-	MsgAttributeAcquire        MessageType = 101
-	MsgAttributeRelease        MessageType = 102
-	MsgAttributesUnavailable   MessageType = 103
-	MsgCancelAcquire           MessageType = 104
-	MsgCancelDivest            MessageType = 105
-	MsgCancelConfirmation      MessageType = 106
-	MsgOwnershipAcquired       MessageType = 107
-	MsgDivestConfirmation      MessageType = 108
-	MsgQueryOwnership          MessageType = 109
-	MsgQueryOwnershipResponse  MessageType = 110
+	MsgAttributeDivest        MessageType = 100
+	MsgAttributeAcquire       MessageType = 101
+	MsgAttributeRelease       MessageType = 102
+	MsgAttributesUnavailable  MessageType = 103
+	MsgCancelAcquire          MessageType = 104
+	MsgCancelDivest           MessageType = 105
+	MsgCancelConfirmation     MessageType = 106
+	MsgOwnershipAcquired      MessageType = 107
+	MsgDivestConfirmation     MessageType = 108
+	MsgQueryOwnership         MessageType = 109
+	MsgQueryOwnershipResponse MessageType = 110
 
 	// Time Management (120-139)
 	MsgEnableTimeConstrained  MessageType = 120
@@ -186,14 +186,14 @@ func (m MessageType) String() string {
 
 // Flags de controle de cabecalho (Byte 0) - Mapeamento exato de BitHelpers.readBooleanBit(0..7)
 const (
-	FlagBundle              uint8 = 0x01 // Bit 0: Bundle presente
-	FlagEncrypted           uint8 = 0x02 // Bit 1: Encriptado (Nonce/IV presente)
-	FlagAuthenticated       uint8 = 0x04 // Bit 2: Autenticado (Token presente)
-	FlagManualMarshal       uint8 = 0x08 // Bit 3: Serializacao manual sem reflexao Java
-	FlagFiltering           uint8 = 0x10 // Bit 4: Filtro ativo (RequestId vira FilteringId)
-	FlagFilteringObjClass   uint8 = 0x20 // Bit 5: 1=Objeto, 0=Interacao
-	FlagReserved            uint8 = 0x40 // Bit 6: Reservado Portico
-	FlagValhallaExtended    uint8 = 0x80 // Bit 7: Extensao Valhalla (SSZ / Merkle)
+	FlagBundle            uint8 = 0x01 // Bit 0: Bundle presente
+	FlagEncrypted         uint8 = 0x02 // Bit 1: Encriptado (Nonce/IV presente)
+	FlagAuthenticated     uint8 = 0x04 // Bit 2: Autenticado (Token presente)
+	FlagManualMarshal     uint8 = 0x08 // Bit 3: Serializacao manual sem reflexao Java
+	FlagFiltering         uint8 = 0x10 // Bit 4: Filtro ativo (RequestId vira FilteringId)
+	FlagFilteringObjClass uint8 = 0x20 // Bit 5: 1=Objeto, 0=Interacao
+	FlagReserved          uint8 = 0x40 // Bit 6: Reservado Portico
+	FlagValhallaExtended  uint8 = 0x80 // Bit 7: Extensao Valhalla (SSZ / Merkle)
 )
 
 var (

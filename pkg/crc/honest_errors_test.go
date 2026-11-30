@@ -12,12 +12,12 @@ type noopSession struct {
 	id int32
 }
 
-func (n *noopSession) FederateID() int32                                         { return n.id }
-func (n *noopSession) SetFederateID(id int32)                                    { n.id = id }
-func (n *noopSession) Protocol() ProtocolType                                    { return ProtocolNative }
-func (n *noopSession) SendNotification(msgType uint8, payload []byte) error      { return nil }
-func (n *noopSession) SendNotificationWithMerkle(uint8, []byte, [32]byte) error  { return nil }
-func (n *noopSession) Close() error                                              { return nil }
+func (n *noopSession) FederateID() int32                                        { return n.id }
+func (n *noopSession) SetFederateID(id int32)                                   { n.id = id }
+func (n *noopSession) Protocol() ProtocolType                                   { return ProtocolNative }
+func (n *noopSession) SendNotification(msgType uint8, payload []byte) error     { return nil }
+func (n *noopSession) SendNotificationWithMerkle(uint8, []byte, [32]byte) error { return nil }
+func (n *noopSession) Close() error                                             { return nil }
 
 func TestDomainService_TSOLookaheadViolation_ReturnsError(t *testing.T) {
 	fed := NewFederationExecution(1, "TSOErrorFed")

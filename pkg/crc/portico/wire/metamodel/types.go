@@ -7,21 +7,21 @@ import (
 
 // Constantes canônicas da especificação Java Object Serialization (JOS)
 const (
-	TC_NULL         byte = 0x70
-	TC_REFERENCE    byte = 0x71
-	TC_CLASSDESC    byte = 0x72
-	TC_OBJECT       byte = 0x73
-	TC_STRING       byte = 0x74
-	TC_ARRAY        byte = 0x75
-	TC_CLASS        byte = 0x76
-	TC_BLOCKDATA    byte = 0x77
-	TC_ENDBLOCKDATA byte = 0x78
-	TC_RESET        byte = 0x79
-	TC_BLOCKDATALONG byte = 0x7A
-	TC_EXCEPTION    byte = 0x7B
-	TC_LONGSTRING   byte = 0x7C
+	TC_NULL           byte = 0x70
+	TC_REFERENCE      byte = 0x71
+	TC_CLASSDESC      byte = 0x72
+	TC_OBJECT         byte = 0x73
+	TC_STRING         byte = 0x74
+	TC_ARRAY          byte = 0x75
+	TC_CLASS          byte = 0x76
+	TC_BLOCKDATA      byte = 0x77
+	TC_ENDBLOCKDATA   byte = 0x78
+	TC_RESET          byte = 0x79
+	TC_BLOCKDATALONG  byte = 0x7A
+	TC_EXCEPTION      byte = 0x7B
+	TC_LONGSTRING     byte = 0x7C
 	TC_PROXYCLASSDESC byte = 0x7D
-	TC_ENUM         byte = 0x7E
+	TC_ENUM           byte = 0x7E
 
 	SC_WRITE_METHOD   byte = 0x01
 	SC_SERIALIZABLE   byte = 0x02

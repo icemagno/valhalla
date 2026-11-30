@@ -80,11 +80,11 @@ type ParameterDef struct {
 
 // InteractionClass defines an interaction class in the HLA OMT hierarchy
 type InteractionClass struct {
-	Handle            common.InteractionClassHandle
-	Name              string // Simple name, e.g. "Scan"
-	QualifiedName     string // Canonical FQCN, e.g. "HLAinteractionRoot.Radar.Scan"
-	ParentHandle      common.InteractionClassHandle
-	Children          []common.InteractionClassHandle
+	Handle        common.InteractionClassHandle
+	Name          string // Simple name, e.g. "Scan"
+	QualifiedName string // Canonical FQCN, e.g. "HLAinteractionRoot.Radar.Scan"
+	ParentHandle  common.InteractionClassHandle
+	Children      []common.InteractionClassHandle
 
 	// Parameters defined directly in this interaction
 	Parameters        map[common.ParameterHandle]*ParameterDef
@@ -336,7 +336,6 @@ func (r *OMTRegistry) AddAttribute(classHandle common.ObjectClassHandle, name, d
 	class.AttrNameToHandle[name] = handle
 	return attr, nil
 }
-
 
 // AddParameter adds a parameter to an existing interaction class
 func (r *OMTRegistry) AddParameter(interactionHandle common.InteractionClassHandle, name, datatype string) (*ParameterDef, error) {

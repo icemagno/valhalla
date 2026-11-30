@@ -72,9 +72,9 @@ func TestJOSDecoder_Adversarial_ClassDescRecursionDepth(t *testing.T) {
 		_ = binary.Write(&buf, binary.BigEndian, uint16(len(name)))
 		buf.WriteString(name)
 		_ = binary.Write(&buf, binary.BigEndian, uint64(1)) // SUID
-		buf.WriteByte(SC_SERIALIZABLE)                       // flags
-		_ = binary.Write(&buf, binary.BigEndian, uint16(0))  // numFields = 0
-		buf.WriteByte(TC_ENDBLOCKDATA)                       // classAnnotation end
+		buf.WriteByte(SC_SERIALIZABLE)                      // flags
+		_ = binary.Write(&buf, binary.BigEndian, uint16(0)) // numFields = 0
+		buf.WriteByte(TC_ENDBLOCKDATA)                      // classAnnotation end
 	}
 	buf.WriteByte(TC_NULL) // terminate superclass chain
 

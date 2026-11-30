@@ -15,9 +15,9 @@ type recordSession struct {
 	merkleRoots [][32]byte
 }
 
-func (s *recordSession) FederateID() int32       { return s.id }
-func (s *recordSession) Protocol() ProtocolType  { return s.proto }
-func (s *recordSession) Close() error            { return nil }
+func (s *recordSession) FederateID() int32      { return s.id }
+func (s *recordSession) Protocol() ProtocolType { return s.proto }
+func (s *recordSession) Close() error           { return nil }
 func (s *recordSession) SendNotification(msgType uint8, payload []byte) error {
 	s.notifs = append(s.notifs, msgType)
 	s.payloads = append(s.payloads, payload)

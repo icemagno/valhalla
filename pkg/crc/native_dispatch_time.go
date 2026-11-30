@@ -275,4 +275,3 @@ func (ctx *nativeContext) handleTimeManagement(hdr NativeHeader, payload []byte)
 	}
 	return false, nil
 }
-

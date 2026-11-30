@@ -320,4 +320,3 @@ func (ctx *nativeContext) handleOwnershipManagement(hdr NativeHeader, payload []
 	}
 	return false, nil
 }
-

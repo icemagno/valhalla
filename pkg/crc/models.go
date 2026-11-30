@@ -652,4 +652,3 @@ func (f *FederationExecution) GetRegion(handle uint32) (core.SpatialRegion, bool
 	}
 	return *r, true
 }
-

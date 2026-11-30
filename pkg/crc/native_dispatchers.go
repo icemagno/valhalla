@@ -267,4 +267,3 @@ func (ctx *nativeContext) handleFederationManagement(hdr NativeHeader, payload [
 	}
 	return false, nil
 }
-

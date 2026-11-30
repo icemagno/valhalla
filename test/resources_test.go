@@ -126,14 +126,14 @@ func TestResources_RPR_FOM_FullMetamodelIngestion(t *testing.T) {
 
 	// 3. Validação de classes agregadas e de domínio
 	domainClasses := []string{
-		"AggregateEntity",         // RPR-Aggregate
-		"RadioTransmitter",        // RPR-Communication
-		"RadioReceiver",           // RPR-Communication
-		"Minefield",               // RPR-Minefield
-		"MinefieldObject",         // RPR-Minefield
+		"AggregateEntity",           // RPR-Aggregate
+		"RadioTransmitter",          // RPR-Communication
+		"RadioReceiver",             // RPR-Communication
+		"Minefield",                 // RPR-Minefield
+		"MinefieldObject",           // RPR-Minefield
 		"MinefieldLaneMarkerObject", // RPR-Minefield
-		"Munition",                // RPR-Warfare
-		"ActiveSonarBeam",         // RPR-UA
+		"Munition",                  // RPR-Warfare
+		"ActiveSonarBeam",           // RPR-UA
 	}
 	for _, clsName := range domainClasses {
 		cls, exists := omt.GetObjectClassByName(clsName)

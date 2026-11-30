@@ -145,18 +145,18 @@ func TestXMLParser_All14_RPR_FOM_Modules(t *testing.T) {
 	// Verify key classes across the modules
 	expectedClasses := []string{
 		"HLAobjectRoot",
-		"BaseEntity",                 // RPR-Base
-		"PhysicalEntity",             // RPR-Physical
-		"Platform",                   // RPR-Physical
-		"Aircraft",                   // RPR-Physical
-		"AggregateEntity",            // RPR-Aggregate
-		"RadioTransmitter",           // RPR-Communication
-		"RadioReceiver",              // RPR-Communication
-		"Minefield",                  // RPR-Minefield
-		"MinefieldObject",            // RPR-Minefield
-		"MinefieldLaneMarkerObject",  // RPR-Minefield
-		"Munition",                   // RPR-Warfare
-		"ActiveSonarBeam",            // RPR-UA
+		"BaseEntity",                // RPR-Base
+		"PhysicalEntity",            // RPR-Physical
+		"Platform",                  // RPR-Physical
+		"Aircraft",                  // RPR-Physical
+		"AggregateEntity",           // RPR-Aggregate
+		"RadioTransmitter",          // RPR-Communication
+		"RadioReceiver",             // RPR-Communication
+		"Minefield",                 // RPR-Minefield
+		"MinefieldObject",           // RPR-Minefield
+		"MinefieldLaneMarkerObject", // RPR-Minefield
+		"Munition",                  // RPR-Warfare
+		"ActiveSonarBeam",           // RPR-UA
 	}
 
 	for _, clsName := range expectedClasses {
@@ -171,13 +171,13 @@ func TestXMLParser_All14_RPR_FOM_Modules(t *testing.T) {
 	// Verify key interactions across the modules
 	expectedInteractions := []string{
 		"HLAinteractionRoot",
-		"WeaponFire",       // RPR-Warfare
+		"WeaponFire",         // RPR-Warfare
 		"MunitionDetonation", // RPR-Warfare
-		"ActionRequest",    // RPR-SIMAN
-		"ActionResponse",   // RPR-SIMAN
-		"ResupplyOffer",    // RPR-Logistics
-		"ResupplyReceived", // RPR-Logistics
-		"RadioSignal",      // RPR-Communication
+		"ActionRequest",      // RPR-SIMAN
+		"ActionResponse",     // RPR-SIMAN
+		"ResupplyOffer",      // RPR-Logistics
+		"ResupplyReceived",   // RPR-Logistics
+		"RadioSignal",        // RPR-Communication
 	}
 
 	for _, interName := range expectedInteractions {
