@@ -25,8 +25,56 @@ func newVAL4TestServer(t *testing.T) *Server {
 	if err := srv.Start(); err != nil {
 		t.Fatalf("Server.Start: %v", err)
 	}
-	t.Cleanup(func() { _ = srv.Stop() })
+	t.Cleanup(func() { stopWhenIdle(t, srv) })
 	return srv
+}
+
+// closeAndWaitServer closes a client connection and waits until the server no longer serves it (ordered
+// shutdown, T0.4.0.10.5a.2). A connection leaves the server set only in the deferred function of the
+// goroutine that serves it (server.go), which runs after the handler returned; the handler returns only
+// after endOfConnection resigned the federate and dispatched, synchronously, the grants the resign
+// releases (federate_lost.go, models.go). So, when the condition holds, the CRC finished everything this
+// connection caused. The wait polls that observable condition, without a fixed sleep, and reports a failure
+// if it does not hold within 5 s.
+func closeAndWaitServer(t *testing.T, srv *Server, c net.Conn) {
+	t.Helper()
+	client := c.LocalAddr().String()
+	_ = c.Close()
+	deadline := time.Now().Add(5 * time.Second)
+	for serverServes(srv, client) {
+		if time.Now().After(deadline) {
+			t.Errorf("server still serves the connection from %s 5 s after the client closed it", client)
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// serverServes reports whether the server still serves the connection whose client address is client.
+func serverServes(srv *Server, client string) bool {
+	srv.connsMu.Lock()
+	defer srv.connsMu.Unlock()
+	for c := range srv.conns {
+		if c.RemoteAddr().String() == client {
+			return true
+		}
+	}
+	return false
+}
+
+// stopWhenIdle waits until the server serves no connection and then stops it. A connection still served
+// after 5 s is reported as a failure, and the server is stopped anyway.
+func stopWhenIdle(t *testing.T, srv *Server) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for serverConnCount(srv) > 0 {
+		if time.Now().After(deadline) {
+			t.Errorf("server still serves %d connections 5 s after the test closed its clients", serverConnCount(srv))
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	_ = srv.Stop()
 }
 
 func dialVAL4Test(t *testing.T, srv *Server) *val4TestConn {
@@ -35,7 +83,7 @@ func dialVAL4Test(t *testing.T, srv *Server) *val4TestConn {
 	if err != nil {
 		t.Fatalf("Dial: %v", err)
 	}
-	t.Cleanup(func() { _ = conn.Close() })
+	t.Cleanup(func() { closeAndWaitServer(t, srv, conn) })
 	if _, err := conn.Write([]byte("VAL4")); err != nil {
 		t.Fatalf("preamble: %v", err)
 	}

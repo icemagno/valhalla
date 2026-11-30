@@ -27,7 +27,7 @@ func TestCRCServer_DualProtocolMultiplexing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("falha conectando como Portico: %v", err)
 	}
-	defer porticoConn.Close()
+	defer closeAndWaitServer(t, server, porticoConn)
 
 	// Portico cliente lê 0xBEEF do servidor
 	var welcomeBuf [8]byte
@@ -96,7 +96,7 @@ func TestCRCServer_DualProtocolMultiplexing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("falha conectando como Nativo: %v", err)
 	}
-	defer nativeConn.Close()
+	defer closeAndWaitServer(t, server, nativeConn)
 
 	// Envia "VAL4" + NativeMsgJoin
 	if _, err := nativeConn.Write([]byte("VAL4")); err != nil {
@@ -259,7 +259,7 @@ func TestServer_DedicatedPorticoPort_ZeroLatency(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to connect to dedicated Portico port: %v", err)
 	}
-	defer connDedicated.Close()
+	defer closeAndWaitServer(t, srv, connDedicated)
 
 	var welcomeBuf [8]byte
 	if _, err := io.ReadFull(connDedicated, welcomeBuf[:]); err != nil {
@@ -277,7 +277,7 @@ func TestServer_DedicatedPorticoPort_ZeroLatency(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to connect to multiplexed port: %v", err)
 	}
-	defer connMux.Close()
+	defer closeAndWaitServer(t, srv, connMux)
 
 	if _, err := io.ReadFull(connMux, welcomeBuf[:]); err != nil {
 		t.Fatalf("Failed to read Portico greeting on multiplexed port: %v", err)
@@ -308,7 +308,7 @@ func TestServer_DedicatedNativePort_ZeroLatency(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to connect to dedicated Native port: %v", err)
 	}
-	defer conn.Close()
+	defer closeAndWaitServer(t, srv, conn)
 
 	// Enviar preambulo VAL4
 	if _, err := conn.Write([]byte("VAL4")); err != nil {
@@ -393,7 +393,7 @@ func TestServer_ConfigurablePeekTimeout(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Dial failed: %v", err)
 	}
-	defer conn.Close()
+	defer closeAndWaitServer(t, srv, conn)
 
 	var welcomeBuf [8]byte
 	if _, err := conn.Read(welcomeBuf[:]); err != nil {
@@ -418,7 +418,7 @@ func TestServer_NativeRejectPQCFlag(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to connect: %v", err)
 	}
-	defer conn.Close()
+	defer closeAndWaitServer(t, srv, conn)
 
 	if _, err := conn.Write([]byte("VAL4")); err != nil {
 		t.Fatalf("Failed to write VAL4: %v", err)

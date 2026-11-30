@@ -55,7 +55,7 @@ func newLostTestServer(t *testing.T) *Server {
 	if err := srv.Start(); err != nil {
 		t.Fatalf("Server.Start: %v", err)
 	}
-	t.Cleanup(func() { _ = srv.Stop() })
+	t.Cleanup(func() { stopWhenIdle(t, srv) })
 	return srv
 }
 
@@ -122,7 +122,7 @@ func dialPorticoTest(t *testing.T, srv *Server) *porticoTestConn {
 	if err != nil {
 		t.Fatalf("Dial: %v", err)
 	}
-	t.Cleanup(func() { _ = conn.Close() })
+	t.Cleanup(func() { closeAndWaitServer(t, srv, conn) })
 	// Server-first handshake: 0xBEEF and the length of the welcome text, the welcome text and 0xFEED; the
 	// client answers 0xFEED.
 	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))

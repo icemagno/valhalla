@@ -58,7 +58,7 @@ func TestAntiStall_EnabledByOption_ReleasesSilentRegulator(t *testing.T) {
 	if err := srv.Start(); err != nil {
 		t.Fatalf("Server.Start: %v", err)
 	}
-	t.Cleanup(func() { _ = srv.Stop() })
+	t.Cleanup(func() { stopWhenIdle(t, srv) })
 	a := dialVAL4Test(t, srv)
 	a.createAndJoin(lostFederation, "A")
 	b := dialVAL4Test(t, srv)

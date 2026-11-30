@@ -20,7 +20,7 @@ func TestNativeHandler_UpdateObjectAttributes_ErrorPropagation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Dial failed: %v", err)
 	}
-	defer conn.Close()
+	defer closeAndWaitServer(t, srv, conn)
 
 	if _, err := conn.Write([]byte("VAL4")); err != nil {
 		t.Fatalf("Write VAL4 failed: %v", err)
@@ -132,7 +132,7 @@ func TestPorticoHandler_DeleteObjectInstance_ErrorPropagation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Dial failed: %v", err)
 	}
-	defer conn.Close()
+	defer closeAndWaitServer(t, srv, conn)
 
 	// Read welcome bundle (8 bytes: 0xCAFE + length)
 	buf := make([]byte, 8)

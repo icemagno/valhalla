@@ -98,6 +98,13 @@ func TestVAL4Exceptions_TimeAdvanceServices(t *testing.T) {
 			a.expectType("8.5", NativeMsgEnableTimeConstrained, nil, NativeMsgTimeConstrainedEnabled)
 			a.expectType(svc.clause, svc.msgType, timePayload(t, 10), NativeMsgSuccessOK)
 			a.expectException(svc.clause+" time advance in progress", svc.msgType, common.FlagNativeSSZ, timePayload(t, 11), common.ExcInTimeAdvancingState)
+			// B resigns: it no longer holds the advance of A, which is granted to 10 (4.10, 8.13). The test
+			// does not end with a notification still pending (T0.4.0.10.5a.2).
+			b.expectType("4.10", NativeMsgResign, mustMarshal(t, common.ResignFederationPayload{}), NativeMsgSuccessOK)
+			var grant common.TimeFloat64Payload
+			if err := grant.UnmarshalBinary(a.expectNotification("8.13 grant after the resign of B", NativeMsgTimeAdvanceGrant)); err != nil || grant.Time != 10 {
+				t.Fatalf("8.13 grant: time %v, err %v; want 10", grant.Time, err)
+			}
 		})
 	}
 }

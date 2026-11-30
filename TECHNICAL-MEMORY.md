@@ -1018,3 +1018,71 @@ Abaixo, só os marcos antigos que ainda descrevem o código atual do CRC. Cada u
   - **Bit reservado de PQC:** o cabeçalho VAL4 tem o bit `FlagNativePQC` (0x04), descrito como "Reserved for future PQC (ML-KEM / Kyber) wire handshake [Roadmap]" (`pkg/common/protocol.go:107`). O CRC recusa qualquer mensagem com esse bit com `RTIinternalError` e o texto "post-quantum cryptography (PQC) framing is not supported in this version; see Roadmap" (`pkg/crc/native_handler.go`, decisão I-2). `TestServer_NativeRejectPQCFlag` (`pkg/crc/server_test.go:410`) fixa essa recusa.
   - **Origem do bit:** é resto do roteiro pós-quântico da arquitetura antiga (TM-001: "roteiro de criptografia pós-quântica, removido"). Nenhuma criptografia existe hoje. A decisão da A6 deve dizer o destino do bit e do teste; com TLS, o bit fica sem uso.
 - **`cert/`:** não é pasta de certificados. É o conjunto de federados Java de aceitação da arquitetura antiga (cenário NavalAirDefense: `AircraftFederate.java`, `MissileFederate.java`, `ShipFederate.java`, `TacticalBaseFederate.java`, o FOM `NavalAirDefense.xml` e `NOTA.txt`), que saiu do projeto na migração (TM-027). Há cópia em `../hla-rti-docs/cert`, e o original está no `valhalla-legacy`. Os pontos que a `NOTA.txt` lista (herança profunda, atributos `NoTransfer`, DDM por atributo) são os mesmos dos federados de aceitação da Sprint 13.
+
+## TM-044 · 30/11/2026 · T0.4.0.10.5a.2 · Correção dos trechos de cobertura que oscilam
+
+- **Origem:** o levantamento da T0.4.0.10.5a.2 (TM-039 e TM-041) mostrou blocos de `pkg/crc` cobertos só por acaso: pela ordem em que as conexões dos testes fechavam e o `Stop` rodava, e pelo escalonamento das goroutines.
+- **Condição do encerramento ordenado, confirmada pelo código antes de escrever o auxiliar:**
+  - **Saída do conjunto:** a conexão sai do conjunto do servidor no `defer` da goroutine que a atende (`server.go:295`, `:387` e `:424`), que roda depois que o handler retorna (`server.go:300`, `:394` e `:450`).
+  - **Fim do handler:** o handler roda `endOfConnection` no próprio `defer` (`native_handler.go:119`, `portico_handler.go:88`). Este faz o `Resign` (`federate_lost.go:19`), que despacha as concessões de tempo liberadas de forma síncrona (`models.go:287`).
+  - **Envios:** as sessões escrevem de forma síncrona, com trava e `conn.Write` (`native_session.go:56-71`), sem goroutine nem canal.
+  - **Conclusão:** "o servidor não atende mais a conexão" implica que tudo o que ela causou já terminou. O auxiliar usa só o que já existe no pacote (`srv.conns`, `srv.connsMu`). Nenhum acessor nem gancho de produção foi criado.
+- **O que foi feito (só testes; nenhuma linha de produção):**
+  - **`closeAndWaitServer`:** fecha o cliente e espera o servidor não atender mais a conexão daquele cliente. A condição é observável (nenhuma conexão do servidor tem como endereço remoto o endereço local do cliente), conferida a cada 1 ms, sem espera fixa. O prazo é de 5 s; se estourar, o teste falha (`t.Errorf`).
+  - **`stopWhenIdle`:** espera o servidor ficar sem conexões e então o para, com o mesmo prazo e o mesmo tratamento de falha.
+  - **Onde foram aplicados:** na limpeza de `dialVAL4Test`, `dialPorticoTest`, `newVAL4TestServer`, `newLostTestServer` e do teste da opção do watchdog, e nos 9 `defer conn.Close()` de `server_test.go` (7) e `error_handling_test.go` (2).
+  - **Ordem resultante:** as limpezas rodam em ordem inversa, então B fecha antes de A, e A só fecha depois que o CRC terminou o que a saída de B causou.
+  - **`TestVAL4Exceptions_TimeAdvanceServices` ficou mais exigente:** no fim de cada subteste, B faz o resign e A precisa receber a concessão para 10 (4.10, 8.13), em vez de terminar com o avanço pendente.
+  - **Testes determinísticos novos** (`pkg/crc/oscillation_paths_test.go`, 249 linhas):
+    - `TestDomainService_TimeAdvanceGrantSendFailure`;
+    - `TestNativeResign_ResponseSendFailure_ResignsOnce` e `TestPorticoResign_ResponseSendFailure_ResignsOnce`, com uma conexão roteirizada cujas escritas falham depois que todo o roteiro de leitura foi lido;
+    - `TestServer_DedicatedNativePort_ProtocolErrorLogged`;
+    - `TestCloneObjectInstance_CopiesAttributes`.
+  - **Red dos testes novos:** cada um falhou com o trecho coberto tirado temporariamente (`domain_service.go`, `native_dispatchers.go`, `portico_dispatchers.go`, `server.go` e `models.go`), e os arquivos foram restaurados com `git diff` vazio.
+  - **Correção durante o Green:** `TestServer_DedicatedNativePort_ProtocolErrorLogged`, sozinho, falhou em 13 de 20 execuções. A espera conferia "o servidor não atende mais a conexão" antes de o servidor ter aceitado a conexão. O teste passou a esperar primeiro a aceitação e depois o fim. Com a correção, passou em 20 de 20, sem bloco variando. Era teste novo desta tarefa, ainda não aprovado.
+- **Linha de base (antes da mudança; binário de teste do commit `f7b7dcb`; cada um dos 98 testes sozinho, 20 vezes; nenhuma falha):**
+  - **`server.go:352-354` (o `Stop` fecha uma conexão ainda aberta):** variou em 41 testes. Frequência de cobertura em 20 execuções:
+    - `TestAntiStall_EnabledByOption_ReleasesSilentRegulator` 6; `TestCRCServer_DualProtocolMultiplexing` 11; `TestFederateLost_AcceptedTSODelivered` 1; `TestNativeHandler_UpdateObjectAttributes_ErrorPropagation` 3; `TestPorticoHandler_DeleteObjectInstance_ErrorPropagation` 2;
+    - `TestServer_ConfigurablePeekTimeout` 18; `TestServer_DedicatedNativePort_ZeroLatency` 13; `TestServer_DedicatedPorticoPort_ZeroLatency` 2; `TestServer_NativeRejectPQCFlag` 2; `TestSilentRegulator_HoldsTimeAdvance` 12;
+    - `TestVAL4Exceptions_*`: `AttributeOwnershipAcquisition` 15, `CreateFederationExecution_FDD` 1, `CreateRegion` 8, `DeleteObjectInstance` 12, `DestroyFederationExecution` 6, `DisableTimeConstrained` 4, `DisableTimeRegulation` 8, `EnableTimeConstrained` 3, `EnableTimeRegulation` 7, `HandleLookups` 1, `InternalMessages` 13, `JoinFederationExecution` 3, `ProtocolErrors` 1, `PublishInteractionClass` 3, `PublishObjectClassAttributes` 2, `QueryAttributeOwnership` 7, `RegisterFederationSynchronizationPoint` 2, `RegisterObjectInstance` 6, `SendInteraction` 3, `SetMetricBounds` 7, `SetRangeBounds` 3, `SubscribeInteractionClass` 1, `SubscribeObjectClassAttributesWithRegions` 2, `SynchronizationPointAchieved` 1, `UnconditionalAttributeOwnershipDivestiture` 9, `UnpublishInteractionClass` 2, `UnpublishObjectClass` 2, `UnsubscribeInteractionClass` 5, `UnsubscribeObjectClass` 4, `UpdateAttributeValues` 14, `UpdateAttributesSpatial` 15.
+  - O levantamento da sessão anterior achou 27 testes; os 41 de agora incluem os testes novos das T0.4.0.10.5a.2.1 e 5a.2.2, que usam os mesmos auxiliares.
+  - **`domain_service.go:74-76` e `models.go:286-288`:** variaram em `TestVAL4Exceptions_TimeAdvanceServices` (17 de 20) e em `TestSilentRegulator_HoldsTimeAdvance` (11 e 17 de 20). Os blocos da concessão de tempo em `domain_service.go` e `native_session.go` também variaram nesses dois testes.
+  - **Outros:** `domain_service.go:17-18` (6 e 2 de 20), e `federate_lost.go:34`, `native_handler.go:127`, `native_session.go:60-62` e `server.go:318-320`, com 1 de 20 em `TestVAL4Exceptions_TimeAdvanceServices`.
+- **Depois (binário com a mudança; cada um dos 103 testes sozinho, 20 vezes; nenhuma falha depois da correção acima):**
+  - **Sem variação nenhuma:** todos os testes, exceto os dois abaixo, incluindo os 41 da linha de base e todos os testes alterados e novos.
+  - **`TestFederateLost_StopWithManyFederates_NoHang` (T0.4.0.10.5a.2.1) varia sozinho**, em 4 de 20, nos blocos do despacho da concessão de tempo (`domain_service.go:15-22` e `:73-77`, `models.go:286-288`, `native_session.go:81-101` e `:168-173`), e em 1 de 20 em `domain_service.go:74-76`.
+    - **Causa:** o teste chama o `Stop` com 7 conexões abertas, e o `Stop` as fecha na ordem de iteração do mapa `s.conns` (`server.go:352`), que o Go torna aleatória. Se a conexão do regulador fecha antes da de A, o resign dele libera a concessão de A, e o envio pode ou não chegar antes de A sair.
+    - **Plano:** nenhum, porque é o próprio objeto do teste (o `Stop` com federados conectados) e não afeta a cobertura da suíte. Todos esses blocos são cobertos de forma determinística por outros testes: `TestVAL4Exceptions_TimeAdvanceServices` e `TestDomainService_TimeAdvanceGrantSendFailure`.
+  - **`TestMultiplexer_SegmentedNativePreamble_Success` varia sozinho** (1 e 19 de 20) nos blocos de `multiplexer.go:52-95`, pela granularidade do timer já registrada na TM-039. Ficou como está por decisão da T0.4.0.10.5a.1; o caminho é coberto de forma determinística pelo `multiplexer_scripted_test.go`.
+- **Suíte de `pkg/crc` 20 vezes depois:** 20 de 20 com código 0 e 1820/3518, **nenhum bloco variando**.
+- **Cobertura, 8 medições de cada lado (`go test -race -count=1 -coverprofile ./pkg/crc/`):**
+  - **Antes (worktree do `f7b7dcb`):** 1812, 1816, 1815, 1816, 1816, 1816, 1816, 1816 (de 3518); moda 1816. Variaram `domain_service.go:74-76`, `native_dispatchers.go:176-178`, `native_handler.go:92-95` e `:154-156`, cada um coberto em 7 de 8.
+  - **Depois:** 1820/3518 nas 8 (e nas 20).
+  - **Item 2 do critério:** nenhum bloco coberto nas 8 medições de antes ficou descoberto nas 8 de depois. Os perfis têm o mesmo conjunto de blocos, porque nenhuma linha de produção mudou.
+- **Trecho a trecho, cobertura determinística depois** (cada teste rodado sozinho, com o bloco coberto):
+  - `server.go:352-354` ← `TestFederateLost_StopWithManyFederates_NoHang`;
+  - `domain_service.go:74-76` ← `TestDomainService_TimeAdvanceGrantSendFailure`;
+  - `domain_service.go:17-18` ← `TestDispatchTimeGrants_FederateNoLongerJoined_Skipped`;
+  - `models.go:286-288`, `domain_service.go:15-22` e `:73-77`, `native_session.go:81-101` e `:168-173` ← `TestVAL4Exceptions_TimeAdvanceServices`;
+  - `federate_lost.go:34`, `native_handler.go:127` e `server.go:318-320` (fechamento ordenado e erro de protocolo no caminho multiplexado, antes cobertos por acaso) ← `TestFederateLost_VAL4` (T0.4.0.10.5a.2.1);
+  - `native_dispatchers.go:176-178`, `native_handler.go:92-95` e `:154-156` ← `TestNativeResign_ResponseSendFailure_ResignsOnce`;
+  - `server.go:450-452` (término com erro na porta nativa dedicada) ← `TestServer_DedicatedNativePort_ProtocolErrorLogged`;
+  - `models.go:482-487` ← `TestCloneObjectInstance_CopiesAttributes`;
+  - `native_session.go:60-62` (envio numa sessão já fechada): coberto nas 8 medições de antes e nas 20 de depois por outro teste da suíte, que não foi identificado; só a variação de 1 em 20 dentro de `TestVAL4Exceptions_TimeAdvanceServices` deixou de existir.
+- **Integração:** `go test -cover` mede a cobertura de um pacote só com os testes do próprio pacote.
+  - `test/integration` não entra na medição de `pkg/crc`, porque é pacote separado e não usa `-coverpkg`.
+  - `portico_handler_test.go` entra, porque é do pacote `crc`. Não variou em nenhuma das duas rodadas de 20 execuções sozinho, então não há bloco a registrar.
+- **Hipótese do reset por dados não lidos (experimento curto, fora do repositório, Windows):**
+  - **Confirmada:** um cliente que fecha normalmente, sem `SetLinger(0)`, com 4096 bytes ainda não lidos no buffer, fez o servidor ler "wsarecv: An existing connection was forcibly closed by the remote host" (reset) nas 5 tentativas.
+  - **Controle:** com os dados lidos antes do fechamento, o servidor leu EOF nas 5.
+  - **Consequência:** nos testes de ponta a ponta, um cliente que termina sem consumir as notificações pendentes provoca reset no CRC. Desde a T0.4.0.10.5a.2.1, esse caminho também faz o resign do federado.
+- **Requisito para o LRC (Sprint 2a, decisão do desenvolvedor):** como a hipótese do reset se confirmou no Windows, o LRC não pode fechar a conexão com dados não lidos. Depois do resign, ele encerra em duas etapas: `CloseWrite`, leitura até o EOF com prazo, e então o fechamento. Registrado na Sprint 2a do plano.
+- **Variação intrínseca (decisão do desenvolvedor):** `TestFederateLost_StopWithManyFederates_NoHang` varia quando roda sozinho, por causa da ordem aleatória de iteração do mapa `s.conns` no `Stop` (`server.go:352`), que o Go embaralha por desenho. Não afeta a suíte e não pede correção.
+- **Cláusulas usadas:** IEEE 1516.1-2010 4.1.5, 4.10 e 8.13, nos testes que ficaram mais exigentes e nos novos.
+- **Decisões pela regra 2:** nenhuma.
+- **Tamanho:** só testes. 249 linhas novas em `oscillation_paths_test.go`; 69 inseridas e 14 removidas nos outros seis arquivos de teste.
+- **Evidência (veredito pelo código de saída e pela saída completa):**
+  - `scripts\test-all.bat` e `bash scripts/test-all.sh` saíram com código 0, sem nenhuma linha FAIL e sem data race.
+  - `scripts\test-conformance-pending.bat` saiu com código 0: 22 testes falhando como esperado, 0 violações.
+  - `go vet -tags conformance_pending ./pkg/crc/` saiu com código 0.
+- **Lista de trechos que oscilam (substitui a da TM-041):** na suíte, nenhum. Sozinhos, só os dois testes descritos acima, com causa registrada e sem efeito na suíte.
