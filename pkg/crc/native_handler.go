@@ -106,7 +106,7 @@ func convertToAttrHandles(attrs []uint32) []common.AttributeHandle {
 
 // HandleNativeConnection manages a connected native client using the Valhalla binary protocol.
 // Network framing and protocol dispatch are cleanly separated into IEEE 1516-2025 service dispatchers.
-func HandleNativeConnection(conn net.Conn, reader io.Reader, fedManager *FederationManager) error {
+func HandleNativeConnection(conn net.Conn, reader io.Reader, fedManager *FederationManager) (loopErr error) {
 	session := NewNativeSession(conn)
 	defer session.Close()
 
@@ -115,16 +115,13 @@ func HandleNativeConnection(conn net.Conn, reader io.Reader, fedManager *Federat
 		fedManager: fedManager,
 		federateID: -1,
 	}
+	// Any end of the loop below goes through the lost-federate path (IEEE 1516.1-2010 4.1.5).
+	defer func() { endOfConnection(logCRCNative, ctx.currentFed, ctx.federateID, ctx.resignedID, loopErr) }()
 
 	for {
 		hdr, err := ReadNativeHeader(reader)
 		if err != nil {
 			if errors.Is(err, io.EOF) || errors.Is(err, net.ErrClosed) {
-				if ctx.currentFed != nil && ctx.federateID > 0 {
-					if _, err := ctx.currentFed.Resign(ctx.federateID); err != nil {
-						logCRCNative.Warn("failed to resign federate %d on disconnect: %v", ctx.federateID, err)
-					}
-				}
 				return nil
 			}
 			return fmt.Errorf("failed to read native header: %w", err)

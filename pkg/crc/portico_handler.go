@@ -70,7 +70,7 @@ func extractAttributeMap(objAny any) map[int32][]byte {
 
 // HandlePorticoConnection serves a connection routed by the multiplexer as the Portico dialect.
 // The logic is split into dedicated dispatchers that delegate to the federation domain.
-func HandlePorticoConnection(conn net.Conn, reader io.Reader, fedManager *FederationManager) error {
+func HandlePorticoConnection(conn net.Conn, reader io.Reader, fedManager *FederationManager) (loopErr error) {
 	session := NewPorticoSession(conn)
 	defer session.Close()
 
@@ -84,18 +84,15 @@ func HandlePorticoConnection(conn net.Conn, reader io.Reader, fedManager *Federa
 		fedManager: fedManager,
 		federateID: -1,
 	}
+	// Any end of the loop below goes through the lost-federate path (IEEE 1516.1-2010 4.1.5).
+	defer func() { endOfConnection(logCRCPortico, ctx.currentFed, ctx.federateID, ctx.resignedID, loopErr) }()
 
 	// 2. Dispatch loop of control and data packets
 	for {
 		hdr, payload, err := session.ReadPacket(reader)
 		if err != nil {
 			if errors.Is(err, io.EOF) || errors.Is(err, net.ErrClosed) {
-				// Connection closed normally by the client
-				if ctx.currentFed != nil && ctx.federateID > 0 {
-					if _, err := ctx.currentFed.Resign(ctx.federateID); err != nil {
-						logCRCPortico.Warn("failed to resign federate %d on disconnect: %v", ctx.federateID, err)
-					}
-				}
+				// Connection closed by the client
 				return nil
 			}
 			return fmt.Errorf("error reading a Portico packet: %w", err)

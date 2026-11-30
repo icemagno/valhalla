@@ -11,6 +11,7 @@ type nativeContext struct {
 	fedManager *FederationManager
 	currentFed *FederationExecution
 	federateID int32
+	resignedID int32 // federate that resigned explicitly on this connection (endOfConnection)
 }
 
 // handleFederationManagement handles IEEE 1516-2025 Clause 4 services
@@ -148,14 +149,21 @@ func (ctx *nativeContext) handleFederationManagement(hdr NativeHeader, payload [
 
 	case NativeMsgResign:
 		var fedHandle uint32
+		federateID := ctx.federateID
 		if ctx.currentFed != nil {
 			fedHandle = uint32(ctx.currentFed.Handle)
-			if ctx.federateID > 0 {
-				if _, err := ctx.currentFed.Resign(ctx.federateID); err != nil {
-					logCRCNative.Warn("failed to resign federate %d: %v", ctx.federateID, err)
+			if federateID > 0 {
+				if _, err := ctx.currentFed.Resign(federateID); err != nil {
+					logCRCNative.Warn("failed to resign federate %d: %v", federateID, err)
 				}
+				// The federate is out of the federation from here on, even if the response below fails:
+				// the end of the connection must not resign it a second time.
+				logCRCNative.Info("Federate [%d] resigned gracefully", federateID)
+				ctx.resignedID = federateID
 			}
 		}
+		ctx.currentFed = nil
+		ctx.federateID = -1
 		respHdr := NativeHeader{
 			Magic:      NativeHeaderMagic,
 			Version:    NativeProtocolVer,
@@ -163,14 +171,11 @@ func (ctx *nativeContext) handleFederationManagement(hdr NativeHeader, payload [
 			MsgType:    NativeMsgSuccessOK,
 			ReqID:      hdr.ReqID,
 			FedID:      fedHandle,
-			FederateID: uint32(ctx.federateID),
+			FederateID: uint32(federateID),
 		}
-		if err := sendNativeResponse(ctx.session, respHdr, nil, ctx.federateID); err != nil {
+		if err := sendNativeResponse(ctx.session, respHdr, nil, federateID); err != nil {
 			return true, err
 		}
-		logCRCNative.Info("Federate [%d] resigned gracefully", ctx.federateID)
-		ctx.currentFed = nil
-		ctx.federateID = -1
 		return true, nil
 
 	case NativeMsgRegisterSyncPoint:

@@ -12,6 +12,7 @@ type porticoContext struct {
 	fedManager *FederationManager
 	currentFed *FederationExecution
 	federateID int32
+	resignedID int32 // federate that resigned explicitly on this connection (endOfConnection)
 }
 
 // handleFederationManagement handles Portico federation lifecycle (Create, Join, Resign, Destroy, Disconnect)
@@ -156,16 +157,19 @@ func (ctx *porticoContext) handleFederationManagement(hdr wire.Header, payload [
 		return true, nil
 
 	case wire.MsgResignFederation:
-		if ctx.currentFed != nil && ctx.federateID > 0 {
-			if _, err := ctx.currentFed.Resign(ctx.federateID); err != nil {
-				logCRCPortico.Warn("failed to resign federate %d: %v", ctx.federateID, err)
+		if federateID := ctx.federateID; ctx.currentFed != nil && federateID > 0 {
+			if _, err := ctx.currentFed.Resign(federateID); err != nil {
+				logCRCPortico.Warn("failed to resign federate %d: %v", federateID, err)
 			}
+			// The federate is out of the federation from here on, even if the response below fails:
+			// the end of the connection must not resign it a second time.
+			logCRCPortico.Info("Federate [%d] resigned gracefully", federateID)
+			ctx.resignedID = federateID
 		}
+		ctx.federateID = 0
 		if err := ctx.session.SendControlResponseOK(hdr.RequestId, hdr.MessageType, wire.BuildSuccessResponsePayload()); err != nil {
 			return true, err
 		}
-		logCRCPortico.Info("Federate [%d] resigned gracefully", ctx.federateID)
-		ctx.federateID = 0
 		return true, nil
 
 	case wire.MsgDestroyFederation:

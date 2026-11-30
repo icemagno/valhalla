@@ -27,29 +27,29 @@ Serviços e callbacks da norma: 201 (150 + 51).
 
 | Coluna | ✅ | 🟡 | ❌ | ➖ | ❓ |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| CRC: mensagem | 47 | 4 | 121 | 26 | 3 |
-| CRC: handler | 45 | 6 | 121 | 26 | 3 |
-| CRC: motor | 33 | 37 | 102 | 26 | 3 |
+| CRC: mensagem | 43 | 8 | 121 | 26 | 3 |
+| CRC: handler | 42 | 9 | 121 | 26 | 3 |
+| CRC: motor | 27 | 43 | 102 | 26 | 3 |
 
 ## 4. Gerenciamento de Federação
 
 | Cláusula | Serviço | SDK Java | SDK C++ | LRC | CRC: mensagem | CRC: handler | CRC: motor | Observação sobre o CRC |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
 | 4.2 | `connect` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC: a conexão é a sessão TCP aberta com o preâmbulo `VAL4`; `AlreadyConnected` e `ConnectionFailed` são lançadas pelo LRC (TM-019) |
-| 4.3 | `disconnect` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC: fecha a sessão; `NotConnected` e `FederateIsExecutionMember` são lançadas pelo LRC; ao detectar o fim da sessão, o CRC faz o resign do federado (`pkg/crc/native_handler.go:120-126`) (TM-019) |
-| 4.4 | `connectionLost` † | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | gerado pelo LRC ao perder a sessão com o CRC (TM-019) |
+| 4.3 | `disconnect` | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | local ao LRC: fecha a sessão; `NotConnected` e `FederateIsExecutionMember` são lançadas pelo LRC; ao detectar o fim da sessão de um federado ainda na federação, por qualquer motivo (fechamento ordenado, reset ou aborto da conexão, erro de protocolo, falha de escrita), o CRC o trata como federado perdido e faz o resign em nome dele (`pkg/crc/federate_lost.go`; nota da 4.1.5 abaixo da tabela) (TM-019, TM-040) |
+| 4.4 | `connectionLost` † | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ➖ | requisito do LRC, não do CRC: quando o federado é perdido, o canal entre ele e o CRC já caiu, e quem o avisa é o LRC do lado dele (o do Portico já faz; o do Valhalla será reconstruído); sem teste no CRC (TM-019, TM-040) |
 | 4.5 | `createFederationExecution` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | verificar variantes com MIM próprio e escolha do tempo lógico; o motor não detecta conflito entre módulos (4.1.4.1): funde em silêncio a mesma classe com outro conjunto de atributos, em vez de rejeitar com `InconsistentFDD`; teste em quarentena `TestVAL4Pending_CreateWithConflictingFOMModules` (TM-024, destino Sprint 3) |
 | 4.6 | `destroyFederationExecution` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
 | 4.7 | `listFederationExecutions` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
 | 4.8 | `reportFederationExecutions` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
 | 4.9 | `joinFederationExecution` | ⬜ | ⬜ | ⬜ | 🟡 | 🟡 | 🟡 | divergências (TM-022, destino Sprint 3): a mensagem não leva o conjunto opcional de módulos FOM adicionais (4.9.1 d), então o caso de `InconsistentFDD` (4.9.5 e) não é alcançável; o handler rejeita nome do federado vazio (`pkg/crc/native_dispatchers.go:77`), mas a 4.9.1 a) diz "If not provided, the RTI shall assign a unique name.", e o motor não atribui nome (`pkg/crc/models.go:203`); nome de federação `""`, `"*"` ou `"auto"` entra na primeira federação existente (`pkg/crc/native_dispatchers.go:89`), comportamento proprietário visto pelo federado |
-| 4.10 | `resignFederationExecution` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
-| 4.11 | `registerFederationSynchronizationPoint` | ⬜ | ⬜ | ⬜ | ✅ | 🟡 | ✅ | sem conjunto de federados; rótulo repetido: além do callback 4.12 `synchronizationPointRegistrationFailed`, o handler responde erro (`RTIinternalError`, `pkg/crc/native_dispatchers.go:197`), mas a 4.11 não declara exceção para esse caso (TM-022, destino Sprint 3) |
-| 4.12 | `synchronizationPointRegistrationSucceeded` † | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
-| 4.12 | `synchronizationPointRegistrationFailed` † | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
-| 4.13 | `announceSynchronizationPoint` † | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
-| 4.14 | `synchronizationPointAchieved` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ | sem indicador de sucesso |
-| 4.15 | `federationSynchronized` † | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ | sem lista de federados que falharam |
+| 4.10 | `resignFederationExecution` | ⬜ | ⬜ | ⬜ | 🟡 | 🟡 | 🟡 | divergências (TM-040, destino Sprint 3): o byte da `ResignAction` no VAL4 não tem codificação definida e o handler o ignora: nenhuma das seis ações da 4.10.1 é aplicada (`TestVAL4Pending_Resign_ResignActionDeleteObjectsHonored`); o motor só deixa os atributos sem dono, não exclui os objetos do último federado, exigido "regardless of supplied arguments" (`TestVAL4Pending_LastFederate_ResignDeletesObjects`), e não reavalia os pontos de sincronização pendentes (`TestVAL4Pending_Resign_SynchronizationPointCompletes`); lido no código, sem teste: o resign sem join responde sucesso, mas a 4.10.5 declara `FederateNotExecutionMember` (`pkg/crc/native_dispatchers.go`, a confirmar na T0.4.2) |
+| 4.11 | `registerFederationSynchronizationPoint` | ⬜ | ⬜ | ⬜ | 🟡 | 🟡 | 🟡 | a mensagem não leva o conjunto opcional de federados (4.11.1); rótulo repetido: além do callback 4.12 `synchronizationPointRegistrationFailed`, o handler responde erro (`RTIinternalError`, `pkg/crc/native_dispatchers.go:197`), mas a 4.11 não declara exceção para esse caso (TM-022, destino Sprint 3); o motor não fecha o ponto quando um federado do conjunto sai (4.13; TM-040, destino Sprint 3, `TestFederateLost_SynchronizationPointCompletes`, `TestVAL4Pending_Resign_SynchronizationPointCompletes`) |
+| 4.12 | `synchronizationPointRegistrationSucceeded` † | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ | por leitura do código; a confirmar por teste que cite a cláusula (T0.4.2) (TM-040) |
+| 4.12 | `synchronizationPointRegistrationFailed` † | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ | por leitura do código; a confirmar por teste que cite a cláusula (T0.4.2) (TM-040) |
+| 4.13 | `announceSynchronizationPoint` † | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | o motor não remove do conjunto de sincronização, de forma efetiva, o federado que sai depois do anúncio (4.13): o ponto não fecha com os restantes (TM-040, destino Sprint 3; testes citados na 4.11); anúncio a quem entra depois do registro: a verificar (T0.4.2) |
+| 4.14 | `synchronizationPointAchieved` | ⬜ | ⬜ | ⬜ | 🟡 | 🟡 | 🟡 | sem o indicador opcional de sucesso (4.14.1 b) (TM-040, destino Sprint 3) |
+| 4.15 | `federationSynchronized` † | ⬜ | ⬜ | ⬜ | 🟡 | 🟡 | 🟡 | sem o conjunto de federados que sincronizaram sem sucesso (4.15.1 b); não é enviado quando o último federado pendente sai por resign ou perda (testes citados na 4.11) (TM-040, destino Sprint 3) |
 | 4.16 | `requestFederationSave` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ | no caminho Portico o CRC responde `NOT IMPLEMENTED` explícito |
 | 4.17 | `initiateFederateSave` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
 | 4.18 | `federateSaveBegun` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
@@ -73,6 +73,8 @@ Serviços e callbacks da norma: 201 (150 + 51).
 | 4.31 | `queryFederationRestoreStatus` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
 | 4.32 | `federationRestoreStatusResponse` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
 
+**4.1.5 (tolerância a falhas; não é serviço, sem linha própria):** 🟡 no CRC (TM-040). Todo término da sessão de um federado ainda na federação segue o mesmo caminho de perda: o CRC faz o resign em nome dele, com a mesma ação do resign explícito (`TestFederateLost_VAL4`, `TestFederateLost_Portico`). Manter essa ação é decisão de cronograma, não de conformidade. Divergências: a diretiva de resign automático não é aplicada (ver 10.2, destino Sprint 8); o `HLAreportFederateLost` do MOM não é enviado (`TestVAL4Pending_LostFederate_ReportFederateLost`, destino Sprint 9); a sincronização não reinicia com os restantes (ver 4.11, destino Sprint 3); os objetos do último federado não são excluídos (ver 4.10, destino Sprint 3). Entrega das TSO até o "last known good logical timestamp": o CRC entrega toda TSO que confirmou antes da perda (`TestFederateLost_AcceptedTSODelivered`); é escolha do Valhalla, mais forte que a norma, e não conta como prova de conformidade.
+
 ## 5. Gerenciamento de Declarações
 
 | Cláusula | Serviço | SDK Java | SDK C++ | LRC | CRC: mensagem | CRC: handler | CRC: motor | Observação sobre o CRC |
@@ -82,7 +84,7 @@ Serviços e callbacks da norma: 201 (150 + 51).
 | 5.3 | `unpublishObjectClassAttributes` | ⬜ | ⬜ | ⬜ | ❓ | ❓ | ❓ | verificar se o unpublish existente aceita subconjunto de atributos |
 | 5.4 | `publishInteractionClass` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
 | 5.5 | `unpublishInteractionClass` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | classe não definida não é rejeitada com `InteractionClassNotDefined`: o motor responde sucesso (`pkg/crc/core/interest_matcher.go:228`); teste em quarentena `TestVAL4Pending_UnpublishInteractionClass_Undefined` (TM-025, destino Sprint 4) |
-| 5.6 | `subscribeObjectClassAttributes` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ | sem taxa de atualização |
+| 5.6 | `subscribeObjectClassAttributes` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ | sem taxa de atualização; defeito (TM-040, destino T0.4.3): depois da resposta de sucesso, uma falha interna de serialização na descoberta de recuperação (`DispatchCatchUpDiscovery`, `pkg/crc/domain_service.go`, chamada em `pkg/crc/native_dispatch_declaration.go`) encerra a conexão, e o federado é tratado como perdido, o que a norma não prevê |
 | 5.6 | `subscribeObjectClassAttributesPassively` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
 | 5.7 | `unsubscribeObjectClass` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | classe não definida não é rejeitada com `ObjectClassNotDefined`: o motor responde sucesso (`pkg/crc/core/interest_matcher.go:168`); teste em quarentena `TestVAL4Pending_UnsubscribeObjectClass_Undefined` (TM-025, destino Sprint 4) |
 | 5.7 | `unsubscribeObjectClassAttributes` | ⬜ | ⬜ | ⬜ | ❓ | ❓ | ❓ | verificar se o unsubscribe existente aceita subconjunto de atributos |
@@ -170,7 +172,7 @@ Serviços e callbacks da norma: 201 (150 + 51).
 | 8.10 | `nextMessageRequest` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
 | 8.11 | `nextMessageRequestAvailable` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
 | 8.12 | `flushQueueRequest` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
-| 8.13 | `timeAdvanceGrant` † | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
+| 8.13 | `timeAdvanceGrant` † | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | o watchdog anti-stall (`pkg/crc/watchdog.go`, ligado por padrão em produção, 2 s) tira do cálculo do avanço um regulador parado no estado concedido, sem resign: a concessão sai além do GALT (8.1.5), e a próxima TSO desse regulador pode chegar no passado dos outros; teste em quarentena `TestVAL4Pending_SilentRegulator_HoldsTimeAdvance` (TM-040, destino Sprint 6) |
 | 8.14 | `enableAsynchronousDelivery` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
 | 8.15 | `disableAsynchronousDelivery` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
 | 8.16 | `queryGALT` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
@@ -206,8 +208,8 @@ Serviços e callbacks da norma: 201 (150 + 51).
 
 | Cláusula | Serviço | SDK Java | SDK C++ | LRC | CRC: mensagem | CRC: handler | CRC: motor | Observação sobre o CRC |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| 10.2 | `getAutomaticResignDirective` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
-| 10.3 | `setAutomaticResignDirective` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
+| 10.2 | `getAutomaticResignDirective` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ | a diretiva não existe no CRC: o switch Automatic Resign Action do FDD (1516.2-2010 4.12) é ignorado, e o resign em nome do federado perdido não a aplica (4.1.5); teste em quarentena `TestVAL4Pending_LostFederate_AutomaticResignDirectiveDeletesObjects` (TM-040, destino Sprint 8) |
+| 10.3 | `setAutomaticResignDirective` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ | idem 10.2 |
 | 10.4 | `getFederateHandle` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
 | 10.5 | `getFederateName` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | 🟡 | os dados existem no motor (OMT, federados ou instâncias); faltam mensagem e handler (verificar) |
 | 10.6 | `getObjectClassHandle` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
@@ -276,6 +278,7 @@ A norma exige que o RTI publique e atenda os objetos e interações de gerenciam
 | Classes de objeto MOM (`HLAmanager.HLAfederation`, `HLAmanager.HLAfederate` e atributos) mantidas pelo RTI | ❌ |
 | Interações MOM (`HLAreport`, `HLArequest`, `HLAadjust`, `HLAservice` e subclasses) | ❌ |
 | Carga automática do MIM na criação da federação | ❓ |
+| Interação `HLAreportFederateLost` enviada a cada federado perdido, antes do resign em nome dele (4.1.5); teste em quarentena `TestVAL4Pending_LostFederate_ReportFederateLost` (TM-040, destino Sprint 9) | ❌ |
 
 Nenhuma referência a `HLAmanager` foi encontrada no código do CRC.
 

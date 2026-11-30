@@ -869,3 +869,62 @@ Abaixo, só os marcos antigos que ainda descrevem o código atual do CRC. Cada u
 - **Evidência (veredito pelo código de saída e pela saída completa):**
   - **Verificações:** `gofmtcheck` e `go vet ./pkg/crc/...` com código 0.
   - **Suítes:** `scripts\test-all.bat` e `bash scripts/test-all.sh` com código 0, sem nenhuma linha FAIL e sem data race na saída completa; `scripts\test-conformance-pending.bat` com código 0, 16 testes falhando como esperado e "Result: OK".
+
+## TM-040 · 30/11/2026 · T0.4.0.10.5a.2.1 · Perda de federado em qualquer término da leitura
+
+- **Origem:** o levantamento da T0.4.0.10.5a.2 achou que `HandleNativeConnection` e `HandlePorticoConnection` só faziam o resign do federado quando a leitura terminava em EOF ou `net.ErrClosed`. Com reset ou aborto da conexão, erro de protocolo ou falha de escrita, o handler saía e o federado continuava na federação, segurando o avanço de tempo dos outros e impedindo a destruição da federação.
+- **Norma consultada (IEEE 1516.1-2010):**
+  - **4.1.1:** o federado perdido sai da federação "as if the federate had resigned with a resign action specified by the Automatic Resign Directive".
+  - **4.1.5:** o RTI envia um `HLAreportFederateLost` por federado perdido (com o "last known good logical timestamp" se ele regulava) e depois "shall process a resign on behalf of the lost federate, using the federate's current Automatic Resign Directive". As operações sincronizadas reiniciam com os restantes "as if the lost federate itself had resigned". As TSO até o "last known good logical timestamp" são entregues; as posteriores "may or may not". Os métodos de detecção da falha são da implementação.
+  - **4.4:** o `Connection Lost` é tentado "on a best-effort basis".
+  - **4.10:** seis ações de resign. Com qualquer ação, o federado deixa de possuir atributos (4.10.4 b); se ele é o último federado, o RTI aplica a ação 2 (excluir objetos) "regardless of supplied arguments".
+  - **10.2 e 10.3:** a diretiva vale para a federação inteira.
+  - **IEEE 1516.2-2010 4.12:** o valor inicial vem da linha Automatic Resign Action da tabela de switches do FDD. Os esquemas oficiais (`IEEE1516-OMT-2010.xsd:2100`, `IEEE1516-DIF-2010.xsd:2052`) têm `default="NoAction"`. O exemplo da norma (Tabela 25), o Restaurant oficial, `test/foms/RestaurantProcesses.xml` e o RPR-FOM usam `CancelThenDeleteThenDivest`. O MIM não define o switch.
+  - **4.13 e 4.15 (sincronização, pedido do desenvolvedor):** a 4.13 é clara: "Joined federates that resign from the federation execution after the announcement of a synchronization point but before the federation synchronizes at that point shall be removed from the synchronization set". O ponto fecha com os restantes, e o `FederationSynchronized` vai a todos os do conjunto (4.15). O conjunto de federados da 4.15.1 b lista só os membros do conjunto que atingiram o ponto com indicação de insucesso; quem saiu já não está no conjunto e não entra nele. Não há dúvida a registrar.
+- **O que foi feito (decisões do desenvolvedor):**
+  - **Saída única:** `endOfConnection` (`pkg/crc/federate_lost.go`) roda num `defer` dos dois handlers. Qualquer término do laço com o federado ainda na federação é perda de federado: log de aviso "Federate [N] lost (causa); resigning it on its behalf (IEEE 1516.1-2010 4.1.5)" e `FederationExecution.Resign`.
+  - **Ação de resign:** a mesma de hoje. É decisão de cronograma, não de conformidade; as divergências estão registradas abaixo, com teste em quarentena.
+  - **Idempotência:** nos dois despachantes, o resign explícito agora limpa o contexto e registra o log ("resigned gracefully") logo depois do `Resign`, antes de enviar a resposta. Antes, uma falha no envio da resposta deixava o contexto com o federado, e o `defer` faria um segundo resign. O fim da conexão depois de um resign explícito tem log próprio: "Federate [N] disconnected after resigning".
+- **Testes na suíte padrão (`pkg/crc/federate_lost_test.go`):**
+  - `TestFederateLost_VAL4` e `TestFederateLost_Portico` rodam três modos de fechamento: ordenado, reset (`SetLinger(0)`, que manda RST no Windows e no Linux) e erro de protocolo (cabeçalho VAL4 acima do máximo; magic de bundle Portico inválido). O federado perdido regulava. O teste confere que o outro recebe a concessão de tempo, que o perdido sai da federação e que a federação é destruída depois.
+  - `TestFederateLost_ExplicitResignThenClose_NoSecondResign` (VAL4 e Portico) e `TestFederateLost_ResignAndResetTogether_ExactlyOneResign`. O segundo passou em 20 execuções seguidas (`-count=20`, código 0).
+  - `TestFederateLost_StopWithManyFederates_NoHang`: 7 federados (VAL4 e Portico) e uma concessão pendente; o `Stop` volta, sem conexões e sem federados.
+  - `TestEndOfConnection_FederateAlreadyGone_Logged` e `TestDispatchTimeGrants_FederateNoLongerJoined_Skipped` são determinísticos. O segundo cobre um caminho que já existia (`domain_service.go:17-18`), que o teste do `Stop` só alcançava pela ordem de fechamento das conexões (1 em 8 medições). Assim a tarefa não acrescenta trecho que oscila.
+  - **Watchdog:** cada teste que sobe servidor desliga o watchdog explicitamente, com o motivo no comentário. Ligado, ele concede o avanço depois de 2 s sem o resign. Foi o que aconteceu na primeira execução do Red: a concessão chegou com o federado perdido ainda na federação.
+- **Escolha do Valhalla, mais forte que a norma (não é conformidade):** `TestFederateLost_AcceptedTSODelivered` fixa que o CRC entrega toda TSO que confirmou antes da perda, em ordem de tempo e antes da concessão. A 4.1.5 só exige as TSO até o "last known good logical timestamp", que o RTI determina. O teste não conta como prova na matriz.
+- **Divergências registradas, com teste em quarentena (`pkg/crc/federate_lost_pending_test.go`):**
+  - `TestFederateLost_SynchronizationPointCompletes` (4.1.5, 4.13, 4.15; Sprint 3) e `TestVAL4Pending_Resign_SynchronizationPointCompletes` (4.10, 4.13, 4.15; Sprint 3): o `Resign` em geral não reavalia os pontos pendentes. `models.go:245-248` só tira o federado de `AchievedFederates`, e o ponto só é avaliado em `AchieveSyncPoint` (`models.go:331`). Os testes conferem antes que o federado saiu, então falham só pela sincronização, nos três modos de fechamento e no resign explícito.
+  - `TestVAL4Pending_LostFederate_AutomaticResignDirectiveDeletesObjects` (4.1.5, 4.10, 1516.2-2010 4.12; Sprint 8): com `RestaurantProcesses.xml` (`CancelThenDeleteThenDivest`), o objeto do perdido não é excluído.
+  - `TestVAL4Pending_LastFederate_ResignDeletesObjects` (4.10, 4.1.5; Sprint 3): resign explícito com `NO_ACTION` e perda do último federado.
+  - `TestVAL4Pending_Resign_ResignActionDeleteObjectsHonored` (4.10; Sprint 3): o handler VAL4 ignora o byte da `ResignAction`.
+  - `TestVAL4Pending_LostFederate_ReportFederateLost` (4.1.5; Sprint 9): o MIM não é carregado, e a interação nem existe na federação.
+  - `TestVAL4Pending_SilentRegulator_HoldsTimeAdvance` (8.1.5, 4.1.5; Sprint 6): ver o watchdog abaixo.
+- **Interpretação (testes da quarentena):** o VAL4 não define a codificação da `ResignAction`. Os testes usam a ordem do enum `ResignAction` da API Java (12.11.5.5: `DELETE_OBJECTS` = 1, `NO_ACTION` = 5). A definição é da Sprint 3. Hoje o CRC ignora o byte, então a falha não depende dessa escolha.
+- **Watchdog anti-stall (`pkg/crc/watchdog.go`), registrado e não corrigido:**
+  - **Ligado por padrão em produção:** `cmd/valhalla-crc/main.go:33` usa `crc.NewServer` sem opção, e o `NewServer` liga o watchdog com 2 s de prazo e 200 ms de intervalo (`server.go:98-100`).
+  - **O que ele faz:** marca como em quarentena um regulador que ficou mais de 2 s no estado concedido sem atividade e o tira do cálculo do avanço dos outros (`core/time_manager.go:675`), sem resign e sem relatório ao MOM.
+  - **Por que é divergência:** um regulador parado por 2 s é situação normal. Os outros avançam sem ele, e a próxima TSO dele pode chegar no passado deles, quebrando a causalidade (8.1.5). Pela 4.1.5, um federado ou é perdido (relatório e resign) ou continua segurando o avanço.
+- **Erros de despachante que encerram o laço (levantamento, sem correção):** nos dois caminhos, todo retorno de erro dos despachantes vem de falha ao escrever na própria conexão do federado (resposta, exceção ou notificação), o que agora é tratado como perda. Nenhuma exceção de serviço derruba a conexão: elas voltam ao federado como resposta. A única exceção é `DispatchCatchUpDiscovery` (`domain_service.go:147-178`), chamada depois da resposta de sucesso da assinatura (`native_dispatch_declaration.go:116-119`). Um erro de serialização do `DiscoverObject` de recuperação encerra a conexão, e o federado é tratado como perdido. **Defeito, por decisão do desenvolvedor:** uma falha interna do CRC depois de uma resposta de sucesso não pode fazer o federado ser tratado como perdido, e a norma não prevê isso. Não foi corrigido. Está registrado na observação da linha 5.6 (`subscribeObjectClassAttributes`) da matriz, com destino na T0.4.3 (gerenciamento de declarações).
+- **Fora da tarefa, lido no código e sem teste (hipóteses a confirmar na T0.4.2, registro aprovado pelo desenvolvedor):**
+  - o resign VAL4 sem join responde sucesso, mas a 4.10.5 declara `FederateNotExecutionMember` (`native_dispatchers.go`, caso `NativeMsgResign`);
+  - o `Disconnect` Portico de um federado ainda na federação responde sucesso (`portico_dispatchers.go`, caso `MsgDisconnect`), e a 4.3 declara `FederateIsExecutionMember`.
+- **Hipótese da T0.4.0.10.5a.2 (reset por dados não lidos):** não foi testada nesta subtarefa. Fica para a 5a.2, que deve confirmá-la ou descartá-la e registrar o resultado.
+- **Cláusulas usadas:** IEEE 1516.1-2010 4.1.1, 4.1.5, 4.4, 4.6, 4.10, 4.11 a 4.15, 8.1.5, 8.13, 10.2, 10.3, 12.11.5.5; IEEE 1516.2-2010 4.12.
+- **Decisões pela regra 2:** nenhuma.
+- **Tamanho:**
+  - **Produção:** 64 linhas inseridas e 26 removidas. São o arquivo novo `federate_lost.go`, com 35, e as mudanças nos dois handlers e nos dois despachantes.
+  - **Testes:** 502 linhas na suíte padrão e 284 na quarentena, acima da estimativa de cerca de 250. O excesso vem do cliente Portico mínimo, dos três modos de fechamento e dos sete testes em quarentena.
+- **Evidência (veredito pelo código de saída e pela saída completa):**
+  - **Red:**
+    - antes da correção, os casos de reset e de erro de protocolo falharam nos dois caminhos (sem concessão em 5 s, com o watchdog desligado), e os testes de log falharam;
+    - nos dois testes determinísticos de caminhos já existentes, o trecho coberto foi tirado temporariamente, o teste falhou, e os arquivos foram restaurados sem diferença.
+  - **Green:** todos os testes novos da suíte padrão passam.
+  - **Suítes:**
+    - `scripts\test-all.bat` e `bash scripts/test-all.sh` saíram com código 0, sem nenhuma linha FAIL e sem data race;
+    - `scripts\test-conformance-pending.bat`: 23 testes, todos falhando como esperado, 0 passando inesperadamente. O código 1 vinha só das 7 violações "not cited in CONFORMANCE-MATRIX.md", que a atualização da matriz resolve.
+  - **Cobertura de `pkg/crc`:** as três medições de antes, num `git worktree` do HEAD, divergiram (1715, 1714, 1715), então foram feitas oito de cada lado.
+    - **Antes:** moda 1715/3505 (7 em 1715, 1 em 1714).
+    - **Depois:** moda 1790/3516 (5 em 1790, 3 em 1789).
+    - **Comparação dos blocos:** nenhum bloco coberto em todas as medições de antes ficou descoberto em todas as de depois. Nos quatro arquivos alterados, os blocos foram comparados pelo texto, e só mudaram os reescritos (o resign no ramo do EOF, que passou para `endOfConnection`).
+    - **Oscilação:** o único bloco que oscila é o `domain_service.go:74-76`, que já existia e é o item 1 da T0.4.0.10.5a.2.
+- **Matriz (aprovada pelo desenvolvedor):** linhas 4.3, 4.4, 4.10, 4.11 a 4.15, 5.6 (defeito do `DispatchCatchUpDiscovery`), 8.13, 10.2 e 10.3, a nota da 4.1.5, a linha do MOM e o resumo. As divergências que ficaram só na observação (4.11, conjunto opcional de federados; 4.14, indicador de sucesso; 4.15, conjunto dos que falharam) não têm teste em quarentena, por decisão do desenvolvedor; os testes ficam para a Sprint 3.
