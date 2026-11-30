@@ -17,21 +17,21 @@ func TestMultiplexer_DetectNativeVAL4(t *testing.T) {
 
 	proto, wrapped, err := DetectProtocol(server, 100*time.Millisecond)
 	if err != nil {
-		t.Fatalf("erro ao detectar protocolo: %v", err)
+		t.Fatalf("protocol detection error: %v", err)
 	}
 
 	if proto != ProtocolNative {
-		t.Errorf("esperado ProtocolNative, obtido %s", proto)
+		t.Errorf("expected ProtocolNative, got %s", proto)
 	}
 
-	// Verificar se os 4 bytes VAL4 foram descartados e restou "ExtraData"
+	// Check that the 4 VAL4 bytes were discarded and "ExtraData" remains
 	buf := make([]byte, 9)
 	n, err := wrapped.Read(buf)
 	if err != nil {
-		t.Fatalf("erro lendo dados restantes: %v", err)
+		t.Fatalf("error reading the remaining data: %v", err)
 	}
 	if string(buf[:n]) != "ExtraData" {
-		t.Errorf("esperado 'ExtraData', obtido '%s'", string(buf[:n]))
+		t.Errorf("expected 'ExtraData', got '%s'", string(buf[:n]))
 	}
 }
 
@@ -40,14 +40,14 @@ func TestMultiplexer_DetectPorticoPassive(t *testing.T) {
 	defer server.Close()
 	defer client.Close()
 
-	// O cliente NÃO escreve nada (comportamento passivo do Portico/Thor)
+	// The client writes NOTHING (passive behavior of Portico/Thor)
 	proto, _, err := DetectProtocol(server, 50*time.Millisecond)
 	if err != nil {
-		t.Fatalf("erro ao detectar protocolo: %v", err)
+		t.Fatalf("protocol detection error: %v", err)
 	}
 
 	if proto != ProtocolPortico {
-		t.Errorf("esperado ProtocolPortico, obtido %s", proto)
+		t.Errorf("expected ProtocolPortico, got %s", proto)
 	}
 }
 
@@ -72,38 +72,38 @@ func TestMultiplexer_AlienProtocolRejected(t *testing.T) {
 		_ = server.Close()
 
 		if err == nil {
-			t.Errorf("esperado erro ao detectar payload alienigena %q, mas obteve nil (proto=%s)", string(payload), proto)
+			t.Errorf("expected an error detecting the foreign payload %q, but got nil (proto=%s)", string(payload), proto)
 		}
 		if proto != ProtocolUnknown {
-			t.Errorf("esperado ProtocolUnknown para payload alienigena %q, obtido %s", string(payload), proto)
+			t.Errorf("expected ProtocolUnknown for the foreign payload %q, got %s", string(payload), proto)
 		}
 	}
 }
 
 func TestMultiplexer_PartialNativePreamble_NotClassifiedAsPortico(t *testing.T) {
-	// Cliente envia "VAL" (3 bytes do preambulo nativo) e para/pausa
+	// The client sends "VAL" (3 bytes of the native preamble) and stops/pauses
 	server, client := net.Pipe()
 	defer server.Close()
 	defer client.Close()
 
 	go func() {
 		_, _ = client.Write([]byte{'V', 'A', 'L'})
-		// Nao envia o '4' imediatamente
+		// It does not send the '4' immediately
 		time.Sleep(50 * time.Millisecond)
 		_ = client.Close()
 	}()
 
 	proto, _, err := DetectProtocol(server, 10*time.Millisecond)
 	if proto == ProtocolPortico {
-		t.Fatalf("VULNERABILIDADE: preambulo nativo parcial ('VAL') foi erroneamente classificado como ProtocolPortico!")
+		t.Fatalf("VULNERABILITY: partial native preamble ('VAL') was wrongly classified as ProtocolPortico!")
 	}
 	if err == nil {
-		t.Fatalf("esperado erro de preambulo incompleto, obteve sucesso com proto=%s", proto)
+		t.Fatalf("expected an incomplete preamble error, got success with proto=%s", proto)
 	}
 }
 
 func TestMultiplexer_SegmentedNativePreamble_Success(t *testing.T) {
-	// Cliente nativo com alta latencia enviando preambulo fragmentado byte a byte
+	// High-latency native client sending the preamble fragmented byte by byte
 	server, client := net.Pipe()
 	defer server.Close()
 	defer client.Close()
@@ -118,18 +118,18 @@ func TestMultiplexer_SegmentedNativePreamble_Success(t *testing.T) {
 
 	proto, wrapped, err := DetectProtocol(server, 15*time.Millisecond)
 	if err != nil {
-		t.Fatalf("falha ao detectar preambulo nativo fragmentado: %v", err)
+		t.Fatalf("failed to detect the fragmented native preamble: %v", err)
 	}
 	if proto != ProtocolNative {
-		t.Fatalf("esperado ProtocolNative para preambulo fragmentado 'VAL4', obtido %s", proto)
+		t.Fatalf("expected ProtocolNative for the fragmented preamble 'VAL4', got %s", proto)
 	}
 
 	buf := make([]byte, 11)
 	n, err := wrapped.Read(buf)
 	if err != nil {
-		t.Fatalf("erro lendo dados apos preambulo fragmentado: %v", err)
+		t.Fatalf("error reading the data after the fragmented preamble: %v", err)
 	}
 	if string(buf[:n]) != "PayloadData" {
-		t.Errorf("esperado 'PayloadData', obtido '%s'", string(buf[:n]))
+		t.Errorf("expected 'PayloadData', got '%s'", string(buf[:n]))
 	}
 }

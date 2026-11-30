@@ -62,8 +62,8 @@ const (
 	NativeMsgError                       = common.NativeMsgError
 )
 
-// sendNativeException envia a resposta de erro do VAL4 (NativeMsgError) com o código da exceção da
-// norma; o texto de err vai só como diagnóstico (TM-020).
+// sendNativeException sends the VAL4 error response (NativeMsgError) with the code of the exception of
+// the standard; the text of err goes only as a diagnostic (TM-020).
 func sendNativeException(session *NativeSession, reqID uint16, code common.ExceptionCode, err error) error {
 	errPayload, marshalErr := common.ErrorResponsePayload{
 		ErrorCode: code,
@@ -139,7 +139,7 @@ func HandleNativeConnection(conn net.Conn, reader io.Reader, fedManager *Federat
 		}
 
 		if (hdr.Flags & common.FlagNativePQC) != 0 {
-			// Decisão I-2: erro de protocolo vira RTIinternalError.
+			// Decision I-2: a protocol error becomes RTIinternalError.
 			if err := sendNativeException(session, hdr.ReqID, common.ExcRTIinternalError, errors.New("post-quantum cryptography (PQC) framing is not supported in this version; see Roadmap")); err != nil {
 				return err
 			}
@@ -193,7 +193,7 @@ func HandleNativeConnection(conn net.Conn, reader io.Reader, fedManager *Federat
 			continue
 		}
 
-		// Decisão I-2: tipo desconhecido vira RTIinternalError.
+		// Decision I-2: an unknown type becomes RTIinternalError.
 		if err := sendNativeException(session, hdr.ReqID, common.ExcRTIinternalError, fmt.Errorf("unknown message type: 0x%02x", hdr.MsgType)); err != nil {
 			return err
 		}

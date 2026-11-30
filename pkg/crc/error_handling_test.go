@@ -114,7 +114,7 @@ func TestNativeHandler_UpdateObjectAttributes_ErrorPropagation(t *testing.T) {
 	if err := errResp.UnmarshalBinary(errPayload); err != nil {
 		t.Fatalf("Unmarshal error response failed: %v", err)
 	}
-	// IEEE 1516.1-2010 6.10: objeto desconhecido é ObjectInstanceNotKnown (TM-020, TM-026).
+	// IEEE 1516.1-2010 6.10: an unknown object is ObjectInstanceNotKnown (TM-020, TM-026).
 	if errResp.ErrorCode != common.ExcObjectInstanceNotKnown {
 		t.Fatalf("Expected ErrorCode %d (ObjectInstanceNotKnown), got %d: %s", common.ExcObjectInstanceNotKnown, errResp.ErrorCode, errResp.Message)
 	}
@@ -127,7 +127,7 @@ func TestPorticoHandler_DeleteObjectInstance_ErrorPropagation(t *testing.T) {
 	}
 	defer srv.Stop()
 
-	// 1. Conectar como Portico
+	// 1. Connect as Portico
 	conn, err := net.Dial("tcp", srv.Addr().String())
 	if err != nil {
 		t.Fatalf("Dial failed: %v", err)

@@ -115,9 +115,9 @@ func IngestFOMIntoFederation(fed *FederationExecution, fomRef string) error {
 	return nil
 }
 
-// fddParseError classifica o erro de um módulo já aberto (TM-024): conflito com o FDD atual ao
-// combinar módulos é InconsistentFDD (4.1.4.1, 4.9.5 e); qualquer outro é módulo inválido,
-// ErrorReadingFDD (4.1.4, 4.5.5 b, 4.9.5 d), inclusive XML bem formado que não é módulo OMT.
+// fddParseError classifies the error of a module already opened (TM-024): a conflict with the current
+// FDD when combining modules is InconsistentFDD (4.1.4.1, 4.9.5 e); any other is an invalid module,
+// ErrorReadingFDD (4.1.4, 4.5.5 b, 4.9.5 d), including well-formed XML that is not an OMT module.
 func fddParseError(err error) error {
 	for _, conflict := range []error{
 		common.ErrDuplicateClass, common.ErrDuplicateAttribute, common.ErrDuplicateInteraction,

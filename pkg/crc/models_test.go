@@ -20,69 +20,69 @@ func (m *mockSession) Close() error { return nil }
 func TestFederationExecution_Lifecycle(t *testing.T) {
 	fed := NewFederationExecution(1, "TestFed")
 
-	// 1. Ingressar dois federados
+	// 1. Join two federates
 	f1, err := fed.Join("Thor", "ieee1516e", ProtocolPortico, &mockSession{id: 1, proto: ProtocolPortico})
 	if err != nil {
-		t.Fatalf("falha ao ingressar Thor: %v", err)
+		t.Fatalf("failed to join Thor: %v", err)
 	}
 	if f1.ID != 1 {
-		t.Errorf("esperado handle 1, obtido %d", f1.ID)
+		t.Errorf("expected handle 1, got %d", f1.ID)
 	}
 
 	f2, err := fed.Join("ValhallaNode", "native", ProtocolNative, &mockSession{id: 2, proto: ProtocolNative})
 	if err != nil {
-		t.Fatalf("falha ao ingressar ValhallaNode: %v", err)
+		t.Fatalf("failed to join ValhallaNode: %v", err)
 	}
 	if f2.ID != 2 {
-		t.Errorf("esperado handle 2, obtido %d", f2.ID)
+		t.Errorf("expected handle 2, got %d", f2.ID)
 	}
 
-	// 2. Tentar ingressar com mesmo nome deve falhar
+	// 2. Joining with the same name must fail
 	_, err = fed.Join("Thor", "ieee1516e", ProtocolPortico, &mockSession{})
 	if err != ErrFederateNameAlreadyInUse {
-		t.Errorf("esperava ErrFederateNameAlreadyInUse, obtido %v", err)
+		t.Errorf("expected ErrFederateNameAlreadyInUse, got %v", err)
 	}
 
-	// 3. Registrar SyncPoint
+	// 3. Register a SyncPoint
 	sp, err := fed.RegisterSyncPoint("ReadyToRun", []byte("tag"), 1)
 	if err != nil {
-		t.Fatalf("falha ao registrar SyncPoint: %v", err)
+		t.Fatalf("failed to register SyncPoint: %v", err)
 	}
 	if sp.Label != "ReadyToRun" {
-		t.Errorf("label incorreto: %s", sp.Label)
+		t.Errorf("wrong label: %s", sp.Label)
 	}
 
-	// Registro duplicado deve falhar
+	// A duplicate registration must fail
 	_, err = fed.RegisterSyncPoint("ReadyToRun", nil, 1)
 	if err != ErrSyncPointLabelNotUnique {
-		t.Errorf("esperava ErrSyncPointLabelNotUnique, obtido %v", err)
+		t.Errorf("expected ErrSyncPointLabelNotUnique, got %v", err)
 	}
 
-	// 4. Conquistar SyncPoint
+	// 4. Achieve the SyncPoint
 	synced, err := fed.AchieveSyncPoint("ReadyToRun", 1)
 	if err != nil {
-		t.Fatalf("erro ao conquistar ponto: %v", err)
+		t.Fatalf("error achieving the point: %v", err)
 	}
 	if synced {
-		t.Error("nao deveria sincronizar com apenas 1 federado de 2")
+		t.Error("should not synchronize with only 1 of 2 federates")
 	}
 
 	synced, err = fed.AchieveSyncPoint("ReadyToRun", 2)
 	if err != nil {
-		t.Fatalf("erro ao conquistar ponto: %v", err)
+		t.Fatalf("error achieving the point: %v", err)
 	}
 	if !synced {
-		t.Error("deveria sincronizar com ambos os federados")
+		t.Error("should synchronize with both federates")
 	}
 
 	// 5. Resign
 	_, err = fed.Resign(1)
 	if err != nil {
-		t.Fatalf("erro ao sair: %v", err)
+		t.Fatalf("error resigning: %v", err)
 	}
 
 	if _, exists := fed.GetFederate(1); exists {
-		t.Error("Thor ainda existe apos resign")
+		t.Error("Thor still exists after resign")
 	}
 }
 

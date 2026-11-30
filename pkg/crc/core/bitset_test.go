@@ -12,7 +12,7 @@ func TestBitset_BasicOperations(t *testing.T) {
 	b := NewBitset()
 
 	if !b.IsEmpty() {
-		t.Fatalf("esperava bitset vazio")
+		t.Fatalf("expected an empty bitset")
 	}
 
 	b.Set(1)
@@ -21,34 +21,34 @@ func TestBitset_BasicOperations(t *testing.T) {
 	b.Set(1000)
 
 	if b.IsEmpty() {
-		t.Fatalf("bitset não deveria estar vazio")
+		t.Fatalf("bitset should not be empty")
 	}
 
 	if b.Count() != 4 {
-		t.Fatalf("esperava count=4, obteve %d", b.Count())
+		t.Fatalf("expected count=4, got %d", b.Count())
 	}
 
 	if !b.Contains(1) || !b.Contains(64) || !b.Contains(100) || !b.Contains(1000) {
-		t.Fatalf("falha ao verificar bits marcados")
+		t.Fatalf("failed to check the set bits")
 	}
 
 	if b.Contains(0) || b.Contains(2) || b.Contains(63) || b.Contains(65) || b.Contains(999) {
-		t.Fatalf("detectou bit não marcado incorretamente")
+		t.Fatalf("wrongly detected a bit that is not set")
 	}
 
 	b.Clear(64)
 	if b.Contains(64) {
-		t.Fatalf("bit 64 ainda está presente após Clear")
+		t.Fatalf("bit 64 still present after Clear")
 	}
 	if b.Count() != 3 {
-		t.Fatalf("esperava count=3 após Clear, obteve %d", b.Count())
+		t.Fatalf("expected count=3 after Clear, got %d", b.Count())
 	}
 
 	handles := b.ToFederateHandles()
 	expected := []common.FederateHandle{1, 100, 1000}
 	sort.Slice(handles, func(i, j int) bool { return handles[i] < handles[j] })
 	if !reflect.DeepEqual(handles, expected) {
-		t.Fatalf("ToFederateHandles inconsistente: esperado %v, obteve %v", expected, handles)
+		t.Fatalf("inconsistent ToFederateHandles: expected %v, got %v", expected, handles)
 	}
 }
 
@@ -64,7 +64,7 @@ func TestBitset_UnionAndIntersect(t *testing.T) {
 	b2.Set(150)
 	b2.Set(300)
 
-	// Clone para testar interseção
+	// Clone to test the intersection
 	bInter := b1.Clone()
 	bInter.Intersect(b2)
 
@@ -72,16 +72,16 @@ func TestBitset_UnionAndIntersect(t *testing.T) {
 	handlesInter := bInter.ToFederateHandles()
 	sort.Slice(handlesInter, func(i, j int) bool { return handlesInter[i] < handlesInter[j] })
 	if !reflect.DeepEqual(handlesInter, expectedInter) {
-		t.Fatalf("Intersect incorreto: esperado %v, obteve %v", expectedInter, handlesInter)
+		t.Fatalf("wrong Intersect: expected %v, got %v", expectedInter, handlesInter)
 	}
 
-	// Testar União
+	// Test Union
 	b1.Union(b2)
 	expectedUnion := []common.FederateHandle{1, 2, 3, 150, 300}
 	handlesUnion := b1.ToFederateHandles()
 	sort.Slice(handlesUnion, func(i, j int) bool { return handlesUnion[i] < handlesUnion[j] })
 	if !reflect.DeepEqual(handlesUnion, expectedUnion) {
-		t.Fatalf("Union incorreto: esperado %v, obteve %v", expectedUnion, handlesUnion)
+		t.Fatalf("wrong Union: expected %v, got %v", expectedUnion, handlesUnion)
 	}
 }
 

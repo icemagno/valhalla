@@ -1155,3 +1155,53 @@ Abaixo, só os marcos antigos que ainda descrevem o código atual do CRC. Cada u
   - **`start-portico.bat`:** chamado de `scripts\`, sem `RTI_HOME` definido, mostrou `RTI_HOME=C:\Magno\Projetos\Valhalla\portico-2.2.0` e `executive listening at 192.168.1.160:52295` (Portico 3.0.0 (build 0)).
   - **`start-portico.sh`:** chamado de `scripts/`, mostrou `RTI_HOME=/c/Magno/Projetos/Valhalla/portico-2.2.0` e a mesma porta em escuta.
   - **Encerramento:** nos dois casos, o executivo foi encerrado em seguida e a porta 52295 ficou livre. Em segundo plano, sem entrada padrão, o console interativo do Portico repete "NullPointerException … commandline is null"; isso é do Portico, não do script.
+
+## TM-051 · 30/11/2026 · T0.4.0.10.5b · Restante da produção de `pkg/crc` e testes de `core` em inglês
+
+- **Escopo (linha da 5b no `SPRINT-00.md`):**
+  - **Produção:** `native_exceptions.go`, `native_handler.go`, `native_dispatch_object.go`, `native_dispatchers.go` e `fom_service.go`.
+  - **Testes:** os de `core` (sem `merkle_tree_test.go`, que sai na T2a.0b pela R8), `multiplexer_test.go`, `models_test.go` e `error_handling_test.go`.
+- **Medição antes de começar:** o filtro da TM-038 apontou 189 linhas no escopo, abaixo de 500, sem divisão. Dessas, 14 eram falso positivo: a palavra "com" em `github.com`, nos imports.
+- **O que foi feito (só tradução, sem mudança de lógica nem de asserção):**
+  - **Produção:** 29 linhas de comentário, nos 5 arquivos. Nenhum texto entre aspas mudou.
+  - **Testes:** 180 linhas: comentários e mensagens de falha de `t.Fatalf` e `t.Errorf`.
+    - **Arquivos alterados:** `core/bitset_test.go`, `core/interest_matcher_test.go`, `core/omt_registry_test.go`, `multiplexer_test.go`, `models_test.go` e `error_handling_test.go`.
+    - **Já em inglês:** `core/morton_test.go`, `core/morton_race_test.go`, `core/ownership_test.go` e `core/time_manager*_test.go`.
+- **Filtro e revisão completa (regra das 5b e 5c):**
+  - **Método:** todos os comentários e textos entre aspas dos arquivos do escopo foram extraídos com o scanner do Go, numa ferramenta temporária fora do repositório, e revisados um a um.
+  - **Resultado:** 209 linhas traduzidas. O filtro pegava 175; só a revisão achou mais 34.
+  - **O que o filtro não pega:**
+    - verbos e substantivos sem acento: "esperava", "obteve", "obtido", "deveria", "Verificar", "Testar", "Construir", "Ingressar", "Conquistar", "Conectar", "assina", "Hierarquia", "Atributos", "Ambiguidade";
+    - português escrito sem acento: "preambulo", "VULNERABILIDADE".
+
+    A T0.4.0.10.6 deve usar esses exemplos.
+  - **Falso positivo fora do escopo:** o filtro aponta linhas em `core/*.go` (produção), `portico_handler.go`, `portico_dispatch_object.go` e `oscillation_paths_test.go`, mas são todas falso positivo: os imports `github.com`, o nome próprio do autor ("de Abreu") e "de-interleaves".
+- **Prova de que só o texto mudou:**
+  - **Ferramenta:** temporária, fora do repositório, que compara os tokens de cada arquivo entre o HEAD (`c38ee24`) e a versão atual, sem comentários e sem os pontos e vírgulas automáticos.
+  - **Produção:** 5 arquivos com 0 textos entre aspas alterados e 0 outras diferenças.
+  - **Testes:** 0 outras diferenças. Os textos alterados são 124 literais de mensagem de falha (`t.Fatalf`/`t.Errorf`); nenhum é valor usado pelo teste.
+  - **Diff filtrado:** `git diff -U0 -- '*.go'` não tem nenhuma linha com `SendControlResponseErr`, e `templates.go` e `PorticoWelcomeMsg` não aparecem no diff. Nada enviado a federados Portico mudou.
+- **Achados fora do escopo (registrados, não corrigidos; seção 6.7):**
+  - **Comentários em inglês que afirmam o que não confere com a fase atual (IEEE 1516-2010):**
+    - `native_handler.go:12` ("Message types for the native Valhalla HLA-4 protocol") e `:108` ("IEEE 1516-2025 service dispatchers");
+    - `native_dispatch_object.go:10` e `:203` ("handles IEEE 1516-2025 Clause 6/7 services");
+    - `native_dispatchers.go:17` ("handles IEEE 1516-2025 Clause 4 services").
+
+    É conteúdo, não idioma. Fica para a tarefa que mexer nesses despachantes, ou para a revisão de documentação da Sprint 12.
+  - **Possível divergência normativa em teste existente:**
+    - **O teste:** `core/time_manager_test.go:103-106` (`TestTimeManager_CoordinatedAdvanceLockstep`) exige a concessão de um TAR para 1.0 quando o LBTS é 1.0 ("Target is 1.0 <= LBTS (1.0), so fed1 CAN be granted!").
+    - **A norma:** pela IEEE 1516.1-2010 8.1.5, o TAR e o NMR só concedem tempos menores que o GALT; os pedidos `…Available` concedem até o GALT, inclusive.
+    - **O que precisa ser verificado:** se o LBTS do motor corresponde ao GALT da norma. Se corresponder, o teste fixa um comportamento fora da norma e o motor concede um passo antes do permitido.
+    - **Destino:** a confirmar pela regra de parada; destino provável T0.4.6 (cláusula 8) ou Sprint 6.
+  - **Espera fixa em teste:** `core/time_manager_test.go:274` (`TestTimeManager_EvictStalledFederates`) usa uma espera fixa de 60 ms, contra a regra do `claude.md` (seção 4.4: sem espera fixa). O teste exercita o watchdog, que hoje vem desligado por padrão (TM-041); o destino segue o do watchdog (Sprint 6).
+- **Matriz:** sem mudança.
+- **Cláusulas usadas:** nenhuma (tradução); a 8.1.5 foi citada só no achado acima.
+- **Decisões pela regra 2:** nenhuma.
+- **Evidência (veredito pelo código de saída e pela saída completa):**
+  - **Suítes:** `scripts\test-all.bat` e `bash scripts/test-all.sh` saíram com código 0, sem nenhuma linha FAIL e sem data race. `scripts\test-conformance-pending.bat` saiu com código 0: 22 testes falhando como esperado, 0 violações.
+  - **Cobertura (três medições antes e três depois, todas com código 0):** `pkg/crc` em 1820/3518 e `pkg/crc/core` em 743/1276 nas seis, sem variação. A tradução não muda instruções, e a igualdade dos tokens fora dos comentários prova que não há redução escondida (item 10 da 6.3, como na TM-038).
+- **Tamanho:** 209 linhas alteradas (209 inseridas e 209 removidas) em 11 arquivos; 29 de produção, só comentários.
+- **Decisões do desenvolvedor sobre os achados:**
+  - **`TestTimeManager_CoordinatedAdvanceLockstep`:** possível divergência para a T0.4.6, com esta pergunta: o LBTS do motor corresponde ao GALT da IEEE 1516.1-2010? Se sim, um TAR(t) concedido com GALT igual a t contraria a regra de que o TAR só concede t menor que o GALT (só o TARA aceita igual). Na T0.4.6, ler e citar as cláusulas pertinentes (8.1, a do TAR e a do TARA) e, se a divergência se confirmar, parar e apresentar ao desenvolvedor antes de mexer no teste. Até lá, o teste fica como está.
+  - **Espera fixa em `TestTimeManager_EvictStalledFederates`:** segue o destino do watchdog (TM-040 e TM-041). Nada muda agora.
+  - **Comentários que citam 1516-2025 ou HLA-4:** a T0.4.0.10.6 inclui uma varredura de todas as referências a "1516-2025", "HLA-4" e "HLA 4" no código e nos testes, com a lista para o desenvolvedor decidir caso a caso. Um comentário é afirmação a conferir (6.7): nada é corrigido sem verificar o que o código realmente faz.

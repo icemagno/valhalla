@@ -24,7 +24,7 @@ func (ctx *nativeContext) handleObjectManagement(hdr NativeHeader, payload []byt
 			}
 			return true, nil
 		}
-		// Classe 0 ou não definida: ObjectClassNotDefined (6.8).
+		// Class 0 or not defined: ObjectClassNotDefined (6.8).
 		if _, exists := ctx.currentFed.OMT().GetObjectClass(regReq.ClassHandle); regReq.ClassHandle == 0 || !exists {
 			if err := sendNativeException(ctx.session, hdr.ReqID, common.ExcObjectClassNotDefined, common.ErrObjectClassNotDefined); err != nil {
 				return true, err
@@ -254,8 +254,8 @@ func (ctx *nativeContext) handleOwnershipManagement(hdr NativeHeader, payload []
 		}
 		attrs := convertToAttrHandles(req.Attributes)
 		if err := ctx.currentFed.OwnershipManager().AcquireAttributeOwnership(common.ObjectInstanceHandle(req.ObjectHandle), attrs, common.FederateHandle(ctx.federateID)); err != nil {
-			// Atributo já possuído por outro: a 7.8 não declara exceção (negocia com o dono); por ora
-			// RTIinternalError, divergência registrada na TM-026.
+			// Attribute already owned by another federate: 7.8 declares no exception (it negotiates with the
+			// owner); for now RTIinternalError, divergence recorded in TM-026.
 			if err := sendNativeException(ctx.session, hdr.ReqID, exceptionFor(err, throwsAttributeOwnershipAcquisition...), err); err != nil {
 				return true, err
 			}

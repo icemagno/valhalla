@@ -11,136 +11,136 @@ import (
 func TestInterestMatcher_PolymorphicObjectSubscriptions(t *testing.T) {
 	reg := NewOMTRegistry()
 
-	// Hierarquia: HLAobjectRoot -> BaseEntity -> Platform -> Aircraft -> FighterJet
+	// Hierarchy: HLAobjectRoot -> BaseEntity -> Platform -> Aircraft -> FighterJet
 	baseEntity, err := reg.AddObjectClass("BaseEntity", HLAobjectRootHandle)
 	if err != nil {
-		t.Fatalf("falha ao criar BaseEntity: %v", err)
+		t.Fatalf("failed to create BaseEntity: %v", err)
 	}
 	platform, err := reg.AddObjectClass("Platform", baseEntity.Handle)
 	if err != nil {
-		t.Fatalf("falha ao criar Platform: %v", err)
+		t.Fatalf("failed to create Platform: %v", err)
 	}
 	aircraft, err := reg.AddObjectClass("Aircraft", platform.Handle)
 	if err != nil {
-		t.Fatalf("falha ao criar Aircraft: %v", err)
+		t.Fatalf("failed to create Aircraft: %v", err)
 	}
 	fighterJet, err := reg.AddObjectClass("FighterJet", aircraft.Handle)
 	if err != nil {
-		t.Fatalf("falha ao criar FighterJet: %v", err)
+		t.Fatalf("failed to create FighterJet: %v", err)
 	}
 
-	// Atributos
+	// Attributes
 	posAttr, _ := reg.AddAttribute(baseEntity.Handle, "Position", "Spatial")
 	altAttr, _ := reg.AddAttribute(aircraft.Handle, "Altitude", "Float32")
 
 	router := NewInterestMatcher(reg)
 
-	// Fed 1 assina Position na classe abstrata BaseEntity
+	// Fed 1 subscribes to Position in the abstract class BaseEntity
 	err = router.SubscribeObjectClass(1, baseEntity.Handle, []common.AttributeHandle{posAttr.Handle}, true)
 	if err != nil {
-		t.Fatalf("falha ao assinar BaseEntity.Position: %v", err)
+		t.Fatalf("failed to subscribe to BaseEntity.Position: %v", err)
 	}
 
-	// Fed 2 assina Altitude na classe Aircraft
+	// Fed 2 subscribes to Altitude in the class Aircraft
 	err = router.SubscribeObjectClass(2, aircraft.Handle, []common.AttributeHandle{altAttr.Handle}, true)
 	if err != nil {
-		t.Fatalf("falha ao assinar Aircraft.Altitude: %v", err)
+		t.Fatalf("failed to subscribe to Aircraft.Altitude: %v", err)
 	}
 
-	// Fed 3 assina Position na classe folha FighterJet
+	// Fed 3 subscribes to Position in the leaf class FighterJet
 	err = router.SubscribeObjectClass(3, fighterJet.Handle, []common.AttributeHandle{posAttr.Handle}, true)
 	if err != nil {
-		t.Fatalf("falha ao assinar FighterJet.Position: %v", err)
+		t.Fatalf("failed to subscribe to FighterJet.Position: %v", err)
 	}
 
-	// 1. Consulta assinantes de Position no FighterJet -> Deve retornar Fed 1 (ancestral) e Fed 3 (direto)
+	// 1. Subscribers of Position in FighterJet -> must return Fed 1 (ancestor) and Fed 3 (direct)
 	posSubs := router.GetAttributeSubscribers(fighterJet.Handle, posAttr.Handle)
 	sort.Slice(posSubs, func(i, j int) bool { return posSubs[i] < posSubs[j] })
 	expectedPos := []common.FederateHandle{1, 3}
 	if !reflect.DeepEqual(posSubs, expectedPos) {
-		t.Fatalf("Assinantes de FighterJet.Position incorretos: esperado %v, obteve %v", expectedPos, posSubs)
+		t.Fatalf("wrong subscribers of FighterJet.Position: expected %v, got %v", expectedPos, posSubs)
 	}
 
-	// 2. Consulta assinantes de Altitude no FighterJet -> Deve retornar Fed 2 (ancestral Aircraft)
+	// 2. Subscribers of Altitude in FighterJet -> must return Fed 2 (ancestor Aircraft)
 	altSubs := router.GetAttributeSubscribers(fighterJet.Handle, altAttr.Handle)
 	expectedAlt := []common.FederateHandle{2}
 	if !reflect.DeepEqual(altSubs, expectedAlt) {
-		t.Fatalf("Assinantes de FighterJet.Altitude incorretos: esperado %v, obteve %v", expectedAlt, altSubs)
+		t.Fatalf("wrong subscribers of FighterJet.Altitude: expected %v, got %v", expectedAlt, altSubs)
 	}
 
-	// 3. Consulta assinantes de Altitude no BaseEntity -> Não tem nenhum assinante (apenas Aircraft e filhos)
+	// 3. Subscribers of Altitude in BaseEntity -> none (only Aircraft and its subclasses)
 	baseAltSubs := router.GetAttributeSubscribers(baseEntity.Handle, altAttr.Handle)
 	if len(baseAltSubs) != 0 {
-		t.Fatalf("BaseEntity não deveria ter assinantes de Altitude, obteve %v", baseAltSubs)
+		t.Fatalf("BaseEntity should have no subscribers of Altitude, got %v", baseAltSubs)
 	}
 
-	// 4. Testar cancelamento de assinatura (Unsubscribe)
+	// 4. Test unsubscription (Unsubscribe)
 	err = router.UnsubscribeObjectClass(1, baseEntity.Handle)
 	if err != nil {
-		t.Fatalf("falha no Unsubscribe: %v", err)
+		t.Fatalf("Unsubscribe failed: %v", err)
 	}
 	posSubsAfter := router.GetAttributeSubscribers(fighterJet.Handle, posAttr.Handle)
 	expectedAfter := []common.FederateHandle{3}
 	if !reflect.DeepEqual(posSubsAfter, expectedAfter) {
-		t.Fatalf("após Unsubscribe de Fed 1, esperava %v, obteve %v", expectedAfter, posSubsAfter)
+		t.Fatalf("after Unsubscribe of Fed 1, expected %v, got %v", expectedAfter, posSubsAfter)
 	}
 }
 
 func TestInterestMatcher_PolymorphicInteractions(t *testing.T) {
 	reg := NewOMTRegistry()
 
-	// Hierarquia: HLAinteractionRoot -> WeaponFire -> MissileLaunch
+	// Hierarchy: HLAinteractionRoot -> WeaponFire -> MissileLaunch
 	//                                -> Collision
 	weaponFire, err := reg.AddInteractionClass("WeaponFire", HLAinteractionRootHandle)
 	if err != nil {
-		t.Fatalf("falha ao criar WeaponFire: %v", err)
+		t.Fatalf("failed to create WeaponFire: %v", err)
 	}
 	missileLaunch, err := reg.AddInteractionClass("MissileLaunch", weaponFire.Handle)
 	if err != nil {
-		t.Fatalf("falha ao criar MissileLaunch: %v", err)
+		t.Fatalf("failed to create MissileLaunch: %v", err)
 	}
 	collision, err := reg.AddInteractionClass("Collision", HLAinteractionRootHandle)
 	if err != nil {
-		t.Fatalf("falha ao criar Collision: %v", err)
+		t.Fatalf("failed to create Collision: %v", err)
 	}
 
 	router := NewInterestMatcher(reg)
 
-	// Fed 10 assina a raiz global HLAinteractionRoot (deve receber tudo)
+	// Fed 10 subscribes to the global root HLAinteractionRoot (must receive everything)
 	router.SubscribeInteractionClass(10, HLAinteractionRootHandle, true)
 
-	// Fed 20 assina WeaponFire
+	// Fed 20 subscribes to WeaponFire
 	router.SubscribeInteractionClass(20, weaponFire.Handle, true)
 
-	// Fed 30 assina apenas MissileLaunch
+	// Fed 30 subscribes only to MissileLaunch
 	router.SubscribeInteractionClass(30, missileLaunch.Handle, true)
 
-	// Fed 40 assina Collision
+	// Fed 40 subscribes to Collision
 	router.SubscribeInteractionClass(40, collision.Handle, true)
 
-	// Disparo de MissileLaunch -> Destinatários: Fed 10, Fed 20, Fed 30 (Fed 40 NÃO recebe)
+	// MissileLaunch sent -> recipients: Fed 10, Fed 20, Fed 30 (Fed 40 does NOT receive it)
 	recipients := router.GetInteractionSubscribers(missileLaunch.Handle)
 	sort.Slice(recipients, func(i, j int) bool { return recipients[i] < recipients[j] })
 	expected := []common.FederateHandle{10, 20, 30}
 	if !reflect.DeepEqual(recipients, expected) {
-		t.Fatalf("destinatários de MissileLaunch incorretos: esperado %v, obteve %v", expected, recipients)
+		t.Fatalf("wrong recipients of MissileLaunch: expected %v, got %v", expected, recipients)
 	}
 
-	// Disparo de Collision -> Destinatários: Fed 10, Fed 40
+	// Collision sent -> recipients: Fed 10, Fed 40
 	colRecipients := router.GetInteractionSubscribers(collision.Handle)
 	sort.Slice(colRecipients, func(i, j int) bool { return colRecipients[i] < colRecipients[j] })
 	expectedCol := []common.FederateHandle{10, 40}
 	if !reflect.DeepEqual(colRecipients, expectedCol) {
-		t.Fatalf("destinatários de Collision incorretos: esperado %v, obteve %v", expectedCol, colRecipients)
+		t.Fatalf("wrong recipients of Collision: expected %v, got %v", expectedCol, colRecipients)
 	}
 
-	// Testar RemoveFederate (Resign do Fed 10)
+	// Test RemoveFederate (resign of Fed 10)
 	router.RemoveFederate(10)
 	afterResign := router.GetInteractionSubscribers(missileLaunch.Handle)
 	sort.Slice(afterResign, func(i, j int) bool { return afterResign[i] < afterResign[j] })
 	expectedAfter := []common.FederateHandle{20, 30}
 	if !reflect.DeepEqual(afterResign, expectedAfter) {
-		t.Fatalf("após resign do Fed 10, esperava %v, obteve %v", expectedAfter, afterResign)
+		t.Fatalf("after the resign of Fed 10, expected %v, got %v", expectedAfter, afterResign)
 	}
 }
 
@@ -148,22 +148,22 @@ func TestInterestMatcher_NegativeCases(t *testing.T) {
 	reg := NewOMTRegistry()
 	router := NewInterestMatcher(reg)
 
-	// Classe inexistente
+	// Nonexistent class
 	err := router.PublishObjectClass(1, 9999, []common.AttributeHandle{1})
 	if err != ErrClassNotFound {
-		t.Fatalf("esperava ErrClassNotFound, obteve %v", err)
+		t.Fatalf("expected ErrClassNotFound, got %v", err)
 	}
 
-	// Atributo inexistente na hierarquia
+	// Attribute that does not exist in the hierarchy
 	err = router.PublishObjectClass(1, HLAobjectRootHandle, []common.AttributeHandle{9999})
 	if err != ErrAttributeNotFound {
-		t.Fatalf("esperava ErrAttributeNotFound, obteve %v", err)
+		t.Fatalf("expected ErrAttributeNotFound, got %v", err)
 	}
 
-	// Interação inexistente
+	// Nonexistent interaction
 	err = router.SubscribeInteractionClass(1, 9999, true)
 	if err != ErrInteractionNotFound {
-		t.Fatalf("esperava ErrInteractionNotFound, obteve %v", err)
+		t.Fatalf("expected ErrInteractionNotFound, got %v", err)
 	}
 }
 
@@ -177,7 +177,7 @@ func BenchmarkInterestMatcher_GetAttributeSubscribers(b *testing.B) {
 
 	router := NewInterestMatcher(reg)
 
-	// 50 federados assinando na raiz, 50 no meio, 50 na folha
+	// 50 federates subscribed at the root, 50 in the middle, 50 at the leaf
 	for i := common.FederateHandle(1); i <= 50; i++ {
 		_ = router.SubscribeObjectClass(i, base.Handle, []common.AttributeHandle{attr.Handle}, true)
 		_ = router.SubscribeObjectClass(i+50, mid.Handle, []common.AttributeHandle{attr.Handle}, true)

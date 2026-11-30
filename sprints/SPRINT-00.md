@@ -444,3 +444,4 @@ Nenhuma. Q1 a Q4 respondidas (tabela de decisões no topo).
 | T0.4.0.10.5a.2.1 | aprovada (TM-040) |
 | T0.4.0.10.5a.2.2 | aprovada (TM-041) |
 | T0.4.0.10.5a.2 | aprovada (TM-044) |
+| T0.4.0.10.5b | aprovada (TM-051) |

@@ -197,8 +197,8 @@ func (ctx *nativeContext) handleFederationManagement(hdr NativeHeader, payload [
 			if failPayload, merr := (common.SyncPointFailurePayload{Label: syncReq.Label, Reason: err.Error()}).MarshalBinary(); merr == nil {
 				_ = ctx.session.SendNotification(common.NativeMsgSyncPointRegFailed, failPayload)
 			}
-			// Rótulo repetido: a 4.11 não declara exceção (o resultado vai pelo callback 4.12, enviado
-			// acima); por ora RTIinternalError, divergência registrada na TM-022.
+			// Repeated label: 4.11 declares no exception (the result goes through the 4.12 callback, sent
+			// above); for now RTIinternalError, divergence recorded in TM-022.
 			if err := sendNativeException(ctx.session, hdr.ReqID, exceptionFor(err, throwsRegisterFederationSynchronizationPoint...), err); err != nil {
 				return true, err
 			}

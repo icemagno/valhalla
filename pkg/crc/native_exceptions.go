@@ -1,9 +1,9 @@
 package crc
 
-// Escolha da exceção da norma nas respostas de erro do VAL4 (decisão T0.4.0, TM-020). Cada serviço
-// passa a lista do seu throws na API Java oficial (IEEE 1516.1-2010, RTIambassador.java, união das
-// sobrecargas); um erro do motor só vira exceção declarada pelo serviço, e qualquer outro vira
-// RTIinternalError. O texto do erro segue só como diagnóstico.
+// Choice of the exception of the standard in the VAL4 error responses (decision T0.4.0, TM-020). Each
+// service passes the list of its throws clause in the official Java API (IEEE 1516.1-2010,
+// RTIambassador.java, union of the overloads); an engine error only becomes an exception declared by
+// the service, and any other becomes RTIinternalError. The error text goes only as a diagnostic.
 
 import (
 	"errors"
@@ -12,13 +12,13 @@ import (
 	"github.com/icemagno/valhalla/pkg/crc/core"
 )
 
-// errException associa um erro sentinela do motor a uma exceção da norma.
+// errException maps a sentinel error of the engine to an exception of the standard.
 type errException struct {
 	err  error
 	code common.ExceptionCode
 }
 
-// engineExceptions associa os erros sentinela do motor à exceção da norma, para qualquer serviço.
+// engineExceptions maps the sentinel errors of the engine to the exception of the standard, for any service.
 var engineExceptions = []errException{
 	{ErrFederationExecutionAlreadyExists, common.ExcFederationExecutionAlreadyExists},
 	{common.ErrFederationExecutionAlreadyExists, common.ExcFederationExecutionAlreadyExists},
@@ -32,18 +32,18 @@ var engineExceptions = []errException{
 	{common.ErrFederateNotExecutionMember, common.ExcFederateNotExecutionMember},
 	{ErrSyncPointNotFound, common.ExcSynchronizationPointLabelNotAnnounced},
 	{common.ErrSyncPointNotFound, common.ExcSynchronizationPointLabelNotAnnounced},
-	// Erros de FDD, classificados na fronteira da ingestão (IngestFOMIntoFederation, TM-024).
+	// FDD errors, classified at the ingestion boundary (IngestFOMIntoFederation, TM-024).
 	{ErrFDDNotFound, common.ExcCouldNotOpenFDD},
 	{ErrFDDInvalid, common.ExcErrorReadingFDD},
 	{ErrFDDInconsistent, common.ExcInconsistentFDD},
-	// Cláusula 5 e seguintes: objetos do FOM não definidos.
+	// Clause 5 onwards: FOM objects not defined.
 	{common.ErrClassNotFound, common.ExcObjectClassNotDefined},
 	{common.ErrObjectClassNotDefined, common.ExcObjectClassNotDefined},
 	{common.ErrAttributeNotFound, common.ExcAttributeNotDefined},
 	{common.ErrAttributeNotDefined, common.ExcAttributeNotDefined},
 	{common.ErrInteractionNotFound, common.ExcInteractionClassNotDefined},
 	{common.ErrInteractionClassNotDefined, common.ExcInteractionClassNotDefined},
-	// Cláusulas 6 e 7: instâncias e ownership.
+	// Clauses 6 and 7: instances and ownership.
 	{common.ErrObjectInstanceNotKnown, common.ExcObjectInstanceNotKnown},
 	{common.ErrDeletePrivilegeNotHeld, common.ExcDeletePrivilegeNotHeld},
 	{ErrObjectInstanceNameNotUnique, common.ExcObjectInstanceNameInUse},
@@ -68,9 +68,9 @@ var engineExceptions = []errException{
 	{ErrInvalidRangeBounds, common.ExcInvalidRangeBound},
 }
 
-// Mapeamentos que dependem do serviço: core.ErrNotPublished ("não publicado") vira a exceção própria
-// de cada um. Na 6.10, que não declara "não publicado", um atributo não publicado não pode ser possuído
-// pelo federado: AttributeNotOwned (TM-026).
+// Mappings that depend on the service: core.ErrNotPublished ("not published") becomes the exception of
+// each one. In 6.10, which declares no "not published", an attribute that is not published cannot be
+// owned by the federate: AttributeNotOwned (TM-026).
 var (
 	localRegisterObjectInstance = []errException{{core.ErrNotPublished, common.ExcObjectClassNotPublished}}
 	localUpdateAttributeValues  = []errException{{core.ErrNotPublished, common.ExcAttributeNotOwned}}
@@ -81,7 +81,7 @@ var (
 	localGetParameterHandle = []errException{{common.ErrAttributeNotFound, common.ExcNameNotFound}}
 )
 
-// Exceções declaradas no throws de cada serviço (união das sobrecargas).
+// Exceptions declared in the throws clause of each service (union of the overloads).
 var (
 	// 4.5 createFederationExecution
 	throwsCreateFederationExecution = []common.ExceptionCode{
@@ -279,14 +279,14 @@ var (
 	throwsInternal = []common.ExceptionCode{common.ExcRTIinternalError}
 )
 
-// exceptionFor devolve a exceção da norma para err, se ela estiver entre as declaradas pelo serviço;
-// caso contrário, RTIinternalError.
+// exceptionFor returns the exception of the standard for err, if it is among the ones declared by the
+// service; otherwise, RTIinternalError.
 func exceptionFor(err error, declared ...common.ExceptionCode) common.ExceptionCode {
 	return exceptionForService(err, nil, declared...)
 }
 
-// exceptionForService é exceptionFor com os mapeamentos próprios do serviço (local), consultados antes
-// dos globais.
+// exceptionForService is exceptionFor with the mappings of the service itself (local), consulted before
+// the global ones.
 func exceptionForService(err error, local []errException, declared ...common.ExceptionCode) common.ExceptionCode {
 	code := classifyEngineError(err)
 	for _, e := range local {
