@@ -1086,3 +1086,47 @@ Abaixo, só os marcos antigos que ainda descrevem o código atual do CRC. Cada u
   - `scripts\test-conformance-pending.bat` saiu com código 0: 22 testes falhando como esperado, 0 violações.
   - `go vet -tags conformance_pending ./pkg/crc/` saiu com código 0.
 - **Lista de trechos que oscilam (substitui a da TM-041):** na suíte, nenhum. Sozinhos, só os dois testes descritos acima, com causa registrada e sem efeito na suíte.
+
+## TM-045 · 30/11/2026 · Decisão R9: suíte de conformidade independente de RTI
+
+- **Decisão do desenvolvedor:** um produto à parte, que testa qualquer RTI pela API oficial da IEEE, com os princípios registrados na R9 do plano. O repositório, com nome neutro e licença Apache 2.0, é criado pelo desenvolvedor; até lá, nada da suíte é escrito.
+- **Arquivos da API da IEEE (verificado):**
+  - **A licença:** os arquivos oficiais trazem "The IEEE hereby grants a general, royalty-free license to copy, distribute, display and make derivative works from this material, for all purposes, provided that any use of the material contains the following attribution: 'Reprinted with permission from IEEE 1516.1(TM)-2010'".
+  - **Onde ela aparece:** em toda a API Java de `docs/1516.1-2010_downloads` (204 arquivos) e C++ (30), no `HLAstandardMIM.xml` e nos esquemas da 1516.2, estes com a atribuição da 1516.2.
+  - **Como a suíte usa:** compila contra a API oficial, que entra com a atribuição, e na execução usa o `hla.rti1516e` que vem com o RTI testado. O Portico, por exemplo, embute a API no `portico.jar`; uma segunda cópia em tempo de execução daria conflito de classes, e o teste deixaria de medir a API que o RTI realmente entrega.
+  - **Texto da norma:** não é reproduzido; os testes só citam números de cláusula.
+- **Diferença em relação ao NATO IVCT** (a confirmar com fonte antes de publicação externa):
+  - **O IVCT** (Integration, Verification and Certification Tool) certifica federados: verifica se um federado se comporta conforme o FOM e o SOM declarados e conforme os "badges" de interoperabilidade (por exemplo, o HLA básico, o RPR-FOM e o NETN). Ele usa um RTI como infraestrutura e presume que esse RTI é conforme.
+  - **A suíte da R9** testa o RTI: os serviços, as exceções e os callbacks da 1516.1-2010, vistos pela API.
+  - **Complementaridade:** as duas se complementam. O plano já prevê o IVCT na Sprint 13.
+- **Cronograma (plano, Sprint 0b):**
+  - **Sprint 0b:** esqueleto da suíte logo depois do portão da Sprint 0, validado contra o Portico 3.0.0 (TM-009).
+  - **Sprints 1 e 2:** os testes continuam no repositório do Valhalla.
+  - **Da Sprint 3 em diante:** os testes de aceitação ficam no nível da API, na suíte, e rodam contra o Portico e o Valhalla.
+  - **Sprint 0:** os testes atuais, no nível do VAL4, continuam internos.
+- **Regra 2:** os desvios do Portico encontrados pela suíte são registrados aqui como insumo da regra 2 da seção 2.
+
+## TM-046 · 30/11/2026 · Pendência A7: Federate Protocol na fase Evolved
+
+- **Registro (decisão do desenvolvedor):** estudar o FP da 1516.1-2025 como terceiro protocolo do multiplexador do CRC, sobre o TLS 1.3 da A6. Os serviços comuns a 2010 e 2025 funcionam; os exclusivos do HLA 4 respondem `RTIinternalError` com o texto "not implemented yet", documentado. Antes de decidir: o mapeamento, as diferenças de semântica, o tamanho e o lugar no cronograma.
+- **O que já existe (verificado):** `../hla-rti-docs/FedProClient/java/protobuf/resources/` tem o `RTIambassador.proto` (358 mensagens), o `FederateAmbassador.proto` (65) e o `datatypes.proto`. Eles trazem a atribuição "Reprinted with permission from IEEE 1516.1(TM)-2025". O FedProClient tem versões da API Evolved (`client_evolved`) e da API HLA 4 sobre o FP; o README diz que ele "aims to implement the HLA 4 Federate Protocol from the IEEE 1516-2025 specification".
+- **O que falta:** o texto da 1516.1-2025 e o pacote de downloads. O enquadramento, a sessão e o handshake do FP estão no texto da norma.
+- **Cliente de teste:** o `client_evolved` do FedProClient serve como cliente de teste externo. A R6 continua valendo para o SDK: nada do backend, da sessão ou do protocolo da Pitch entra no SDK do Valhalla.
+
+## TM-047 · 30/11/2026 · Pendência A8: métricas Prometheus e painel embutido
+
+- **Registro (decisão do desenvolvedor):** endpoint `/metrics` no formato de texto do Prometheus, mostrado pelo painel embutido só de leitura (R7). As métricas: federações, federados por protocolo, mensagens por tipo, latência de despacho e avanço de tempo.
+- **Sem dependências:** o módulo não tem nenhuma dependência hoje (`go.mod` sem `require`), e o formato de texto é escrito sem biblioteca externa.
+- **Cronograma:** Sprint 12, junto com a revisão do painel. Os nomes e o método das métricas de tempo são definidos na Sprint 6, e as que dependem do MOM, na Sprint 9.
+- **Segurança:** o `/metrics` fica na porta HTTP do gateway, hoje sem TLS nem autenticação; a exposição em rede segue a decisão da A6.
+
+## TM-048 · 30/11/2026 · Euler Tour, bitsets e Morton como hipóteses de desempenho
+
+- **Registro (decisão do desenvolvedor):** a indexação por Euler Tour das hierarquias de classes, os bitsets do casamento de interesse e os códigos Morton do DDM são hipóteses de desempenho, não requisitos. Ficam só se um benchmark mostrar ganho em relação a uma solução simples, com a mesma lógica da R8: sem ganho medido, o mecanismo sai.
+- **Soluções simples de referência:** para o Euler Tour, a subida pela cadeia de pais da classe; para os bitsets, conjuntos em mapa; para o Morton, o teste direto de sobreposição de intervalos (o oráculo da T5.1).
+- **Quando:** Euler Tour e bitsets na Sprint 4, a primeira a exercitar publicação, assinatura e roteamento com FOMs reais (Restaurant e RPR-FOM). Morton na T5.5, nas mesmas 1.000 e 10.000 regiões, contra o oráculo de força bruta da T5.1. Os números vão para esta memória, e a decisão de manter ou remover segue a regra 6.5.
+
+## TM-049 · 30/11/2026 · R4: motivo do SSZ
+
+- **Registro (decisão do desenvolvedor):** a R4 passa a dizer o motivo do SSZ: usar uma especificação pública de serialização, com implementações independentes, em vez de um formato próprio. O VAL4 continua interno e codificado em SSZ, com implementação do Valhalla. O texto anterior da R4 dizia "serializador SSZ próprio", o que podia ser lido como formato próprio.
+- **Discrição sobre o motor (decisão do desenvolvedor):** o plano fica como está, porque é documento de gestão e descreve escopo. O README, o `gemini.md` e a landing page (`docs/index.html`) são do desenvolvedor e não foram alterados.
