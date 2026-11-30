@@ -15,8 +15,8 @@ const (
 	fomClassAWithY = `<objectModel><objects><objectClass><name>HLAobjectRoot</name><objectClass><name>A</name><attribute><name>y</name><dataType>HLAinteger32BE</dataType></attribute></objectClass></objectClass></objects></objectModel>`
 )
 
-// Cláusula: IEEE 1516.1-2010 4.1.4.1 e 4.5.5 (InconsistentFDD declarada no throws de createFederationExecution)
-// Destino: Sprint 3
+// Clause: IEEE 1516.1-2010 4.1.4.1 e 4.5.5 (InconsistentFDD declarada no throws de createFederationExecution)
+// Target: Sprint 3
 //
 // A mesma classe com outro conjunto de atributos não pode ser combinada: a criação deve ser rejeitada
 // com InconsistentFDD, e a federação não deve existir. Hoje o motor funde os dois módulos em silêncio.

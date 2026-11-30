@@ -144,8 +144,9 @@ A tarefa só é apresentada como concluída quando todos os itens forem verdadei
 6. Revisão de autoauditoria: nenhum stub silencioso, nenhum erro engolido (`_ =` sem justificativa), nenhum `TODO` sem tarefa associada, nenhum tipo ou método público fora da norma, nenhum lock mantido durante I/O.
 7. `CONFORMANCE-MATRIX.md` atualizada nas linhas afetadas.
 8. `TECHNICAL-MEMORY.md` com uma entrada: o que foi feito, decisões tomadas, cláusulas usadas e qualquer decisão pela regra 2 (prática de fabricante) ou baseada em interpretação.
-9. Relatório curto ao desenvolvedor: o que mudou, evidências, dúvidas. **O assistente para e espera a aprovação.** O desenvolvedor faz o commit.
+9. Relatório curto ao desenvolvedor: o que mudou, evidências, dúvidas. **O assistente para e espera a aprovação.** O commit segue a regra de commits da seção 3.
 10. **Cobertura de `pkg/crc`:** toda tarefa que alterar código de produção de `pkg/crc` (e de seus subpacotes) aumenta a cobertura de testes de cada pacote alterado, medida por `go test -cover`, e nunca a reduz. A evidência traz a cobertura antes e depois. Se a mudança não puder aumentá-la (por exemplo, remoção de código já coberto), o assistente aplica a regra de parada (6.5).
+11. **Veredito pela saída completa:** a conclusão de que testes passaram ou falharam se baseia sempre no código de saída do comando e na saída completa, nunca em saída filtrada (`tail`, `grep`, `head` ou similares). Filtros só podem ser usados para apresentar trechos ao desenvolvedor, depois da verificação completa.
 
 ### 6.4 Portão de cada sprint
 
@@ -167,7 +168,7 @@ O assistente interrompe o trabalho e consulta o desenvolvedor quando:
 ### 6.6 Quarentena de divergências pré-existentes (`conformance_pending`)
 
 1. A build tag `conformance_pending` é usada apenas para testes escritos conforme a norma que falham por divergência **já existente** no CRC, encontrada em tarefa de levantamento (como a T0.4). Testes da tarefa em andamento nunca entram em quarentena.
-2. Cada teste em quarentena tem, no comentário que o precede, a cláusula da IEEE 1516.1-2010 ou 1516.2-2010 que verifica e a sprint/tarefa que o corrigirá; a linha correspondente da `CONFORMANCE-MATRIX.md` cita o nome do teste.
+2. Cada teste em quarentena tem, no comentário que o precede, a cláusula da IEEE 1516.1-2010 ou 1516.2-2010 que verifica, numa linha `Clause: IEEE 1516.1-2010 n.m` (ou 1516.2-2010), e a sprint ou tarefa que o corrigirá, numa linha `Target: Sprint N` (ou `Sprint Na`, `TN.M`, `TNa.M`); a linha correspondente da `CONFORMANCE-MATRIX.md` cita o nome do teste. As palavras-chave anteriores à regra do inglês (`Cláusula:` e `Destino:`) são rejeitadas pela ferramenta da quarentena (`scripts/tools/pendingsuite`) desde a T0.4.0.10.1.
 3. O teste em quarentena não é alterado para passar. A tarefa que corrige a divergência remove a tag do arquivo e atualiza a matriz.
 4. O portão de cada sprint (6.4) executa a suíte `conformance_pending` e informa quantos testes falham; um teste que passa inesperadamente é reportado ao desenvolvedor. O portão não falha por isso, mas a sprint não pode ser aprovada enquanto esse teste não for explicado e resolvido pela regra de parada (6.5).
 5. Não entram em quarentena: (a) regressões da suíte existente, que são corrigidas por tarefa própria com teste de reprodução; (b) achados de segurança (DoS, panic, data race, corrupção de stream, falsificação), que são defeitos e não divergências da norma: o assistente para e propõe a correção imediata.

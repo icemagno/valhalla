@@ -3,8 +3,6 @@
 package crc
 
 // Quarantine (6.6): pre-existing divergence of the engine in time management (TM-029).
-// The "Cláusula:" and "Destino:" keywords below are still required by scripts/tools/pendingsuite;
-// they become "Clause:" and "Target:" in the code translation task (SPRINT-00.md).
 
 import (
 	"testing"
@@ -12,8 +10,8 @@ import (
 	"github.com/icemagno/valhalla/pkg/common"
 )
 
-// Cláusula: IEEE 1516.1-2010 8.2 (InTimeAdvancingState in the enableTimeRegulation throws clause)
-// Destino: Sprint 6
+// Clause: IEEE 1516.1-2010 8.2 (InTimeAdvancingState in the enableTimeRegulation throws clause)
+// Target: Sprint 6
 func TestVAL4Pending_EnableTimeRegulation_InTimeAdvancingState(t *testing.T) {
 	_, a, b := newClause8Env(t)
 	pendingAdvance(t, a, b)

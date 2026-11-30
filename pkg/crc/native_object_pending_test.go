@@ -11,8 +11,8 @@ import (
 	"github.com/icemagno/valhalla/pkg/common"
 )
 
-// Cláusula: IEEE 1516.1-2010 6.8 (ObjectInstanceNameNotReserved no throws de registerObjectInstance com nome)
-// Destino: Sprint 4
+// Clause: IEEE 1516.1-2010 6.8 (ObjectInstanceNameNotReserved no throws de registerObjectInstance com nome)
+// Target: Sprint 4
 func TestVAL4Pending_RegisterObjectInstance_NameNotReserved(t *testing.T) {
 	e := newClause6Env(t)
 	e.publishClass(t, e.a)
@@ -21,8 +21,8 @@ func TestVAL4Pending_RegisterObjectInstance_NameNotReserved(t *testing.T) {
 		common.ExcObjectInstanceNameNotReserved)
 }
 
-// Cláusula: IEEE 1516.1-2010 6.10 (AttributeNotDefined no throws de updateAttributeValues)
-// Destino: Sprint 4
+// Clause: IEEE 1516.1-2010 6.10 (AttributeNotDefined no throws de updateAttributeValues)
+// Target: Sprint 4
 func TestVAL4Pending_UpdateAttributeValues_AttributeNotDefined(t *testing.T) {
 	e := newClause6Env(t)
 	e.publishClass(t, e.a)
@@ -32,8 +32,8 @@ func TestVAL4Pending_UpdateAttributeValues_AttributeNotDefined(t *testing.T) {
 		common.ExcAttributeNotDefined)
 }
 
-// Cláusula: IEEE 1516.1-2010 6.12 (InteractionParameterNotDefined no throws de sendInteraction)
-// Destino: Sprint 4
+// Clause: IEEE 1516.1-2010 6.12 (InteractionParameterNotDefined no throws de sendInteraction)
+// Target: Sprint 4
 func TestVAL4Pending_SendInteraction_ParameterNotDefined(t *testing.T) {
 	e := newClause6Env(t)
 	e.a.expectType("5.4", NativeMsgPublishInteractionClass, mustMarshal(t, common.InteractionClassPayload{ClassHandle: e.inter}), NativeMsgSuccessOK)
@@ -42,8 +42,8 @@ func TestVAL4Pending_SendInteraction_ParameterNotDefined(t *testing.T) {
 		common.ExcInteractionParameterNotDefined)
 }
 
-// Cláusula: IEEE 1516.1-2010 7.2 (ObjectInstanceNotKnown no throws de unconditionalAttributeOwnershipDivestiture)
-// Destino: Sprint 7
+// Clause: IEEE 1516.1-2010 7.2 (ObjectInstanceNotKnown no throws de unconditionalAttributeOwnershipDivestiture)
+// Target: Sprint 7
 func TestVAL4Pending_UnconditionalDivestiture_ObjectNotKnown(t *testing.T) {
 	e := newClause6Env(t)
 	e.a.expectException("7.2 objeto desconhecido", NativeMsgDivestOwnership, common.FlagNativeSSZ,
@@ -51,8 +51,8 @@ func TestVAL4Pending_UnconditionalDivestiture_ObjectNotKnown(t *testing.T) {
 		common.ExcObjectInstanceNotKnown)
 }
 
-// Cláusula: IEEE 1516.1-2010 7.8 (ObjectInstanceNotKnown no throws de attributeOwnershipAcquisition)
-// Destino: Sprint 7
+// Clause: IEEE 1516.1-2010 7.8 (ObjectInstanceNotKnown no throws de attributeOwnershipAcquisition)
+// Target: Sprint 7
 func TestVAL4Pending_AttributeOwnershipAcquisition_ObjectNotKnown(t *testing.T) {
 	e := newClause6Env(t)
 	e.publishClass(t, e.a)
@@ -61,8 +61,8 @@ func TestVAL4Pending_AttributeOwnershipAcquisition_ObjectNotKnown(t *testing.T) 
 		common.ExcObjectInstanceNotKnown)
 }
 
-// Cláusula: IEEE 1516.1-2010 7.17 (ObjectInstanceNotKnown no throws de queryAttributeOwnership)
-// Destino: Sprint 7
+// Clause: IEEE 1516.1-2010 7.17 (ObjectInstanceNotKnown no throws de queryAttributeOwnership)
+// Target: Sprint 7
 func TestVAL4Pending_QueryAttributeOwnership_ObjectNotKnown(t *testing.T) {
 	e := newClause6Env(t)
 	e.a.expectException("7.17 objeto desconhecido", NativeMsgQueryAttributeOwnership, common.FlagNativeSSZ,

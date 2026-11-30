@@ -1,37 +1,38 @@
-// Command pendingsuite executa e verifica a suíte em quarentena conformance_pending
-// (PLANO-HLA-EVOLVED.md, seção 6.6). Ferramenta interna de desenvolvimento: nunca faz parte de
-// nenhum binário distribuído (garantido pelos testes de scripts/tools/distguard).
+// Command pendingsuite runs and checks the conformance_pending quarantined suite
+// (PLANO-HLA-EVOLVED.md, section 6.6). Internal development tool: never part of any distributed
+// binary (enforced by the scripts/tools/distguard tests).
 //
-// Uso (a partir da raiz do repositório):
+// Usage (from the repository root):
 //
 //	scripts\test-conformance-pending.bat [-v]
 //	scripts/test-conformance-pending.sh  [-v]
-//	go run ./scripts/tools/pendingsuite [-root DIR] [-matrix ARQUIVO] [-v]
+//	go run ./scripts/tools/pendingsuite [-root DIR] [-matrix FILE] [-v]
 //
-// Opções:
+// Options:
 //
-//	-root    raiz do módulo (padrão: o diretório com go.mod mais próximo do diretório atual)
-//	-matrix  matriz de conformidade (padrão: <root>/CONFORMANCE-MATRIX.md)
-//	-v       envia a saída bruta do go vet e do go test para stderr
+//	-root    module root (default: the directory with go.mod closest to the current directory)
+//	-matrix  conformance matrix (default: <root>/CONFORMANCE-MATRIX.md)
+//	-v       sends the raw output of go vet and go test to stderr
 //
-// O que faz:
+// What it does:
 //
-//  1. Encontra os arquivos _test.go que só compilam com a tag conformance_pending e as funções de
-//     teste neles, com as mesmas exclusões do padrão ./... .
-//  2. Verifica as regras 6.6: a tag isola o arquivo da suíte padrão e não depende de plataforma;
-//     //go:build e // +build não divergem; cada teste tem no comentário que o precede uma linha
-//     "Cláusula: IEEE 1516.1-2010 n.m" (ou 1516.2-2010) e uma linha "Destino: Sprint N" (ou Na) ou
-//     "Destino: TN.M" (ou TNa.M); o nome do teste aparece na CONFORMANCE-MATRIX.md.
-//  3. Executa go vet -tags conformance_pending ./... .
-//  4. Executa, pacote por pacote, só os testes em quarentena:
-//     go test -race -count=1 -json -tags conformance_pending -run '^(...)$' <pacote>.
-//  5. Imprime em stdout um relatório determinístico (sem tempos nem caminhos absolutos).
+//  1. Finds the _test.go files that compile only with the conformance_pending tag and their test
+//     functions, with the same exclusions as the ./... pattern.
+//  2. Checks the 6.6 rules: the tag isolates the file from the default suite and does not depend on
+//     the platform; //go:build and // +build do not diverge; each test has, in the comment before
+//     it, a "Clause: IEEE 1516.1-2010 n.m" (or 1516.2-2010) line and a "Target: Sprint N" (or Na) or
+//     "Target: TN.M" (or TNa.M) line; the pre-English keywords are rejected; the test name appears
+//     in CONFORMANCE-MATRIX.md.
+//  3. Runs go vet -tags conformance_pending ./... .
+//  4. Runs, package by package, only the quarantined tests:
+//     go test -race -count=1 -json -tags conformance_pending -run '^(...)$' <package>.
+//  5. Prints a deterministic report to stdout (without timings or absolute paths).
 //
-// Código de saída: 0 quando as regras valem e tudo compila (falhas dos testes em quarentena são
-// esperadas; teste que passa inesperadamente é destacado e exige resolução pela regra de parada
-// antes da aprovação da sprint); 1 em violação de regra, erro de compilação, falha do vet, teste
-// pulado ou sem resultado; 2 em erro de operação (go.mod ou matriz ausente, arquivo malformado).
-// Pelo invólucro com "go run", qualquer código diferente de 0 chega como 1.
+// Exit code: 0 when the rules hold and everything compiles (failures of quarantined tests are
+// expected; a test that passes unexpectedly is highlighted and needs resolution by the stop rule
+// before the sprint is approved); 1 on rule violation, compile error, vet failure, skipped test or
+// test without result; 2 on operation error (missing go.mod or matrix, malformed file).
+// Through the "go run" wrapper, any code other than 0 arrives as 1.
 package main
 
 import (
@@ -44,14 +45,14 @@ import (
 	"path/filepath"
 )
 
-// Options configura uma execução.
+// Options configures a run.
 type Options struct {
 	Root   string
 	Matrix string
 }
 
-// stickyWriter guarda o primeiro erro de escrita da saída de diagnóstico. RunVet e RunPending
-// escrevem nela sem interromper a execução; Execute devolve o erro guardado ao final.
+// stickyWriter keeps the first write error of the diagnostic output. RunVet and RunPending write to
+// it without stopping the run; Execute returns the kept error at the end.
 type stickyWriter struct {
 	w   io.Writer
 	err error
@@ -69,8 +70,9 @@ func (s *stickyWriter) Write(p []byte) (int, error) {
 	return n, err
 }
 
-// Execute roda a verificação completa e devolve o relatório e o código de saída.
-// raw recebe a saída bruta do go vet e do go test (nil descarta); erro de escrita em raw é erro de operação.
+// Execute runs the full check and returns the report and the exit code.
+// raw receives the raw output of go vet and go test (nil discards it); a write error on raw is an
+// operation error.
 func Execute(opts Options, raw io.Writer) (string, int, error) {
 	var sticky *stickyWriter
 	if raw != nil {
@@ -79,7 +81,7 @@ func Execute(opts Options, raw io.Writer) (string, int, error) {
 	}
 	report, code, err := execute(opts, raw)
 	if err == nil && sticky != nil && sticky.err != nil {
-		return "", 2, fmt.Errorf("saída de diagnóstico: %w", sticky.err)
+		return "", 2, fmt.Errorf("diagnostic output: %w", sticky.err)
 	}
 	return report, code, err
 }
@@ -87,7 +89,7 @@ func Execute(opts Options, raw io.Writer) (string, int, error) {
 func execute(opts Options, raw io.Writer) (string, int, error) {
 	matrix, err := os.ReadFile(opts.Matrix)
 	if err != nil {
-		return "", 2, fmt.Errorf("matriz de conformidade: %w", err)
+		return "", 2, fmt.Errorf("conformance matrix: %w", err)
 	}
 	tests, viols, err := Discover(opts.Root, build.Default)
 	if err != nil {
@@ -120,25 +122,25 @@ func findModuleRoot(start string) (string, error) {
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			return "", fmt.Errorf("nenhum go.mod encontrado a partir de %s", start)
+			return "", fmt.Errorf("no go.mod found from %s", start)
 		}
 		dir = parent
 	}
 }
 
-// run executa a ferramenta. As mensagens de erro vão para stderr; se a própria escrita em stderr
-// falhar não há canal restante para reportá-la, e o código de saída diferente de 0 ainda a sinaliza.
+// run executes the tool. Error messages go to stderr; if writing to stderr itself fails there is no
+// channel left to report it, and the non-zero exit code still signals it.
 func run(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("pendingsuite", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	root := fs.String("root", "", "raiz do módulo")
-	matrix := fs.String("matrix", "", "matriz de conformidade")
-	verbose := fs.Bool("v", false, "saída bruta do go vet e do go test em stderr")
+	root := fs.String("root", "", "module root")
+	matrix := fs.String("matrix", "", "conformance matrix")
+	verbose := fs.Bool("v", false, "raw output of go vet and go test on stderr")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	if fs.NArg() != 0 {
-		fmt.Fprintf(stderr, "pendingsuite: argumentos inesperados: %v\n", fs.Args())
+		fmt.Fprintf(stderr, "pendingsuite: unexpected arguments: %v\n", fs.Args())
 		return 2
 	}
 	if *root == "" {
@@ -165,7 +167,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return code
 	}
 	if _, err := io.WriteString(stdout, report); err != nil {
-		fmt.Fprintf(stderr, "pendingsuite: escrevendo o relatório: %v\n", err)
+		fmt.Fprintf(stderr, "pendingsuite: writing the report: %v\n", err)
 		return 2
 	}
 	return code

@@ -13,7 +13,7 @@ import (
 	"strings"
 )
 
-// Outcome é o resultado de um teste em quarentena.
+// Outcome is the result of a quarantined test.
 type Outcome string
 
 const (
@@ -23,25 +23,25 @@ const (
 	OutcomeNoResult Outcome = "noresult"
 )
 
-// TestResult associa um teste em quarentena ao seu resultado.
+// TestResult associates a quarantined test with its result.
 type TestResult struct {
 	Test    PendingTest
 	Outcome Outcome
 }
 
-// BuildError registra um pacote em quarentena que não compilou, com a saída do compilador.
+// BuildError records a quarantined package that did not compile, with the compiler output.
 type BuildError struct {
 	ImportPath string
 	Output     string
 }
 
-// RunResult é o resultado da execução da suíte em quarentena.
+// RunResult is the result of running the quarantined suite.
 type RunResult struct {
 	Results     []TestResult
 	BuildErrors []BuildError
 }
 
-// testEvent é o subconjunto usado dos eventos de "go test -json" (cmd/test2json).
+// testEvent is the subset of the "go test -json" events (cmd/test2json) that is used.
 type testEvent struct {
 	Action      string
 	Package     string
@@ -51,7 +51,7 @@ type testEvent struct {
 	FailedBuild string
 }
 
-// runPattern monta a expressão de -run que casa exatamente os nomes dados (nível superior).
+// runPattern builds the -run expression that matches exactly the given (top-level) names.
 func runPattern(names []string) string {
 	sorted := append([]string(nil), names...)
 	sort.Strings(sorted)
@@ -62,10 +62,10 @@ func runPattern(names []string) string {
 	return "^(" + strings.Join(quoted, "|") + ")$"
 }
 
-// RunPending executa, pacote por pacote, somente os testes em quarentena, com
-// go test -race -count=1 -json -tags conformance_pending, e classifica cada teste.
-// A saída bruta do go vai para raw (pode ser nil). Os erros de escrita em raw não interrompem a
-// execução: quem chama passa um writer que os guarda (Execute usa stickyWriter e os devolve).
+// RunPending runs, package by package, only the quarantined tests, with
+// go test -race -count=1 -json -tags conformance_pending, and classifies each test.
+// The raw go output goes to raw (may be nil). Write errors on raw do not stop the run: the caller
+// passes a writer that keeps them (Execute uses stickyWriter and returns them).
 func RunPending(root string, tests []PendingTest, raw io.Writer) (RunResult, error) {
 	if raw == nil {
 		raw = io.Discard
@@ -135,13 +135,13 @@ func RunPending(root string, tests []PendingTest, raw io.Writer) (RunResult, err
 				break
 			}
 			if err != nil {
-				return RunResult{}, fmt.Errorf("lendo a saída de go test %s: %w", pkg, err)
+				return RunResult{}, fmt.Errorf("reading the output of go test %s: %w", pkg, err)
 			}
 		}
 		raw.Write(stderr.Bytes())
 
 		if !buildFailed && runErr != nil && len(outcome) == 0 {
-			// go test falhou sem compilar nem executar nada (ex.: erro de configuração): trata como erro de compilação.
+			// go test failed without compiling or running anything (e.g. configuration error): treat it as a compile error.
 			buildFailed = true
 			buildOut.Write(stderr.Bytes())
 		}
@@ -163,8 +163,8 @@ func RunPending(root string, tests []PendingTest, raw io.Writer) (RunResult, err
 	return res, nil
 }
 
-// RunVet executa go vet -tags conformance_pending ./... na raiz: o código em quarentena também
-// precisa compilar e passar no vet. Erros de escrita em raw seguem a regra de RunPending.
+// RunVet runs go vet -tags conformance_pending ./... at the root: the quarantined code also has to
+// compile and pass vet. Write errors on raw follow the RunPending rule.
 func RunVet(root string, raw io.Writer) (bool, string, error) {
 	if raw == nil {
 		raw = io.Discard

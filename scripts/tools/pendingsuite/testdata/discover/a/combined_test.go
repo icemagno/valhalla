@@ -4,6 +4,6 @@ package a
 
 import "testing"
 
-// Cláusula: IEEE 1516.2-2010 4.2
-// Destino: T5.3
+// Clause: IEEE 1516.2-2010 4.2
+// Target: T5.3
 func TestCombined(t *testing.T) {}

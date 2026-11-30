@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// Report reúne tudo o que o relatório da suíte em quarentena apresenta.
+// Report gathers everything that the report of the quarantined suite shows.
 type Report struct {
 	Tests      []PendingTest
 	Violations []Violation
@@ -25,9 +25,9 @@ func (r Report) count(o Outcome) int {
 	return n
 }
 
-// ExitCode segue a seção 6.6: falhas dos testes em quarentena são esperadas (0); teste passando
-// inesperadamente é reportado, sem falhar (0); violação de regra, erro de compilação, falha do vet,
-// teste pulado ou sem resultado escondem o estado real e falham (1).
+// ExitCode follows section 6.6: failures of quarantined tests are expected (0); an unexpectedly
+// passing test is reported without failing (0); a rule violation, compile error, vet failure,
+// skipped test or test without result hides the real state and fails (1).
 func (r Report) ExitCode() int {
 	if len(r.Violations) > 0 || !r.VetOK || len(r.Run.BuildErrors) > 0 ||
 		r.count(OutcomeSkip) > 0 || r.count(OutcomeNoResult) > 0 {
@@ -37,16 +37,16 @@ func (r Report) ExitCode() int {
 }
 
 var outcomeLabel = map[Outcome]string{
-	OutcomeFail:     "FALHA ESPERADA",
-	OutcomePass:     "PASSOU INESPERADAMENTE",
-	OutcomeSkip:     "PULADO",
-	OutcomeNoResult: "SEM RESULTADO",
+	OutcomeFail:     "EXPECTED FAILURE",
+	OutcomePass:     "UNEXPECTED PASS",
+	OutcomeSkip:     "SKIPPED",
+	OutcomeNoResult: "NO RESULT",
 }
 
 var outcomeOrder = map[Outcome]int{OutcomePass: 0, OutcomeNoResult: 1, OutcomeSkip: 2, OutcomeFail: 3}
 
-// FormatReport produz o relatório. A saída é determinística: tudo é ordenado aqui, e o relatório
-// não contém tempos nem caminhos absolutos.
+// FormatReport produces the report. The output is deterministic: everything is sorted here, and the
+// report contains neither timings nor absolute paths.
 func FormatReport(r Report) string {
 	results := append([]TestResult(nil), r.Run.Results...)
 	sort.SliceStable(results, func(i, j int) bool {
@@ -66,34 +66,34 @@ func FormatReport(r Report) string {
 	}
 
 	var b strings.Builder
-	fmt.Fprintf(&b, "Suíte %s (PLANO-HLA-EVOLVED.md, seção 6.6)\n", PendingTag)
-	fmt.Fprintf(&b, "Testes em quarentena: %d (%d pacote(s))\n", len(r.Tests), len(pkgs))
-	fmt.Fprintf(&b, "  falhando (esperado): %d\n", r.count(OutcomeFail))
-	fmt.Fprintf(&b, "  passando inesperadamente: %d\n", r.count(OutcomePass))
-	fmt.Fprintf(&b, "  pulados: %d\n", r.count(OutcomeSkip))
-	fmt.Fprintf(&b, "  sem resultado: %d\n", r.count(OutcomeNoResult))
-	fmt.Fprintf(&b, "Violações das regras da seção 6.6: %d\n", len(viols))
-	fmt.Fprintf(&b, "Erros de compilação: %d\n", len(builds))
+	fmt.Fprintf(&b, "Suite %s (PLANO-HLA-EVOLVED.md, section 6.6)\n", PendingTag)
+	fmt.Fprintf(&b, "Quarantined tests: %d (%d package(s))\n", len(r.Tests), len(pkgs))
+	fmt.Fprintf(&b, "  failing (expected): %d\n", r.count(OutcomeFail))
+	fmt.Fprintf(&b, "  passing unexpectedly: %d\n", r.count(OutcomePass))
+	fmt.Fprintf(&b, "  skipped: %d\n", r.count(OutcomeSkip))
+	fmt.Fprintf(&b, "  no result: %d\n", r.count(OutcomeNoResult))
+	fmt.Fprintf(&b, "Violations of the section 6.6 rules: %d\n", len(viols))
+	fmt.Fprintf(&b, "Compile errors: %d\n", len(builds))
 	if r.VetOK {
 		fmt.Fprintf(&b, "go vet -tags %s: ok\n", PendingTag)
 	} else {
-		fmt.Fprintf(&b, "go vet -tags %s: FALHOU\n", PendingTag)
+		fmt.Fprintf(&b, "go vet -tags %s: FAILED\n", PendingTag)
 	}
 
 	if len(results) > 0 {
-		b.WriteString("\nTestes:\n")
+		b.WriteString("\nTests:\n")
 		for _, tr := range results {
 			pt := tr.Test
-			fmt.Fprintf(&b, "[%s] %s %s (%s:%d) Cláusula: %s; Destino: %s\n",
+			fmt.Fprintf(&b, "[%s] %s %s (%s:%d) Clause: %s; Target: %s\n",
 				outcomeLabel[tr.Outcome], pt.ImportPath, pt.Name, pt.File, pt.Line,
 				orNone(strings.Join(pt.Clauses, ", ")), orNone(pt.Target))
 		}
 	}
 	if n := r.count(OutcomePass); n > 0 {
-		fmt.Fprintf(&b, "\nATENÇÃO: %d teste(s) em quarentena passaram inesperadamente. A sprint não pode ser aprovada até cada um ser explicado e resolvido pela regra de parada (6.5, 6.6.4).\n", n)
+		fmt.Fprintf(&b, "\nWARNING: %d quarantined test(s) passed unexpectedly. The sprint cannot be approved until each one is explained and resolved by the stop rule (6.5, 6.6.4).\n", n)
 	}
 	if len(viols) > 0 {
-		b.WriteString("\nViolações:\n")
+		b.WriteString("\nViolations:\n")
 		for _, v := range viols {
 			who := ""
 			if v.Test != "" {
@@ -103,25 +103,25 @@ func FormatReport(r Report) string {
 		}
 	}
 	if len(builds) > 0 {
-		b.WriteString("\nErros de compilação:\n")
+		b.WriteString("\nCompile errors:\n")
 		for _, be := range builds {
 			fmt.Fprintf(&b, "--- %s\n%s", be.ImportPath, ensureNewline(be.Output))
 		}
 	}
 	if !r.VetOK && r.VetOutput != "" {
-		fmt.Fprintf(&b, "\nSaída do go vet:\n%s", ensureNewline(r.VetOutput))
+		fmt.Fprintf(&b, "\ngo vet output:\n%s", ensureNewline(r.VetOutput))
 	}
 	if r.ExitCode() == 0 {
-		b.WriteString("\nResultado: OK\n")
+		b.WriteString("\nResult: OK\n")
 	} else {
-		b.WriteString("\nResultado: FALHA (violação de regra, compilação, vet, teste pulado ou sem resultado)\n")
+		b.WriteString("\nResult: FAILED (rule violation, compile error, vet, skipped test or test without result)\n")
 	}
 	return b.String()
 }
 
 func orNone(s string) string {
 	if s == "" {
-		return "(ausente)"
+		return "(missing)"
 	}
 	return s
 }

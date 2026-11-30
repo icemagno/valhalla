@@ -696,3 +696,25 @@ Abaixo, só os marcos antigos que ainda descrevem o código atual do CRC. Cada u
   - **Suítes:** `scripts\test-all.bat` e `bash scripts/test-all.sh` com código 0 (0 avisos do vet, 0 data races), os dois começando por `gofmtcheck: all Go files formatted`. `scripts\test-conformance-pending.bat` com 16 testes falhando como esperado, 0 violações e código 0.
   - **Cobertura (três medições):** `scripts/tools/gofmtcheck` com 49/56 (87,5%) nas três, sem variação; ficam fora só ramos de erro de operação e a `main`. Nenhum código de produção de `pkg/` mudou nesta tarefa (item 10 da 6.3).
 - **Regra do inglês:** o código novo desta tarefa (ferramenta, testes do `scriptguard` e do `distguard`, saídas e cabeçalhos dos passos) está em inglês. As mensagens antigas de `TestToolsAreNotBuiltIntoRepo` ("chama scripts/tools sem go run") ficam para a T0.4.0.10.2.
+
+## TM-034 · 29/11/2026 · T0.4.0.10.1 · Quarentena em inglês (`Clause:` e `Target:`)
+
+- **Medição antes de começar:** cerca de 254 linhas com português no escopo: 178 na ferramenta, 34 nas fixtures, 35 nos testes em quarentena e 7 nos scripts. Abaixo de 500, sem divisão. As linhas `Cláusula:` dos testes da suíte padrão não são palavras-chave da ferramenta e ficam para a T0.4.0.10.4.
+- **O que foi feito:**
+  - **Palavras-chave:** `scripts/tools/pendingsuite` passou a exigir `Clause: IEEE 1516.1-2010 n.m` (ou 1516.2-2010) e `Target: Sprint N` (ou `Na`, `TN.M`, `TNa.M`) no comentário que precede cada teste em quarentena (`clauseRe` e `targetRe` em `discover.go`).
+  - **Palavras antigas rejeitadas:** `PendingTest.OldKeywords` guarda as linhas do comentário que ainda usam as palavras antigas, e `CheckRules` (`rules.go`) gera uma violação própria ("uses the pre-English quarantine keywords…"), além das violações de cláusula e destino ausentes.
+  - **Tradução:** comentários, mensagens de erro, mensagens das violações e o relatório (por exemplo `Quarantined tests`, `[EXPECTED FAILURE]`, `[UNEXPECTED PASS]`, `Result: OK`) estão em inglês em `discover.go`, `rules.go`, `report.go`, `runner.go` e `main.go`. Os testes da ferramenta (`pendingsuite_test.go`) também, com as asserções sobre textos mudadas junto com as mensagens e com a mesma força.
+  - **Fixtures:** as de `testdata/` passaram a usar as palavras novas, com comentários e mensagens em inglês e o mesmo número de linhas, porque os testes verificam linhas (por exemplo `TestTagged` na linha 12). A fixture `violations/v/rules_test.go` ganhou `TestOldKeywords`, com as palavras antigas, citada na matriz da fixture.
+  - **Testes em quarentena de `pkg/crc`:** os 16 testes dos 5 arquivos `*_pending_test.go` passaram a usar `Clause:` e `Target:`, e as notas de transição sobre as palavras-chave saíram. O restante do texto desses arquivos fica para a T0.4.0.10.4.
+  - **Scripts:** o cabeçalho de `scripts/test-conformance-pending.sh` foi traduzido; o `.bat` já estava em inglês.
+- **Português que resta, de propósito:** as palavras antigas aparecem só como casos que devem ser rejeitados: em `TestDiscover_ClauseKeyword` e `TestDiscover_TargetAcceptsSprintSuffix`, na fixture `TestOldKeywords` e em `oldKeywordRe`, onde estão escritas com escape (`Cl[\x{e1}a]usula|Destino`). A verificação de português da T0.4.0.10.6 precisa permitir esses pontos.
+- **Cláusulas usadas:** nenhuma (ferramenta de desenvolvimento); seção 6.6 do plano.
+- **Decisões pela regra 2:** nenhuma.
+- **Interpretações:** nenhuma.
+- **Evidência:**
+  - **Red:** com os testes e as fixtures novos e a ferramenta antiga, 13 falhas, todas pelo motivo esperado (palavras-chave, mensagens e relatório em português).
+  - **Green:** `go test ./scripts/tools/pendingsuite/` com código 0 e nenhuma falha na saída completa.
+  - **Mutação:** devolver as palavras antigas a `pkg/crc/native_time_pending_test.go` fez a suíte de quarentena terminar com código 1 e 3 violações, entre elas a das palavras antigas; o arquivo foi restaurado.
+  - **Suítes:** `scripts\test-all.bat` com código 0 (nenhuma linha FAIL, nenhum data race na saída completa); `scripts\test-conformance-pending.bat` e `bash scripts/test-conformance-pending.sh` com código 0, 16 testes falhando como esperado e 0 violações, já com o relatório em inglês.
+  - **Cobertura (três medições antes e depois):** `scripts/tools/pendingsuite` de 396/464 (85,34%) para 401/467 (85,87%), sem variação entre as medições. A medição de antes foi feita num clone com a ferramenta sem mudança desde o commit `37fab94`.
+- **Plano (textos aprovados pelo desenvolvedor):** a seção 6.6, item 2, passou a nomear as palavras-chave `Clause:` e `Target:` e a rejeição das anteriores. A seção 6.3 ganhou o item 11 (veredito pelo código de saída e pela saída completa, nunca por saída filtrada). O item 9 da seção 6.3 passou a terminar com "O commit segue a regra de commits da seção 3.", no lugar de "O desenvolvedor faz o commit.".

@@ -5,23 +5,27 @@ import (
 	"sort"
 )
 
-// CheckRules aplica a regra 6.6.2 a cada teste em quarentena: cláusula da IEEE 1516.1-2010 ou
-// 1516.2-2010, destino (sprint ou tarefa) e citação do nome do teste, como palavra inteira, na matriz.
+// CheckRules applies rule 6.6.2 to each quarantined test: clause of IEEE 1516.1-2010 or 1516.2-2010,
+// target (sprint or task) and citation of the test name, as a whole word, in the matrix. The
+// pre-English keywords of the quarantine are rejected with their own violation.
 func CheckRules(tests []PendingTest, matrix string) []Violation {
 	var viols []Violation
 	for _, pt := range tests {
 		add := func(msg string) {
 			viols = append(viols, Violation{File: pt.File, Line: pt.Line, Test: pt.Name, Msg: msg})
 		}
+		if len(pt.OldKeywords) > 0 {
+			add("uses the pre-English quarantine keywords; write 'Clause: IEEE 1516.1-2010 n.m' and 'Target: Sprint N' instead (6.6.2)")
+		}
 		if len(pt.Clauses) == 0 {
-			add("sem linha 'Cláusula: IEEE 1516.1-2010 n.m' (ou 1516.2-2010) no comentário do teste (6.6.2)")
+			add("no 'Clause: IEEE 1516.1-2010 n.m' (or 1516.2-2010) line in the test comment (6.6.2)")
 		}
 		if pt.Target == "" {
-			add("sem linha 'Destino: Sprint N' (ou Na) ou 'Destino: TN.M' (ou TNa.M) no comentário do teste (6.6.2)")
+			add("no 'Target: Sprint N' (or Na) or 'Target: TN.M' (or TNa.M) line in the test comment (6.6.2)")
 		}
 		word := regexp.MustCompile(`(^|[^\pL\pN_])` + regexp.QuoteMeta(pt.Name) + `($|[^\pL\pN_])`)
 		if !word.MatchString(matrix) {
-			add("não citado na CONFORMANCE-MATRIX.md (6.6.2)")
+			add("not cited in CONFORMANCE-MATRIX.md (6.6.2)")
 		}
 	}
 	sortViolations(viols)

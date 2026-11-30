@@ -4,25 +4,25 @@ package a
 
 import "testing"
 
-// TestTagged verifica a divergência X.
+// TestTagged checks divergence X.
 //
-// Cláusula: IEEE 1516.1-2010 7.17
-// Cláusula: IEEE 1516.1-2010 7.18
-// Destino: Sprint 7
+// Clause: IEEE 1516.1-2010 7.17
+// Clause: IEEE 1516.1-2010 7.18
+// Target: Sprint 7
 func TestTagged(t *testing.T) {}
 
 type helper struct{}
 
-// Método com nome de teste não é teste.
+// A method with a test name is not a test.
 func (helper) TestMethod(t *testing.T) {}
 
-// Nome com minúscula após "Test" não é teste.
+// A name with a lower case letter after "Test" is not a test.
 func Testlower(t *testing.T) {}
 
-// Assinatura errada não é teste.
+// A wrong signature is not a test.
 func TestWrongSignature(x int) {}
 
-// Dois parâmetros não é teste.
+// Two parameters are not a test.
 func TestTwoParams(t *testing.T, x int) {}
 
 func BenchmarkNotATest(b *testing.B) {}

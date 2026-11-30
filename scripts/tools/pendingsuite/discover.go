@@ -21,26 +21,27 @@ import (
 	"unicode/utf8"
 )
 
-// PendingTag é a build tag da quarentena (PLANO-HLA-EVOLVED.md, seção 6.6).
+// PendingTag is the build tag of the quarantine (PLANO-HLA-EVOLVED.md, section 6.6).
 const PendingTag = "conformance_pending"
 
-// utf8BOM é a marca de ordem de bytes que pode iniciar um arquivo-fonte.
+// utf8BOM is the byte order mark that may start a source file.
 const utf8BOM = string(rune(0xFEFF))
 
-// maxConstraintTags limita a enumeração de atribuições usada para comparar expressões de build.
+// maxConstraintTags limits the enumeration of assignments used to compare build expressions.
 const maxConstraintTags = 12
 
-// PendingTest é uma função de teste declarada em um arquivo que só compila com a tag conformance_pending.
+// PendingTest is a test function declared in a file that compiles only with the conformance_pending tag.
 type PendingTest struct {
-	ImportPath string   // caminho de importação do pacote
-	File       string   // caminho relativo à raiz, com barras
-	Line       int      // linha da declaração da função
-	Name       string   // nome da função de teste
-	Clauses    []string // linhas "Cláusula: IEEE 1516.x-2010 n.m" do comentário
-	Target     string   // linha "Destino: Sprint N" (ou Na) ou "Destino: TN.M" (ou TNa.M) do comentário
+	ImportPath  string   // import path of the package
+	File        string   // path relative to the root, with forward slashes
+	Line        int      // line of the function declaration
+	Name        string   // name of the test function
+	Clauses     []string // "Clause: IEEE 1516.x-2010 n.m" lines of the comment
+	Target      string   // "Target: Sprint N" (or Na) or "Target: TN.M" (or TNa.M) line of the comment
+	OldKeywords []string // lines of the comment that still use the pre-English keywords (rejected)
 }
 
-// Violation é o descumprimento de uma regra da seção 6.6. Test vazio indica violação do arquivo.
+// Violation is a breach of a section 6.6 rule. An empty Test means a violation of the file.
 type Violation struct {
 	File string
 	Line int
@@ -49,14 +50,17 @@ type Violation struct {
 }
 
 var (
-	clauseRe = regexp.MustCompile(`(?m)^Cl[áa]usula:\s*(IEEE 1516\.[12]-2010 \d+(?:\.\d+)*)\b`)
-	targetRe = regexp.MustCompile(`(?m)^Destino:\s*(Sprint \d+[a-z]?|T\d+[a-z]?\.\d+(?:\.\d+)?)\b`)
+	clauseRe = regexp.MustCompile(`(?m)^Clause:\s*(IEEE 1516\.[12]-2010 \d+(?:\.\d+)*)\b`)
+	targetRe = regexp.MustCompile(`(?m)^Target:\s*(Sprint \d+[a-z]?|T\d+[a-z]?\.\d+(?:\.\d+)?)\b`)
+	// oldKeywordRe matches the pre-English keywords of the quarantine (Portuguese words for clause
+	// and target), rejected since T0.4.0.10.1. Written with escapes so that the source stays English.
+	oldKeywordRe = regexp.MustCompile(`(?m)^(?:Cl[\x{e1}a]usula|Destino):`)
 )
 
-// Discover percorre o módulo em root com as mesmas exclusões do padrão ./... (testdata, vendor,
-// diretórios iniciados por "." ou "_", módulos aninhados) e devolve os testes em quarentena,
-// ordenados por pacote, arquivo e linha, e as violações das regras de build tag.
-// Um arquivo em quarentena que não pode ser analisado é erro, nunca resultado parcial.
+// Discover walks the module at root with the same exclusions as the ./... pattern (testdata, vendor,
+// directories starting with "." or "_", nested modules) and returns the quarantined tests, sorted by
+// package, file and line, and the violations of the build tag rules.
+// A quarantined file that cannot be parsed is an error, never a partial result.
 func Discover(root string, bctx build.Context) ([]PendingTest, []Violation, error) {
 	modPath, err := readModulePath(filepath.Join(root, "go.mod"))
 	if err != nil {
@@ -130,7 +134,7 @@ func importPathFor(modPath, relDir string) string {
 func readModulePath(goMod string) (string, error) {
 	data, err := os.ReadFile(goMod)
 	if err != nil {
-		return "", fmt.Errorf("go.mod da raiz: %w", err)
+		return "", fmt.Errorf("root go.mod: %w", err)
 	}
 	sc := bufio.NewScanner(bytes.NewReader(data))
 	for sc.Scan() {
@@ -142,7 +146,7 @@ func readModulePath(goMod string) (string, error) {
 	if err := sc.Err(); err != nil {
 		return "", fmt.Errorf("%s: %w", goMod, err)
 	}
-	return "", fmt.Errorf("%s: diretiva module ausente", goMod)
+	return "", fmt.Errorf("%s: missing module directive", goMod)
 }
 
 type constraintLine struct {
@@ -151,8 +155,8 @@ type constraintLine struct {
 	expr constraint.Expr
 }
 
-// headerConstraints devolve as linhas //go:build e // +build do cabeçalho (antes da cláusula package),
-// como o go/build as considera: só comentários de linha e linhas em branco podem precedê-las.
+// headerConstraints returns the //go:build and // +build lines of the header (before the package
+// clause), as go/build considers them: only line comments and blank lines may precede them.
 func headerConstraints(data []byte, rel string) (goBuild, plusBuild []constraintLine, err error) {
 	sc := bufio.NewScanner(bytes.NewReader(data))
 	sc.Buffer(make([]byte, 64*1024), 1<<20)
@@ -175,7 +179,7 @@ func headerConstraints(data []byte, rel string) (goBuild, plusBuild []constraint
 		}
 		expr, perr := constraint.Parse(line)
 		if perr != nil {
-			return nil, nil, fmt.Errorf("%s:%d: restrição de build inválida: %w", rel, n, perr)
+			return nil, nil, fmt.Errorf("%s:%d: invalid build constraint: %w", rel, n, perr)
 		}
 		cl := constraintLine{line: n, text: line, expr: expr}
 		if isGo {
@@ -218,7 +222,7 @@ func sortedTags(exprs ...constraint.Expr) []string {
 	return out
 }
 
-// forEachAssignment chama fn para cada atribuição booleana das tags; para cedo se fn devolver true.
+// forEachAssignment calls fn for each boolean assignment of the tags; it stops early if fn returns true.
 func forEachAssignment(tags []string, fn func(map[string]bool) bool) bool {
 	for mask := 0; mask < 1<<len(tags); mask++ {
 		a := make(map[string]bool, len(tags))
@@ -244,8 +248,8 @@ func andAll(lines []constraintLine) constraint.Expr {
 	return e
 }
 
-// requiresPendingSomewhere informa se existe uma combinação das outras tags em que o arquivo
-// compila com conformance_pending e não compila sem ela.
+// requiresPendingSomewhere reports whether some combination of the other tags makes the file compile
+// with conformance_pending and not without it.
 func requiresPendingSomewhere(e constraint.Expr) (bool, error) {
 	var others []string
 	for _, t := range sortedTags(e) {
@@ -254,7 +258,7 @@ func requiresPendingSomewhere(e constraint.Expr) (bool, error) {
 		}
 	}
 	if len(others) > maxConstraintTags {
-		return false, fmt.Errorf("restrição com %d tags excede o limite de %d", len(others), maxConstraintTags)
+		return false, fmt.Errorf("constraint with %d tags exceeds the limit of %d", len(others), maxConstraintTags)
 	}
 	return forEachAssignment(others, func(a map[string]bool) bool {
 		a[PendingTag] = true
@@ -302,19 +306,19 @@ func inspectFile(abs, rel, importPath string, bctx build.Context) ([]PendingTest
 		return []Violation{{File: rel, Line: line, Msg: msg}}
 	}
 	if len(goBuild) == 0 {
-		return nil, fileViol(plusBuild[0].line, "// +build sem //go:build: use //go:build "+PendingTag), nil
+		return nil, fileViol(plusBuild[0].line, "// +build without //go:build: use //go:build "+PendingTag), nil
 	}
 	if len(goBuild) > 1 {
-		return nil, fileViol(goBuild[1].line, "mais de uma linha //go:build"), nil
+		return nil, fileViol(goBuild[1].line, "more than one //go:build line"), nil
 	}
 	if len(plusBuild) > 0 {
 		gb, pb := goBuild[0].expr, andAll(plusBuild)
 		tags := sortedTags(gb, pb)
 		if len(tags) > maxConstraintTags {
-			return nil, fileViol(goBuild[0].line, fmt.Sprintf("restrição com %d tags excede o limite de %d", len(tags), maxConstraintTags)), nil
+			return nil, fileViol(goBuild[0].line, fmt.Sprintf("constraint with %d tags exceeds the limit of %d", len(tags), maxConstraintTags)), nil
 		}
 		if forEachAssignment(tags, func(a map[string]bool) bool { return eval(gb, a) != eval(pb, a) }) {
-			return nil, fileViol(plusBuild[0].line, "//go:build e // +build divergem"), nil
+			return nil, fileViol(plusBuild[0].line, "//go:build and // +build diverge"), nil
 		}
 	}
 
@@ -330,24 +334,24 @@ func inspectFile(abs, rel, importPath string, bctx build.Context) ([]PendingTest
 	}
 	switch {
 	case mWith && mWithout:
-		return nil, fileViol(goBuild[0].line, "a restrição não isola o arquivo da suíte padrão: ele também compila sem "+PendingTag), nil
+		return nil, fileViol(goBuild[0].line, "the constraint does not isolate the file from the default suite: it also compiles without "+PendingTag), nil
 	case !mWith && !mWithout:
 		positive, err := requiresPendingSomewhere(goBuild[0].expr)
 		if err != nil {
 			return nil, fileViol(goBuild[0].line, err.Error()), nil
 		}
 		if positive {
-			return nil, fileViol(goBuild[0].line, "arquivo em quarentena nunca é compilado nesta plataforma: a quarentena não pode depender de plataforma ou de outras tags"), nil
+			return nil, fileViol(goBuild[0].line, "quarantined file is never compiled on this platform: the quarantine cannot depend on the platform or on other tags"), nil
 		}
 		return nil, nil, nil
 	case !mWith && mWithout:
-		return nil, nil, nil // arquivo com !conformance_pending: pertence à suíte padrão
+		return nil, nil, nil // file with !conformance_pending: it belongs to the default suite
 	}
 
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, abs, data, parser.ParseComments)
 	if err != nil {
-		return nil, nil, fmt.Errorf("%s: arquivo em quarentena malformado: %w", rel, err)
+		return nil, nil, fmt.Errorf("%s: malformed quarantined file: %w", rel, err)
 	}
 	testingName := ""
 	for _, imp := range f.Imports {
@@ -382,14 +386,15 @@ func inspectFile(abs, rel, importPath string, bctx build.Context) ([]PendingTest
 			if m := targetRe.FindStringSubmatch(doc); m != nil {
 				pt.Target = m[1]
 			}
+			pt.OldKeywords = oldKeywordRe.FindAllString(doc, -1)
 		}
 		tests = append(tests, pt)
 	}
 	return tests, nil, nil
 }
 
-// isTestFunc aplica a regra do go test: func TestXxx(t *testing.T), sem receptor e sem tipos
-// genéricos, com Xxx não iniciado por minúscula.
+// isTestFunc applies the go test rule: func TestXxx(t *testing.T), without receiver or type
+// parameters, with Xxx not starting with a lower case letter.
 func isTestFunc(fd *ast.FuncDecl, testingName string) bool {
 	if fd.Recv != nil || fd.Type.TypeParams != nil || !strings.HasPrefix(fd.Name.Name, "Test") {
 		return false
