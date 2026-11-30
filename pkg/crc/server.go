@@ -52,7 +52,7 @@ type Server struct {
 }
 
 // NewServer instantiates the Valhalla CRC executive
-func NewServer(addr string) *Server {
+func NewServer(addr string, opts ...ServerOption) *Server {
 	if addr == "" {
 		addr = ":52295"
 	}
@@ -88,7 +88,7 @@ func NewServer(addr string) *Server {
 		}
 	}
 
-	return &Server{
+	s := &Server{
 		addr:              addr,
 		webAddr:           webAddr,
 		webAddrExplicit:   false,
@@ -97,9 +97,13 @@ func NewServer(addr string) *Server {
 		conns:             make(map[net.Conn]struct{}),
 		antiStallTimeout:  2 * time.Second,
 		antiStallInterval: 200 * time.Millisecond,
-		antiStallEnabled:  true,
+		antiStallEnabled:  false, // off by default; only WithAntiStall enables it (IEEE 1516.1-2010 8.1.5, TM-040)
 		stopChan:          make(chan struct{}),
 	}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 // SetWebAddr configures a custom HTTP/WebSocket port for the HLA-4 Web Profile

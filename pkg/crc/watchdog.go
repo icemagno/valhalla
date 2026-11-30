@@ -2,6 +2,20 @@ package crc
 
 import "time"
 
+// ServerOption configures a Server when NewServer creates it.
+type ServerOption func(*Server)
+
+// WithAntiStall enables the anti-stall watchdog, which is off by default (T0.4.0.10.5a.2.2, TM-040, TM-041).
+// The watchdog excludes a time-regulating federate that has been silent in the Granted state for longer
+// than its timeout from the time advance of the others, without a resign. That lets a time-constrained
+// federate be granted past its GALT (IEEE 1516.1-2010 8.1.5), and a later TSO message of the silent
+// regulator may arrive in its past. Since every federate whose connection ends is resigned on its behalf
+// (4.1.5, TM-040), the watchdog is not needed against ghost federates; it stays only as an explicit
+// operator option outside the standard.
+func WithAntiStall() ServerOption {
+	return func(s *Server) { s.antiStallEnabled = true }
+}
+
 // SetAntiStall configures the stall timeout and monitor interval for the Anti-Stall resilience engine.
 func (s *Server) SetAntiStall(timeout, interval time.Duration) {
 	s.mu.Lock()
@@ -12,13 +26,6 @@ func (s *Server) SetAntiStall(timeout, interval time.Duration) {
 	if interval > 0 {
 		s.antiStallInterval = interval
 	}
-}
-
-// EnableAntiStall enables or disables the background anti-stall watchdog.
-func (s *Server) EnableAntiStall(enabled bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.antiStallEnabled = enabled
 }
 
 func (s *Server) antiStallMonitorLoop() {

@@ -5,11 +5,11 @@ package crc
 // Any end of the read loop of a joined federate (EOF, net.ErrClosed, connection reset or abort, protocol
 // error) follows the same lost-federate path. The resign action is the one the CRC applies today, a
 // schedule decision and not a conformance claim: the divergences (Automatic Resign Directive, deletion of
-// the objects of the last federate, HLAreportFederateLost, synchronization after a resign, anti-stall
-// watchdog) are in federate_lost_pending_test.go.
+// the objects of the last federate, HLAreportFederateLost, synchronization after a resign) are in
+// federate_lost_pending_test.go; the anti-stall watchdog is in anti_stall_test.go.
 //
-// Every test that starts a server turns the anti-stall watchdog off explicitly: with it on, a silent
-// regulator is excluded from the time advance after 2 s, so a released advance would not prove the resign.
+// The servers of these tests use the default configuration, with the anti-stall watchdog off (TM-041): a
+// time advance released here can only come from the resign of the lost federate.
 
 import (
 	"bytes"
@@ -47,7 +47,7 @@ func abortConn(t *testing.T, c net.Conn) {
 }
 
 // newLostTestServer starts a CRC with the multiplexed port (VAL4) and a dedicated Portico port, with the
-// default configuration (anti-stall watchdog on); each test decides about the watchdog explicitly.
+// default configuration (anti-stall watchdog off).
 func newLostTestServer(t *testing.T) *Server {
 	t.Helper()
 	srv := NewServer("127.0.0.1:0")
@@ -250,8 +250,6 @@ func TestFederateLost_VAL4(t *testing.T) {
 	for _, lc := range lossCases {
 		t.Run(lc.name, func(t *testing.T) {
 			srv := newLostTestServer(t)
-			// Watchdog off: only the resign of the lost federate may release the advance of A.
-			srv.EnableAntiStall(false)
 			a := dialVAL4Test(t, srv)
 			a.createAndJoin(lostFederation, "A")
 			b := dialVAL4Test(t, srv)
@@ -269,8 +267,6 @@ func TestFederateLost_Portico(t *testing.T) {
 	for _, lc := range lossCases {
 		t.Run(lc.name, func(t *testing.T) {
 			srv := newLostTestServer(t)
-			// Watchdog off: only the resign of the lost federate may release the advance of A.
-			srv.EnableAntiStall(false)
 			a := dialVAL4Test(t, srv)
 			a.createAndJoin(lostFederation, "A")
 			b := dialPorticoTest(t, srv)
@@ -294,8 +290,6 @@ func TestFederateLost_AcceptedTSODelivered(t *testing.T) {
 	for _, lc := range lossCases {
 		t.Run(lc.name, func(t *testing.T) {
 			e := newClause6Env(t)
-			// Watchdog off: only the resign of the lost federate may release the advance of A.
-			e.srv.EnableAntiStall(false)
 			e.a.expectType("5.8", NativeMsgSubscribeInteractionClass,
 				mustMarshal(t, common.SubscribeInteractionClassPayload{ClassHandle: e.inter, Active: true}), NativeMsgSuccessOK)
 			e.b.expectType("5.4", NativeMsgPublishInteractionClass, mustMarshal(t, common.InteractionClassPayload{ClassHandle: e.inter}), NativeMsgSuccessOK)
@@ -327,8 +321,6 @@ func TestFederateLost_ExplicitResignThenClose_NoSecondResign(t *testing.T) {
 	nativeLog := captureModuleLog(t, logCRCNative)
 	porticoLog := captureModuleLog(t, logCRCPortico)
 	srv := newLostTestServer(t)
-	// Watchdog off: no federate of this test regulates, but the decision is explicit in every test.
-	srv.EnableAntiStall(false)
 	a := dialVAL4Test(t, srv)
 	a.createAndJoin(lostFederation, "A")
 
@@ -357,8 +349,6 @@ func TestFederateLost_ExplicitResignThenClose_NoSecondResign(t *testing.T) {
 func TestFederateLost_ResignAndResetTogether_ExactlyOneResign(t *testing.T) {
 	nativeLog := captureModuleLog(t, logCRCNative)
 	srv := newLostTestServer(t)
-	// Watchdog off: no federate of this test regulates, but the decision is explicit in every test.
-	srv.EnableAntiStall(false)
 	a := dialVAL4Test(t, srv)
 	a.createAndJoin(lostFederation, "A")
 	b := dialVAL4Test(t, srv)
@@ -390,8 +380,6 @@ func TestFederateLost_ResignAndResetTogether_ExactlyOneResign(t *testing.T) {
 // advances of the others.
 func TestFederateLost_StopWithManyFederates_NoHang(t *testing.T) {
 	srv := newLostTestServer(t)
-	// Watchdog off: the grants released during Stop must come from the resigns, as in the other tests.
-	srv.EnableAntiStall(false)
 	a := dialVAL4Test(t, srv)
 	a.createAndJoin(lostFederation, "A")
 	reg := dialVAL4Test(t, srv)

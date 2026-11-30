@@ -928,3 +928,38 @@ Abaixo, só os marcos antigos que ainda descrevem o código atual do CRC. Cada u
     - **Comparação dos blocos:** nenhum bloco coberto em todas as medições de antes ficou descoberto em todas as de depois. Nos quatro arquivos alterados, os blocos foram comparados pelo texto, e só mudaram os reescritos (o resign no ramo do EOF, que passou para `endOfConnection`).
     - **Oscilação:** o único bloco que oscila é o `domain_service.go:74-76`, que já existia e é o item 1 da T0.4.0.10.5a.2.
 - **Matriz (aprovada pelo desenvolvedor):** linhas 4.3, 4.4, 4.10, 4.11 a 4.15, 5.6 (defeito do `DispatchCatchUpDiscovery`), 8.13, 10.2 e 10.3, a nota da 4.1.5, a linha do MOM e o resumo. As divergências que ficaram só na observação (4.11, conjunto opcional de federados; 4.14, indicador de sucesso; 4.15, conjunto dos que falharam) não têm teste em quarentena, por decisão do desenvolvedor; os testes ficam para a Sprint 3.
+
+## TM-041 · 30/11/2026 · T0.4.0.10.5a.2.2 · Watchdog anti-stall desligado por padrão
+
+- **Origem e justificativa (decisão do desenvolvedor):** com a T0.4.0.10.5a.2.1 (TM-040), todo federado cuja conexão cai recebe o resign em nome dele. O watchdog anti-stall deixa de ser necessário contra federados fantasmas e passa a ser só um risco à causalidade: um regulador parado é situação normal, e se os outros avançam sem ele, a próxima TSO dele chega no passado deles (IEEE 1516.1-2010 8.1.5).
+- **O que foi feito:**
+  - **Padrão desligado:** `NewServer` cria o servidor com `antiStallEnabled: false`, com comentário citando a 8.1.5 e a TM-040 (`pkg/crc/server.go`).
+  - **Única forma de ligar:** a opção nova `WithAntiStall()`, passada ao `NewServer(addr, opts ...ServerOption)` (`pkg/crc/watchdog.go`).
+  - **Método removido:** `Server.EnableAntiStall`, por decisão do desenvolvedor, porque permitia ligar o watchdog em tempo de execução. Uma busca no repositório inteiro (`git grep --untracked`, e `grep -rn` em `cmd/`, `pkg/`, `scripts/`, `docs/`, `test/` e nos arquivos da raiz, incluindo o painel `pkg/crc/web_dashboard.html`) não achou nenhum uso fora da própria declaração. O `docs/audit3.md`, histórico, só cita o watchdog em geral.
+  - **Lógica intacta:** `SetAntiStall`, o laço de monitoramento e `EvictStalledFederates` não mudaram.
+  - **Testes da 5a.2.1:** os 9 desligamentos explícitos saíram de `federate_lost_test.go` e `federate_lost_pending_test.go`, junto com os comentários; os servidores desses testes usam o padrão.
+- **Testes:**
+  - **`TestSilentRegulator_HoldsTimeAdvance`:** era `TestVAL4Pending_SilentRegulator_HoldsTimeAdvance` (TM-040). Saiu da quarentena para `pkg/crc/anti_stall_test.go` e foi renomeado, porque o prefixo "Pending" ficaria enganoso fora da quarentena. Com o padrão, um regulador parado por 3 s continua segurando o avanço dos outros (8.1.5, 4.1.5).
+  - **`TestAntiStall_EnabledByOption_ReleasesSilentRegulator`:** é teste de caracterização de uma opção do operador, fora da norma, e não conta como prova. Com `WithAntiStall()`, o watchdog ainda concede o avanço retido por um regulador parado, sem resign.
+  - **Red:** o teste do regulador parado falhou com o padrão antigo (concessão em 2,2 s, código 1); o teste da opção não compilava antes de `WithAntiStall` existir.
+- **Matriz:**
+  - **8.13:** motor de 🟡 para ✅, com a observação do watchdog desligado por padrão e da opção fora da norma. O ✅ continua suspeito até a T0.4.6, como todos (seção 6.7).
+  - **5.6 (`subscribeObjectClassAttributes`):** handler de ✅ para 🟡, pela 6.7, por causa do defeito do `DispatchCatchUpDiscovery` (TM-040).
+  - **Resumo:** handler com ✅ 41 e 🟡 10; motor com ✅ 28 e 🟡 42.
+- **Cláusulas usadas:** IEEE 1516.1-2010 4.1.5 e 8.1.5.
+- **Decisões pela regra 2:** nenhuma.
+- **Tamanho:**
+  - **Produção:** 21 linhas inseridas e 10 removidas (`server.go` e `watchdog.go`).
+  - **Testes:** 75 linhas novas em `anti_stall_test.go`; 66 linhas removidas dos testes da 5a.2.1 (o teste que saiu da quarentena e os desligamentos explícitos).
+- **Evidência (veredito pelo código de saída e pela saída completa):**
+  - **Suítes:** `scripts\test-all.bat` e `bash scripts/test-all.sh` saíram com código 0, sem nenhuma linha FAIL e sem data race. `scripts\test-conformance-pending.bat` saiu com código 0: 22 testes, todos falhando como esperado, 0 violações, "Result: OK".
+  - **Cobertura de `pkg/crc` (8 medições de cada lado; antes num `git worktree` do HEAD `a4c0b9b`):**
+    - **Antes:** moda 1790/3516 (5 em 1790, 3 em 1789).
+    - **Depois:** moda 1816/3518 (7 em 1816, 1 em 1812).
+    - **Item 2 do critério:** nenhum bloco coberto em todas as medições de antes ficou descoberto em todas as de depois. Em `server.go` e `watchdog.go`, comparados pelo texto do bloco, só mudaram o literal do `NewServer` e o corpo do `EnableAntiStall` removido.
+    - **Medição anterior, com o método ainda presente:** o corpo de `EnableAntiStall` estava coberto nas 8 de antes e descoberto nas 8 de depois. Por isso a tarefa parou (6.5), e o desenvolvedor decidiu remover o método.
+- **Lista de trechos que oscilam (atualiza a da TM-039):**
+  - **Novo na lista:** `native_dispatchers.go:176-178`, `native_handler.go:92-95` e `native_handler.go:154-156`, cobertos em 7 das 8 medições de depois (a 1812). É o caminho em que o envio da resposta do resign explícito falha.
+    - **Causa:** `TestFederateLost_ResignAndResetTogether_ExactlyOneResign` (TM-040, já commitado) aceita, de propósito, dois desfechos: o servidor lê o resign e o envio da resposta falha (blocos cobertos), ou o RST descarta o pedido antes da leitura e o federado é tratado como perdido (blocos descobertos). Não vem desta tarefa: o teste já estava no lado de antes, onde não oscilou nas 8 medições.
+    - **Plano:** teste determinístico do resign explícito cuja resposta falha, com a sessão sobre uma conexão já fechada (como na TM-039). Ele confere o resign feito uma vez, o contexto limpo e nenhum segundo resign no fim da conexão. Entra na T0.4.0.10.5a.2, que trata dos trechos que oscilam.
+  - **`domain_service.go:74-76`:** continua na lista (item 1 da 5a.2). Oscilou nas medições de antes (5 de 8) e foi coberto nas 8 de depois; a causa já registrada não mudou.

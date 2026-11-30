@@ -28,8 +28,8 @@ Serviços e callbacks da norma: 201 (150 + 51).
 | Coluna | ✅ | 🟡 | ❌ | ➖ | ❓ |
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | CRC: mensagem | 43 | 8 | 121 | 26 | 3 |
-| CRC: handler | 42 | 9 | 121 | 26 | 3 |
-| CRC: motor | 27 | 43 | 102 | 26 | 3 |
+| CRC: handler | 41 | 10 | 121 | 26 | 3 |
+| CRC: motor | 28 | 42 | 102 | 26 | 3 |
 
 ## 4. Gerenciamento de Federação
 
@@ -84,7 +84,7 @@ Serviços e callbacks da norma: 201 (150 + 51).
 | 5.3 | `unpublishObjectClassAttributes` | ⬜ | ⬜ | ⬜ | ❓ | ❓ | ❓ | verificar se o unpublish existente aceita subconjunto de atributos |
 | 5.4 | `publishInteractionClass` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
 | 5.5 | `unpublishInteractionClass` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | classe não definida não é rejeitada com `InteractionClassNotDefined`: o motor responde sucesso (`pkg/crc/core/interest_matcher.go:228`); teste em quarentena `TestVAL4Pending_UnpublishInteractionClass_Undefined` (TM-025, destino Sprint 4) |
-| 5.6 | `subscribeObjectClassAttributes` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ | sem taxa de atualização; defeito (TM-040, destino T0.4.3): depois da resposta de sucesso, uma falha interna de serialização na descoberta de recuperação (`DispatchCatchUpDiscovery`, `pkg/crc/domain_service.go`, chamada em `pkg/crc/native_dispatch_declaration.go`) encerra a conexão, e o federado é tratado como perdido, o que a norma não prevê |
+| 5.6 | `subscribeObjectClassAttributes` | ⬜ | ⬜ | ⬜ | ✅ | 🟡 | ✅ | sem taxa de atualização; defeito (TM-040, destino T0.4.3): depois da resposta de sucesso, uma falha interna de serialização na descoberta de recuperação (`DispatchCatchUpDiscovery`, `pkg/crc/domain_service.go`, chamada em `pkg/crc/native_dispatch_declaration.go`) encerra a conexão, e o federado é tratado como perdido, o que a norma não prevê |
 | 5.6 | `subscribeObjectClassAttributesPassively` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
 | 5.7 | `unsubscribeObjectClass` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | classe não definida não é rejeitada com `ObjectClassNotDefined`: o motor responde sucesso (`pkg/crc/core/interest_matcher.go:168`); teste em quarentena `TestVAL4Pending_UnsubscribeObjectClass_Undefined` (TM-025, destino Sprint 4) |
 | 5.7 | `unsubscribeObjectClassAttributes` | ⬜ | ⬜ | ⬜ | ❓ | ❓ | ❓ | verificar se o unsubscribe existente aceita subconjunto de atributos |
@@ -172,7 +172,7 @@ Serviços e callbacks da norma: 201 (150 + 51).
 | 8.10 | `nextMessageRequest` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
 | 8.11 | `nextMessageRequestAvailable` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
 | 8.12 | `flushQueueRequest` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
-| 8.13 | `timeAdvanceGrant` † | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | o watchdog anti-stall (`pkg/crc/watchdog.go`, ligado por padrão em produção, 2 s) tira do cálculo do avanço um regulador parado no estado concedido, sem resign: a concessão sai além do GALT (8.1.5), e a próxima TSO desse regulador pode chegar no passado dos outros; teste em quarentena `TestVAL4Pending_SilentRegulator_HoldsTimeAdvance` (TM-040, destino Sprint 6) |
+| 8.13 | `timeAdvanceGrant` † | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ | o watchdog anti-stall (`pkg/crc/watchdog.go`) vem desligado por padrão desde a T0.4.0.10.5a.2.2: com o padrão, um regulador parado continua segurando o avanço dos outros (`TestSilentRegulator_HoldsTimeAdvance`, 8.1.5); ativado pela opção `WithAntiStall` do `NewServer`, que é do operador e fora da norma, ele concede além do GALT sem resign (TM-040, TM-041); ✅ por leitura do código, a confirmar por teste na T0.4.6 |
 | 8.14 | `enableAsynchronousDelivery` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
 | 8.15 | `disableAsynchronousDelivery` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
 | 8.16 | `queryGALT` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |

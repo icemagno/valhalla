@@ -7,11 +7,7 @@ package crc
 
 import (
 	"encoding/binary"
-	"errors"
-	"io"
-	"net"
 	"testing"
-	"time"
 
 	"github.com/icemagno/valhalla/pkg/common"
 )
@@ -34,8 +30,6 @@ func TestFederateLost_SynchronizationPointCompletes(t *testing.T) {
 	for _, lc := range lossCases {
 		t.Run(lc.name, func(t *testing.T) {
 			srv := newLostTestServer(t)
-			// Watchdog off: no federate of this test regulates, but the decision is explicit in every test.
-			srv.EnableAntiStall(false)
 			a, b := syncPointWithBPending(t, srv)
 			lc.val4(t, b)
 			requireOnlyAJoined(t, srv)
@@ -51,8 +45,6 @@ func TestFederateLost_SynchronizationPointCompletes(t *testing.T) {
 // Target: Sprint 3
 func TestVAL4Pending_Resign_SynchronizationPointCompletes(t *testing.T) {
 	srv := newLostTestServer(t)
-	// Watchdog off: no federate of this test regulates, but the decision is explicit in every test.
-	srv.EnableAntiStall(false)
 	a, b := syncPointWithBPending(t, srv)
 	b.expectType("4.10", NativeMsgResign, mustMarshal(t, common.ResignFederationPayload{ResignAction: resignActionNoAction}), NativeMsgSuccessOK)
 	// The resign ends before its response, so B is already out of the federation.
@@ -111,8 +103,6 @@ type objectEnv struct {
 func newObjectEnv(t *testing.T, foms []string, className, attrName string, withA bool) *objectEnv {
 	t.Helper()
 	srv := newLostTestServer(t)
-	// Watchdog off: no federate of these tests regulates, but the decision is explicit in every test.
-	srv.EnableAntiStall(false)
 	b := dialVAL4Test(t, srv)
 	b.expectType("4.5", NativeMsgCreateFederation,
 		mustMarshal(t, common.FederationExecutionPayload{FederationName: lostFederation, FOMModules: foms}), NativeMsgSuccessOK)
@@ -241,44 +231,5 @@ func TestVAL4Pending_LostFederate_ReportFederateLost(t *testing.T) {
 	var received common.SendInteractionPayload
 	if err := received.UnmarshalBinary(e.a.expectNotification("4.1.5 HLAreportFederateLost", NativeMsgReceiveInteraction)); err != nil || received.ClassHandle != report.Handle {
 		t.Fatalf("4.1.5: interaction %d, err %v; want HLAreportFederateLost (%d)", received.ClassHandle, err, report.Handle)
-	}
-}
-
-// Clause: IEEE 1516.1-2010 8.1.5 (a time-constrained federate is not granted past its GALT, which depends on
-// the logical time and lookahead of the time-regulating federates)
-// Clause: IEEE 1516.1-2010 4.1.5 (a regulating federate stops holding the others only when it resigns or
-// is lost and resigned on its behalf)
-// Target: Sprint 6
-//
-// The anti-stall watchdog (watchdog.go, on by default in production with 2 s) excludes a regulator that has
-// been silent in the Granted state for more than 2 s from the time advance of the others, without a resign.
-// A regulator that stays silent for 3 s is a normal situation; its next TSO message could arrive in the past
-// of the federates that advanced without it.
-func TestVAL4Pending_SilentRegulator_HoldsTimeAdvance(t *testing.T) {
-	srv := newLostTestServer(t)
-	// Watchdog on, with the production values, explicitly: this test measures the watchdog.
-	srv.EnableAntiStall(true)
-	srv.SetAntiStall(2*time.Second, 200*time.Millisecond)
-	a := dialVAL4Test(t, srv)
-	a.createAndJoin(lostFederation, "A")
-	b := dialVAL4Test(t, srv)
-	b.joinVAL4(lostFederation, "B")
-	pendingAdvance(t, a, b)
-
-	// B stays silent for 3 s; A must receive nothing (the grant to 10 stays held by B, at time 0 with
-	// lookahead 1).
-	_ = a.conn.SetReadDeadline(time.Now().Add(3 * time.Second))
-	hdr, err := ReadNativeHeader(a.conn)
-	if err == nil {
-		body := make([]byte, hdr.PayloadLen)
-		_, _ = io.ReadFull(a.conn, body)
-		t.Fatalf("8.1.5: A received message type %d while the regulator B, still joined, did not advance", hdr.MsgType)
-	}
-	var netErr net.Error
-	if !errors.As(err, &netErr) || !netErr.Timeout() {
-		t.Fatalf("8.1.5: reading at A ended with %v, want the 3 s timeout", err)
-	}
-	if names := federateNames(t, srv, lostFederation); len(names) != 2 {
-		t.Fatalf("joined federates %v, want A and B", names)
 	}
 }
