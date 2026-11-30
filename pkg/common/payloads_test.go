@@ -333,8 +333,9 @@ func TestPayloads_RoundTrip(t *testing.T) {
 	})
 
 	t.Run("ErrorResponsePayload", func(t *testing.T) {
+		// The code is an exception of the IEEE 1516.1-2010 table (TM-020, TM-032); 404 was an HTTP-style code.
 		orig := ErrorResponsePayload{
-			ErrorCode: 404,
+			ErrorCode: ExcObjectInstanceNotKnown,
 			Message:   "ObjectInstanceNotFoundException",
 		}
 		data, err := orig.MarshalBinary()

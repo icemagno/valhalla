@@ -632,3 +632,29 @@ Abaixo, só os marcos antigos que ainda descrevem o código atual do CRC. Cada u
   - a raiz enviada pelo cliente no cabeçalho do pedido é comparada com a do CRC na atualização (`pkg/crc/native_dispatch_object.go:128`, `pkg/crc/native_dispatch_ddm_omt.go:187`, `pkg/crc/domain_service.go:236`), com `ErrMerkleRootMismatch` (`pkg/crc/errors.go:14`).
 - **Até a Sprint 2a:** `TestVAL4Exceptions_InternalMessages` (T0.4.0.7, TM-030) continua cobrindo `NativeMsgGetMerkleProof` e sai junto com a mensagem.
 - **Onde ficou registrado (textos aprovados pelo desenvolvedor):** Sprints 2a, 10 e 12 e seção 9 do `PLANO-HLA-EVOLVED.md`; linha da seção "Sobrando no CRC" da `CONFORMANCE-MATRIX.md`.
+
+## TM-032 · 29/11/2026 · T0.4.0.8 · Fim dos códigos HTTP e dos tipos 1 e 2; codificador estrito
+
+- **O que foi feito:**
+  - **Fim da transição:** a `sendNativeError` de transição saiu de `pkg/crc/native_handler.go`; não tinha mais nenhuma chamada desde a T0.4.0.7. A condição do portão registrada no `SPRINT-00.md` (T0.4.0.2) fica cumprida.
+  - **Tipos 1 e 2:** as constantes `NativeMsgConnect` (1) e `NativeMsgDisconnect` (2) saíram de `pkg/common/protocol.go`, com um comentário no lugar. O handler nunca tratou esses tipos, então eles já respondiam como desconhecidos (`RTIinternalError`, decisão I-2); o teste novo fixa esse comportamento.
+  - **Codificador estrito:** `ErrorResponsePayload.MarshalBinary` e `UnmarshalBinary` (`pkg/common/payloads_object_time.go`) rejeitam o código 0 ("sem exceção") e os códigos fora da tabela da IEEE 1516.1-2010 com o novo `ErrInvalidExceptionCode` (`pkg/common/hla_exceptions.go`). A decisão de adiar essa rejeição para cá foi registrada na TM-021.
+  - **Troca de teste aprovada:** `pkg/common/payloads_test.go:337` passou de `ErrorCode: 404` para `ExcObjectInstanceNotKnown`, mantendo o teste de ida e volta.
+  - **Nenhum código de estilo HTTP** (400, 403, 404, 409, 500) resta em `pkg/crc/native_*.go` nem nos payloads de `pkg/common`.
+- **Teste contra número solto (condição 2 do desenvolvedor na T0.4.0.2):** `pkg/common/exception_code_guard_test.go` percorre a árvore sintática de todos os arquivos `.go` de produção do módulo, fora `_test.go`, `*_gen.go`, `docs/` e `testdata/`. Ele falha se encontrar:
+  - fora de `pkg/common`, qualquer conversão para `ExceptionCode`, de literal ou de variável; os códigos vêm só das constantes `Exc*`;
+  - dentro de `pkg/common`, conversão de literal numérico; as conversões de variável da tabela (`hla_exceptions.go`) e do decodificador continuam permitidas;
+  - em qualquer lugar, literal numérico como `ErrorCode` num literal composto, como código da `sendNativeException` ou como valor de declaração tipada `ExceptionCode`.
+
+  Os testes ficam de fora porque usam códigos inválidos de propósito. A detecção é sintática (sem `go/types`, porque o módulo não tem dependências), e por isso só pega literais escritos no próprio ponto do uso. Um teste com amostras fixas confere cada forma proibida e as permitidas.
+- **Cláusulas usadas:** IEEE 1516.1-2010 (tabela de exceções, TM-020); decisões I-2 e da T0.4.0.2.
+- **Decisões pela regra 2:** nenhuma.
+- **Interpretações:** nenhuma.
+- **Tamanho:** 19 linhas de produção adicionadas e 11 removidas, dentro da estimativa de cerca de 50.
+- **Evidência:**
+  - **Red:** `TestExceptionCodeGuard_NoLooseNumbersInProduction` apontou exatamente `pkg/crc/native_handler.go:95` (`common.ExceptionCode(code)` da `sendNativeError`); `TestErrorResponsePayload_RejectsCodesOutsideTable` falhou com os códigos 0, 111, 999, 1001 e 65535 aceitos nos dois sentidos. `TestVAL4_RemovedTypesOneAndTwoAreUnknown` já passava antes, porque os tipos 1 e 2 nunca foram tratados; fica como teste de regressão.
+  - **Green:** os três testes passam; `TestExceptionCodeGuard_DetectsLooseNumbers` confere as amostras.
+  - **Mutação:** um arquivo temporário em `pkg/crc` com `common.ExceptionCode(404)` faz o teste de conversão falhar, apontando o arquivo; o arquivo foi apagado.
+  - **Suítes:** `scripts\test-all.bat` com código 0 (0 avisos do vet, 0 data races); `scripts\test-conformance-pending.bat` com 16 testes falhando como esperado, 0 violações e código 0.
+  - **Cobertura:** `pkg/common` de 876/1359 (64,46%) para 881/1363 (64,64%). `pkg/crc` de 1714/3506 (48,89%) para 1714/3505 (48,90%), com as mesmas instruções cobertas; sai a instrução nunca executada da `sendNativeError`. Uma primeira medição deu 1711/3505; três medições repetidas deram 1714/3505. A diferença vem de caminhos que dependem do tempo de execução (por exemplo `pkg/crc/domain_service.go:509` e `pkg/crc/multiplexer.go:92`), registrada aqui como variação da medição.
+- **Regra do inglês:** o código novo desta tarefa está em inglês. O comentário de `IsValid` em `hla_exceptions.go`, de antes da regra, fica para a T0.4.0.10.3.

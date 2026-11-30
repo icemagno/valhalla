@@ -1,5 +1,7 @@
 package common
 
+import "fmt"
+
 // Layout: [ClassHandle:4, Offset0:4 (ObjectName)] + Heap [ObjectName]
 type RegisterObjectInstancePayload struct {
 	ClassHandle ObjectClassHandle
@@ -357,8 +359,9 @@ func (p *TimeFloat64Payload) UnmarshalBinary(data []byte) error {
 
 // ErrorResponsePayload represents a formal RTI error response
 // Layout: [ErrorCode:2, Offset0:4 (Message)] + Heap [Message]
-// ErrorCode identifica a exceção da norma (tabela em hla_exceptions_gen.go, TM-020); Message é só
-// diagnóstico. A rejeição de 0 e de códigos fora da tabela entra na T0.4.0.8 (SPRINT-00.md).
+// ErrorCode identifies the exception of the standard (table in hla_exceptions_gen.go, TM-020); Message
+// is diagnostics only. Code 0 and codes outside the table are rejected with ErrInvalidExceptionCode
+// when encoding and when decoding (TM-032).
 type ErrorResponsePayload struct {
 	ErrorCode ExceptionCode
 	Message   string
@@ -366,6 +369,9 @@ type ErrorResponsePayload struct {
 
 func (p ErrorResponsePayload) MarshalBinary() ([]byte, error) {
 	const fixedHeaderSize = 6
+	if !p.ErrorCode.IsValid() {
+		return nil, fmt.Errorf("%w: %d", ErrInvalidExceptionCode, p.ErrorCode)
+	}
 	totalLen, err := CheckedSSZSize(uint64(fixedHeaderSize) + uint64(len(p.Message)))
 	if err != nil {
 		return nil, err
@@ -386,6 +392,9 @@ func (p *ErrorResponsePayload) UnmarshalBinary(data []byte) error {
 	}
 
 	p.ErrorCode = ExceptionCode(Uint16FromBytes(data[0:2]))
+	if !p.ErrorCode.IsValid() {
+		return fmt.Errorf("%w: %d", ErrInvalidExceptionCode, p.ErrorCode)
+	}
 	off0 := GetOffset(data[2:6])
 	totalLen := uint32(len(data))
 

@@ -17,8 +17,8 @@ const (
 // Native Protocol Message Types (HLA-4 / IEEE 1516-2025)
 const (
 	// 01-19: Federation Management & Lifecycle
-	NativeMsgConnect                uint8 = 1
-	NativeMsgDisconnect             uint8 = 2
+	// Types 1 and 2 (the former Connect and Disconnect) are unused: connect and disconnect are local
+	// to the LRC (TM-019); the CRC answers them as unknown types (TM-032).
 	NativeMsgCreateFederation       uint8 = 3
 	NativeMsgDestroyFederation      uint8 = 4
 	NativeMsgJoin                   uint8 = 5

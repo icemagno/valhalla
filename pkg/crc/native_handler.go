@@ -88,13 +88,6 @@ func sendNativeException(session *NativeSession, reqID uint16, code common.Excep
 	return nil
 }
 
-// sendNativeError é TRANSITÓRIA: ainda leva os códigos de estilo HTTP dos envios não convertidos
-// (T0.4.0.3 a T0.4.0.7). Sai obrigatoriamente na T0.4.0.8; o portão da Sprint 0 não é aprovado
-// enquanto ela existir (SPRINT-00.md).
-func sendNativeError(session *NativeSession, reqID uint16, code uint16, err error) error {
-	return sendNativeException(session, reqID, common.ExceptionCode(code), err)
-}
-
 func sendNativeResponse(session *NativeSession, hdr NativeHeader, payload []byte, federateID int32) error {
 	if err := session.SendMessage(hdr, payload); err != nil {
 		logCRCNative.Warn("failed to send response (msgType=%d, reqID=%d) to federate %d: %v", hdr.MsgType, hdr.ReqID, federateID, err)

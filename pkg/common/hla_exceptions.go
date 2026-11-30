@@ -1,9 +1,15 @@
 package common
 
+import "errors"
+
 //go:generate go run ../../scripts/tools/exccodes -root ../..
 
 // A tabela (ExceptionCode, constantes Exc* e nomes) está em hla_exceptions_gen.go, gerada por
 // scripts/tools/exccodes a partir das exceções oficiais da IEEE 1516.1-2010.
+
+// ErrInvalidExceptionCode reports an exception code outside the IEEE 1516.1-2010 table (0, "no
+// exception", included) in an ErrorResponsePayload (T0.4.0.8, TM-032).
+var ErrInvalidExceptionCode = errors.New("hla: exception code outside the IEEE 1516.1-2010 table")
 
 // IsValid informa se o código pertence à tabela da IEEE 1516.1-2010.
 func (c ExceptionCode) IsValid() bool {
