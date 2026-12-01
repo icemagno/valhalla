@@ -1688,3 +1688,22 @@ Abaixo, só os marcos antigos que ainda descrevem o código atual do CRC. Cada u
   - **Suítes:** `scripts\test-all.bat` e `bash scripts/test-all.sh` saíram com código 0 (gofmtcheck e langcheck limpos, nenhuma linha FAIL, nenhum data race). `scripts\test-conformance-pending.bat` saiu com código 0: 40 testes falhando como esperado, 0 passando inesperadamente, 0 violações.
   - **Cobertura de `pkg/crc`:** 1847/3518 antes (fim da T0.4.4, mesma produção) e 1850/3518 nas três medições depois. Item 2: nenhum bloco perdido; 3 blocos passaram a ser cobertos (`domain_service.go`).
 - **Tamanho:** 161 linhas de teste novas (109 de confirmação e 52 de quarentena); `native_exceptions_clause6_test.go` com 13 linhas a menos (resolução pelo fio no lugar da leitura do motor); 4 linhas de apoio em `val4_declaration_test.go`. Nenhuma linha de produção.
+
+## TM-063 · 30/11/2026 · Regras de documentação: referências locais e matriz em inglês
+
+- **Regras do desenvolvedor (seções 9 e 10 do `claude.md`; o arquivo e o commit dele são do desenvolvedor):**
+  - **Referências nos documentos:** documentos versionados não citam o sistema de arquivos do desenvolvedor. Isso exclui caminhos locais, como os de `hla-rti-docs` ou os que começam pela letra do disco, e nomes de PDFs locais. As normas são citadas pela identificação (por exemplo, "IEEE Std 1516.1-2010, Federate Interface Specification; texto não incluído no repositório"), os outros trabalhos por título e autor, e os arquivos do repositório pelo caminho no repositório.
+  - **Matriz em inglês:** a `CONFORMANCE-MATRIX.md` é o documento público de evidência, apontado pela landing page, e passa a ser em inglês. A tradução entra no escopo da T0.5 (T0.5.2), que já reescreve a matriz; até lá, as T0.4.6 a T0.4.8 continuam escrevendo nela em português. Plano, TM e `sprints/` continuam em português.
+- **Correções feitas:**
+  - **Plano, cabeçalho:** as duas normas passaram a ser citadas como IEEE Std 1516.1-2010, Federate Interface Specification, e IEEE Std 1516.2-2010, Object Model Template (OMT) Specification, com "texto não incluído no repositório".
+  - **Plano, seção 2:** a cópia de referência do `cert/` fora dos repositórios deixou de ser citada; fica o repositório `valhalla-legacy`.
+  - **Plano, A7:** os protobufs do FedProClient passaram a ser citados pelo repositório público da Pitch.
+  - **Plano, seção 10:** IEEE 1516.1-2010 e 1516.2-2010 pela identificação; SISO-STD-001.1-2015 (RPR-FOM) e IEEE Std 1278.1-2012 (DIS, Application Protocols) pela identificação; o trabalho de Linköping pelo título e autor: Elahi Concha, *API and Protocol Advancements for Large-Scale High-Level Architecture Simulations*, trabalho de conclusão de bacharelado, Linköping University, 2025 (LIU-IDA/LITH-EX-G--25/001--SE).
+  - **Plano, seção 11:** saiu o caminho local do JDK.
+  - **Plano, seção 3:** a matriz saiu da lista de documentos em português, com a regra da tradução na T0.5; entrou o resumo da regra das referências.
+  - **SPRINT-00, Q4 e T0.1.3:** saíram os caminhos locais do Portico e do JDK; o `RTI_HOME` e o `JAVA_HOME` ficam como variáveis de ambiente.
+  - **SPRINT-00, T0.1.4 e T0.1.6:** os dois `windows.bat` do material de homologação do Portico, que já não estão no repositório, passaram a ser descritos em vez de citados pelo caminho.
+  - **SPRINT-00, T0.5:** a base normativa cita a norma pela identificação, e entrou o item da tradução da matriz.
+- **Conferência:** depois das correções, uma busca nos arquivos versionados (fora a TM e o `claude.md`) não acha caminhos locais nem nomes de PDF. A única ocorrência é a própria regra no plano, que cita os padrões proibidos como exemplo. O código e os scripts não têm caminhos locais.
+- **Histórico:** as TMs antigas que citam caminhos locais ou nomes de PDF (TM-002, TM-008, TM-009, TM-011, TM-027, TM-028, TM-043, TM-046, TM-050, TM-053 e TM-057) ficam como registro histórico e não são reescritas.
+- **Decisões pela regra 2:** nenhuma.

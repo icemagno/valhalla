@@ -5,8 +5,8 @@
 >
 > **Norma:**
 > - Textos normativos (consultar por seção, nunca ler inteiros; extrair páginas com `pdftotext -f <página> -l <página>`; só as capas saem ilegíveis):
->   - `../hla-rti-docs/docs/IEEE-Std-1516-1-2010.pdf` (fora do repositório): Federate Interface Specification (378 páginas): semântica de todos os serviços, callbacks e do MOM
->   - `../hla-rti-docs/docs/IEEE-Std-1516-2-2010.pdf` (fora do repositório): Object Model Template (112 páginas): estrutura e fusão de FOMs, tipos de dados e regras de codificação
+>   - IEEE Std 1516.1-2010, Federate Interface Specification (378 páginas; texto não incluído no repositório): semântica de todos os serviços, callbacks e do MOM
+>   - IEEE Std 1516.2-2010, Object Model Template (OMT) Specification (112 páginas; texto não incluído no repositório): estrutura e fusão de FOMs, tipos de dados e regras de codificação
 > - Arquivos oficiais em `docs/1516.2-2010_downloads/`: esquemas `IEEE1516-OMT-2010.xsd` e `IEEE1516-DIF-2010.xsd`, FOM e SOM de exemplo (Restaurant)
 > - Arquivos oficiais em `docs/1516.1-2010_downloads/`:
 >   - `IEEE1516-2010_Java_API/java/src/hla/rti1516e/`: API Java oficial (150 serviços, 51 callbacks; pacotes `encoding`, `time`, `exceptions`)
@@ -35,7 +35,7 @@ Consequências:
 - **Somente a API do HLA Evolved** (`hla.rti1516e` em Java, headers `RTI/` em C++) nesta fase. O HLA-4 é a fase seguinte (seção 9).
 - **Nada proprietário visível ao federado:** nenhum método, sobrecarga, parâmetro, tipo, pacote auxiliar ou "extensão Valhalla". Nenhum SDK C, API Go ou SDK Web próprio como produto.
 - O motor próprio (Euler Tour, bitsets, SSZ) existe apenas dentro do CRC e do LRC, atrás de chamadas agnósticas.
-- Federados, exemplos e SDKs antigos do próprio projeto (inclusive `cert/`, que está no repositório `valhalla-legacy`, com uma cópia de referência em `hla-rti-docs/cert`, fora dos repositórios) não são restrição.
+- Federados, exemplos e SDKs antigos do próprio projeto (inclusive `cert/`, que está no repositório `valhalla-legacy`) não são restrição.
 
 ## 3. Regras de trabalho (resumo do `claude.md`)
 
@@ -46,7 +46,8 @@ Consequências:
 - Evidência obrigatória ao fim de cada tarefa: `go vet ./...`, `go test -race -count=1 ./...`, `scripts\test-all.bat` e, quando houver Java/C++, o build e os testes deles, com a saída mostrada.
 - Cada teste cita a cláusula da IEEE 1516.1-2010 ou da IEEE 1516.2-2010 que verifica.
 - Commits: o assistente faz os commits somente na main, somente depois da aprovação explícita do desenvolvedor para cada tarefa, e apenas com os arquivos da tarefa. Nunca faz push; o push é do desenvolvedor.
-- **Todo o software em inglês:** nomes, comentários, mensagens de log e de erro, textos e nomes de testes, saídas e cabeçalhos de scripts e ferramentas, e as palavras-chave da quarentena (`Clause:` e `Target:`). Os documentos de gestão (`PLANO-HLA-EVOLVED.md`, `CONFORMANCE-MATRIX.md`, `TECHNICAL-MEMORY.md` e `sprints/`) continuam em português por enquanto. O código anterior à regra é traduzido na T0.4.0.10 da Sprint 0, e o `test-all` passa a impedir português no código.
+- **Todo o software em inglês:** nomes, comentários, mensagens de log e de erro, textos e nomes de testes, saídas e cabeçalhos de scripts e ferramentas, e as palavras-chave da quarentena (`Clause:` e `Target:`). Os documentos de gestão (`PLANO-HLA-EVOLVED.md`, `TECHNICAL-MEMORY.md` e `sprints/`) continuam em português. A `CONFORMANCE-MATRIX.md` é o documento público de evidência, apontado pela landing page, e passa a ser em inglês na T0.5; até lá, continua em português (TM-063). O código anterior à regra é traduzido na T0.4.0.10 da Sprint 0, e o `test-all` passa a impedir português no código.
+- **Referências nos documentos:** documentos versionados não citam o sistema de arquivos do desenvolvedor (nem caminhos locais, como `../hla-rti-docs/...` ou `C:\...`, nem nomes de PDFs locais). As normas são citadas pela identificação (por exemplo, "IEEE Std 1516.1-2010, Federate Interface Specification; texto não incluído no repositório"), os outros trabalhos por título e autor, e os arquivos do repositório pelo caminho no repositório (TM-063).
 
 ## 4. Arquitetura alvo
 
@@ -106,7 +107,7 @@ As chamadas acima do motor são agnósticas e iguais às de qualquer RTI conform
 | A4.1 | **Teste de regressão com federado Portico real** (depende da A4) | Não fazer agora; só registrar. Quando a A4 for decidida, a execução vira teste automático de regressão. | Na implementação antiga, o federado de exemplo do Portico (restaurant), rodando com a LRC do Portico, funcionou contra o CRC do Valhalla. Hoje não sabemos se ainda funciona. O teste deve cobrir o chaveamento de protocolo na conexão inicial (VAL4 ou Portico) e o serializador JOS. Vale como prova de interoperabilidade e como prova parcial de conformidade. Onde o Portico divergir da norma, a norma prevalece (regra 1) e a divergência é registrada. |
 | A5 | **Tecnologia da ponte interna** | (a) FFM (Foreign Function & Memory, estável no JDK 22). (b) JNA. | Decidir por benchmark na Sprint 2b. O FFM tende a ter menor custo por chamada. |
 | A6 | **Segurança do transporte** (TM-043) | Proposta inicial do desenvolvedor: KEM pós-quântico. Direção a avaliar: TLS 1.3 no VAL4, que no Go (a partir da 1.24) já negocia ML-KEM híbrido (X25519MLKEM768) por padrão, com autenticação por certificado, possivelmente mTLS. Não fazer handshake criptográfico próprio. | Hoje o VAL4 e o Portico são TCP sem criptografia nem autenticação. O TLS 1.3 com mTLS também é o transporte seguro previsto no Federate Protocol do HLA 4, então a mesma pilha serve depois. O caminho Portico não é afetado: o LRC do Portico não negocia TLS com o CRC, e a proteção ali é de implantação (túnel, VPN, rede isolada), com o gateway Portico restrito a redes confiáveis. Decidir antes da T2a.1, porque afeta o handshake do VAL4 e o LRC deve nascer com a decisão. |
-| A7 | **Federate Protocol na fase Evolved** (TM-046) | Estudar o FP da 1516.1-2025 como terceiro protocolo do multiplexador do CRC (ao lado de VAL4 e Portico), sobre o TLS 1.3 da A6. Escopo: os serviços que existem em 2010 e em 2025 funcionam; os exclusivos do HLA 4 respondem `RTIinternalError` com o texto "not implemented yet", documentado. | Antes de decidir: (1) o mapeamento dos serviços de 2010 para as mensagens do FP; (2) o que muda na semântica entre as versões (por exemplo, `connect` com credenciais); (3) o tamanho estimado; (4) o lugar no cronograma. Falta a 1516.1-2025 (texto e pacote de downloads), que ainda não temos; os protobufs que vêm com o FedProClient (`../hla-rti-docs/FedProClient`) permitem começar o mapeamento, mas o enquadramento, a sessão e o handshake do FP estão no texto da norma. O `client_evolved` do FedProClient serve como cliente de teste externo (a R6 continua valendo para o SDK). Depende da A6. |
+| A7 | **Federate Protocol na fase Evolved** (TM-046) | Estudar o FP da 1516.1-2025 como terceiro protocolo do multiplexador do CRC (ao lado de VAL4 e Portico), sobre o TLS 1.3 da A6. Escopo: os serviços que existem em 2010 e em 2025 funcionam; os exclusivos do HLA 4 respondem `RTIinternalError` com o texto "not implemented yet", documentado. | Antes de decidir: (1) o mapeamento dos serviços de 2010 para as mensagens do FP; (2) o que muda na semântica entre as versões (por exemplo, `connect` com credenciais); (3) o tamanho estimado; (4) o lugar no cronograma. Falta a 1516.1-2025 (texto e pacote de downloads), que ainda não temos; os protobufs que vêm com o FedProClient da Pitch (`github.com/Pitch-Technologies/FedProClient`) permitem começar o mapeamento, mas o enquadramento, a sessão e o handshake do FP estão no texto da norma. O `client_evolved` do FedProClient serve como cliente de teste externo (a R6 continua valendo para o SDK). Depende da A6. |
 | A8 | **Métricas Prometheus e painel embutido** (TM-047) | O CRC expõe métricas num endpoint `/metrics`, no formato de texto do Prometheus, escrito sem biblioteca externa (o módulo continua sem dependências): federações, federados por protocolo, mensagens por tipo, latência de despacho (histograma, com o método de medição declarado) e avanço de tempo (concessões e pedidos pendentes). O painel embutido, só de leitura (R7), mostra essas métricas. | Sugestão: Sprint 12, junto com a revisão do painel (R7). Os nomes e o método das métricas de tempo são definidos na Sprint 6, e as que dependem do MOM, na Sprint 9. A exposição em rede segue a decisão da A6 (o `/metrics` fica na porta HTTP do gateway, hoje sem TLS). |
 
 ---
@@ -349,14 +350,14 @@ Depois da aceitação do HLA Evolved:
 
 | Fonte | Uso | Peso |
 | :--- | :--- | :--- |
-| IEEE 1516.1-2010 (`../hla-rti-docs/docs/IEEE-Std-1516-1-2010.pdf`, fora do repositório) e arquivos oficiais em `docs/1516.1-2010_downloads/` | Fonte de verdade dos serviços, callbacks e MOM | Normativa |
-| IEEE 1516.2-2010 (`../hla-rti-docs/docs/IEEE-Std-1516-2-2010.pdf`, fora do repositório) e esquemas em `docs/1516.2-2010_downloads/` | Fonte de verdade do FOM, da fusão de módulos e da codificação | Normativa |
+| IEEE Std 1516.1-2010, Federate Interface Specification (texto não incluído no repositório) e arquivos oficiais em `docs/1516.1-2010_downloads/` | Fonte de verdade dos serviços, callbacks e MOM | Normativa |
+| IEEE Std 1516.2-2010, Object Model Template (OMT) Specification (texto não incluído no repositório) e esquemas em `docs/1516.2-2010_downloads/` | Fonte de verdade do FOM, da fusão de módulos e da codificação | Normativa |
 | OpenRTI e CERTI | Referência de como um processo servidor central (análogo ao CRC) implementa os serviços | Referência secundária, só para desempate |
-| SISO-STD-001.1-2015 (RPR-FOM, `../hla-rti-docs/docs/SISO-STD-001.1-2015 RPR FOM.pdf`; módulos em `test/resources/rpr-fom-v2.0/`) e IEEE 1278.1-2012 (DIS, `../hla-rti-docs/docs/IEEE Draft Standard for Distributed Interactive Simulation - Application Protocols.pdf`) | Contexto do RPR-FOM, usado nos testes de FOM e nos federados de aceitação; não regem o RTI | Contexto |
+| SISO-STD-001.1-2015, Real-time Platform Reference Federation Object Model (RPR-FOM; texto não incluído no repositório; módulos em `test/resources/rpr-fom-v2.0/`) e IEEE Std 1278.1-2012, Distributed Interactive Simulation (DIS), Application Protocols (texto não incluído no repositório) | Contexto do RPR-FOM, usado nos testes de FOM e nos federados de aceitação; não regem o RTI | Contexto |
 | FedProClient da Pitch (`client_evolved`) | Codificadores, tempo lógico e handles (R6); a fachada serve só como referência de leitura | Prática de fabricante |
 | Portico | Comparar interpretações de serviços do HLA Evolved e testar federações mistas; ler código não impõe obrigação de licença, copiar trechos impõe | Referência secundária |
-| `../hla-rti-docs/docs/196708.pdf` (TCC de Linköping, 2025, fora do repositório) | Contexto sobre HLA-4 e bibliografia; propõe extensões fora da norma, que não podem ser adotadas como API | Não normativa |
+| Elahi Concha, *API and Protocol Advancements for Large-Scale High-Level Architecture Simulations*, trabalho de conclusão de bacharelado, Linköping University, 2025 (LIU-IDA/LITH-EX-G--25/001--SE; texto não incluído no repositório) | Contexto sobre HLA-4 e bibliografia; propõe extensões fora da norma, que não podem ser adotadas como API | Não normativa |
 
 ## 11. Ambiente do desenvolvedor
 
-Windows 11 Pro, Go 1.25+, MinGW-W64 GCC, OpenJDK 22 em `C:\jdk-22` (com `JAVA_TOOL_OPTIONS=--enable-native-access=ALL-UNNAMED`), Maven 3.9.9. Build do CRC: `scripts\build-crc.bat`. Testes: `scripts\test-all.bat`.
+Windows 11 Pro, Go 1.25+, MinGW-W64 GCC, OpenJDK 22 (com `JAVA_TOOL_OPTIONS=--enable-native-access=ALL-UNNAMED`), Maven 3.9.9. Build do CRC: `scripts\build-crc.bat`. Testes: `scripts\test-all.bat`.

@@ -18,7 +18,7 @@
 | Q1 | Ferramentas em Go em `scripts/tools/`, com invólucros `.sh`/`.bat` finos. Um teste garante que nenhum pacote do produto importa `scripts/tools/`, e os binários das ferramentas nunca entram na distribuição. | T0.1.2 (teste de guarda), T0.5 |
 | Q2 | Alteração da seção 7 do plano com os achados pendentes do `audit3`: aprovada no critério da T0.0. Apresento o texto exato, espero a aprovação e só então aplico. | T0.3 |
 | Q3 | Teste em quarentena que passa inesperadamente: o portão não falha, mas a sprint não pode ser aprovada enquanto ele não for explicado e resolvido pela regra de parada. | T0.0 (texto da 6.6), portão |
-| Q4 | Portico instalado em `C:\Magno\Projetos\portico\portico-2.2.0` (RTI_HOME de `portico-3.0-homolog\ieee1516e\windows.bat`); versão **3.0.0 (build 0)**, conforme o próprio código em execução (TM-009; o manifesto do `portico.jar` diz 2.2.0 e o nome da pasta `portico-2.2.0` não corresponde à versão). Usar na T0.1.3 e registrar no `TECHNICAL-MEMORY.md`. As duas exceções à quarentena (regressões da T0.2 e achados de segurança do `audit3`) aprovadas e registradas na 6.6. | T0.0, T0.1.3 |
+| Q4 | Portico de referência instalado fora do repositório, no ambiente do desenvolvedor; versão **3.0.0 (build 0)**, conforme o próprio código em execução (TM-009; o manifesto do `portico.jar` diz 2.2.0, e o nome da pasta de instalação não corresponde à versão). Usar na T0.1.3 e registrar no `TECHNICAL-MEMORY.md`. As duas exceções à quarentena (regressões da T0.2 e achados de segurança do `audit3`) aprovadas e registradas na 6.6. | T0.0, T0.1.3 |
 
 ## Levantamento prévio (só leitura)
 
@@ -131,7 +131,7 @@ Portão da sprint (6.4, já com a suíte conformance_pending)
 
 - **Objetivo:** `scripts/test-live-portico.sh` e `.bat` rodam o teste ao vivo contra um executivo Portico e falham se o teste for pulado, para que nunca se passe por verde sem ter rodado.
 - **Base normativa:** nenhuma da IEEE; D5.
-- **Camadas e arquivos:** os dois scripts, com uso documentado no topo (pré-requisito: executivo Portico em `RTI_HOME`, padrão `C:\Magno\Projetos\portico\portico-2.2.0`, conforme `TECHNICAL-MEMORY.md`; variável `VALHALLA_LIVE_PORTICO_ADDR=host:port`; como subir o executivo, confirmado lendo `portico-3.0-homolog/` durante a tarefa). Nenhum arquivo de teste alterado.
+- **Camadas e arquivos:** os dois scripts, com uso documentado no topo (pré-requisito: executivo Portico em `RTI_HOME`, conforme `TECHNICAL-MEMORY.md`; variável `VALHALLA_LIVE_PORTICO_ADDR=host:port`; como subir o executivo, confirmado no material de homologação do Portico, fora do repositório, durante a tarefa). Nenhum arquivo de teste alterado.
 - **Depende de:** T0.1.1.
 - **Funcionamento:** sem `VALHALLA_LIVE_PORTICO_ADDR` → erro com instrução de uso, saída ≠ 0. Com a variável: define `PORTICO_LIVE_TEST=true`, roda `go test -race -count=1 -v -run '^TestIntegration_LivePortico_' ./test/integration/`; saída ≠ 0 se o teste falhar ou se aparecer `--- SKIP`.
 - **Testes a escrever primeiro:** não há teste Go aplicável ao script. Verificação: (1) sem variável → mensagem e saída ≠ 0; (2) com endereço sem Portico → falha de conexão, saída ≠ 0; (3) com o executivo Portico de `RTI_HOME` em execução → verde (Q4).
@@ -147,7 +147,7 @@ Portão da sprint (6.4, já com a suíte conformance_pending)
 - **Base normativa:** nenhuma da IEEE; lição da T0.1.2.
 - **Camadas e arquivos:** `scripts/tools/scriptguard/scriptguard_test.go` (pacote só de teste, como o `distguard`). Nada além.
 - **Depende de:** T0.1.2.
-- **Levantamento:** hoje há 6 `.bat` (`scripts/build-crc.bat`, `make-icons.bat`, `test-all.bat`, `test-conformance-pending.bat`, `portico-3.0-homolog/aditional/windows.bat`, `portico-3.0-homolog/ieee1516e/windows.bat`), todos ASCII.
+- **Levantamento:** hoje há 6 `.bat` (`scripts/build-crc.bat`, `make-icons.bat`, `test-all.bat`, `test-conformance-pending.bat` e os dois `windows.bat` do material de homologação do Portico, hoje fora do repositório), todos ASCII.
 - **Testes a escrever primeiro:**
   - `TestBatchFilesAreASCII`: lista os `.bat`/`.cmd` com `git ls-files` (mais os ainda não versionados de `scripts/`, via `git ls-files --others --exclude-standard`) e falha citando arquivo, linha e coluna do primeiro byte ≥ 0x80.
   - `TestBatchFilesAreASCII_DetectsNonASCII`: a função de verificação aplicada a conteúdos em memória (comentário acentuado, BOM UTF-8, byte 0xFF isolado) reporta a posição exata; conteúdo ASCII com CRLF e LF passa.
@@ -167,7 +167,7 @@ Portão da sprint (6.4, já com a suíte conformance_pending)
 - **Camadas e arquivos:** `start-portico.bat`, `start-portico.sh`. Nada além.
 - **Depende de:** T0.1.3, T0.1.4 (regra do `.bat` só em ASCII, verificada pelo `TestBatchFilesAreASCII`).
 - **Funcionamento:**
-  - `RTI_HOME` (padrão `C:\Magno\Projetos\portico\portico-2.2.0`) e `JAVA_HOME` (padrão `C:\jdk-22`, plano seção 11) configuráveis por variável de ambiente; mensagem clara e saída diferente de 0 se `RTI_HOME\lib\portico.jar`, `RTI_HOME\RTI.rid` ou o `java` de `JAVA_HOME` não existirem.
+  - `RTI_HOME` e `JAVA_HOME` (plano seção 11) configuráveis por variável de ambiente, com valores padrão do ambiente do desenvolvedor; mensagem clara e saída diferente de 0 se `RTI_HOME\lib\portico.jar`, `RTI_HOME\RTI.rid` ou o `java` de `JAVA_HOME` não existirem.
   - Lê a porta do `tcp-server` no `RTI.rid` de `RTI_HOME`; falha com mensagem se não achar.
   - Recusa iniciar se a porta já estiver em escuta (outro executivo ou o `valhalla-crc`, que usa a mesma porta 52295).
   - Executa, a partir de `RTI_HOME`, `"%JAVA_HOME%\bin\java" -jar lib\portico.jar rti` (contorna o `bin\rtiexec.bat`, que aponta para uma JRE de Linux).
@@ -190,7 +190,7 @@ Portão da sprint (6.4, já com a suíte conformance_pending)
   - `TestBatchFilesHaveCRLFAttribute`: `git check-attr eol` devolve `crlf` para cada `.bat`/`.cmd` listado.
   - `TestFirstBareLF`: o detector acha a linha do primeiro LF sem CR (LF puro, misto, CRLF puro, vazio, sem quebra final).
   - Red: os dois primeiros falham antes da mudança do `.gitattributes` (os `.bat` hoje são LF).
-- **Critérios de aceite:** testes verdes; todos os `.bat` executados de novo e funcionando: `test-all.bat`, `test-conformance-pending.bat`, `test-live-portico.bat` (cenários 1, 2 e 3), `start-portico.bat`, `build-crc.bat`, `make-icons.bat`, `portico-3.0-homolog\ieee1516e\windows.bat` e `portico-3.0-homolog\aditional\windows.bat`.
+- **Critérios de aceite:** testes verdes; todos os `.bat` executados de novo e funcionando: `test-all.bat`, `test-conformance-pending.bat`, `test-live-portico.bat` (cenários 1, 2 e 3), `start-portico.bat`, `build-crc.bat`, `make-icons.bat` e os dois `windows.bat` do material de homologação do Portico (hoje fora do repositório).
 - **Evidência exigida:** Red; Green; `git diff` do `.gitattributes`; saída de cada `.bat`; `scripts\test-all.bat`.
 - **Fora de escopo:** mudar o conteúdo dos `.bat` além do final de linha.
 - **Riscos e dúvidas normativas:** `make-icons.bat` regrava `cmd/valhalla-crc/rsrc_windows_*.syso`, que são versionados; se mudarem, restauro a versão versionada e reporto. `build-crc.bat` cria `dist/bin` (ignorado pelo git), removido ao final.
@@ -385,7 +385,7 @@ Portão da sprint (6.4, já com a suíte conformance_pending)
 > **Divisão (regra de tamanho de 29/11/2026):** estimativa total de cerca de 530 linhas de produção (extrator Java ~150, extrator C++ ~200, conferência com a matriz ~100, `main` ~80). Dividida antes de começar em **T0.5.1** (ferramenta de extração Java e C++, ~380 linhas, com os testes de fixtures, contagens oficiais e adversariais abaixo) e **T0.5.2** (modo `-check-matrix`, `TestCheckMatrix_DetectsMissingAndExtraRows`, conferência das cláusulas contra o PDF e atualização da matriz, ~150 linhas). O restante desta seção vale para as duas.
 
 - **Objetivo:** a matriz lista exatamente os serviços e callbacks da norma, com a cláusula correta, e registra as diferenças entre Java e C++. A conferência vale para as colunas da norma (cláusula e serviço) e para a coluna de mensagem do CRC; as colunas de handler e de motor ficam como retrato histórico do motor antigo (R11).
-- **Base normativa:** `RTIambassador.java`, `FederateAmbassador.java`, `RTIambassador.h`, `FederateAmbassador.h` em `docs/1516.1-2010_downloads/`; cláusulas 4 a 10 do `docs/IEEE-Std-1516-1-2010.pdf`, por página.
+- **Base normativa:** `RTIambassador.java`, `FederateAmbassador.java`, `RTIambassador.h`, `FederateAmbassador.h` em `docs/1516.1-2010_downloads/`; cláusulas 4 a 10 da IEEE Std 1516.1-2010, Federate Interface Specification (texto não incluído no repositório), por página.
 - **Camadas e arquivos:** ferramenta Go `scripts/tools/apisurface/` (`main.go`, `apisurface_test.go`, `testdata/`), com documentação de uso no topo do `main.go`, e invólucros `scripts/api-surface.sh` e `.bat`; `CONFORMANCE-MATRIX.md`.
 - **Depende de:** T0.1.1.
 - **Funcionamento:** lê os arquivos oficiais (somente leitura), extrai os métodos de cada interface/classe (nome, parâmetros, retorno, exceções declaradas no Java; nome, parâmetros, `throw` no C++), remove comentários antes de extrair, e emite listas ordenadas e sem duplicatas. Modo `-check-matrix`: diff entre a coluna "Serviço" da matriz e o Java oficial. Será reutilizada nas Sprints 1 e 11.
@@ -398,6 +398,7 @@ Portão da sprint (6.4, já com a suíte conformance_pending)
   - Adversariais: arquivo truncado no meio de uma assinatura, parênteses desbalanceados → erro explícito com linha, nunca lista parcial silenciosa.
 - **Critérios de aceite:** contagens 150/51 confirmadas ou corrigidas na matriz; cláusula de cada linha conferida contra o PDF (em particular o bloco 10.44); referência "Decisão A1" corrigida para R4; nova seção "Diferenças da API C++" na matriz (sobrecargas de callbacks, `decode…Handle`, `getHLAversion`, `getTimeFactory`).
 - **Evidência exigida:** Red; Green; saída da ferramenta; `pdftotext -f N -l N` das páginas consultadas; `git diff CONFORMANCE-MATRIX.md`; suíte completa.
+- **Matriz em inglês (decisão do desenvolvedor, 30/11/2026, TM-063):** a `CONFORMANCE-MATRIX.md` é o documento público de evidência, apontado pela landing page, e é traduzida para o inglês nesta tarefa, na mesma reescrita que confere as colunas da norma e de mensagem (na T0.5.2). Até lá, as T0.4.6 a T0.4.8 continuam escrevendo nela em português. A tradução não muda nenhum símbolo nem nenhum nome de teste, e a verificação da quarentena (`scripts\test-conformance-pending.bat`) continua achando os nomes dos testes na matriz.
 - **Varredura de citações literais da norma (decisão do desenvolvedor, 30/11/2026, TM-057):** procurar frases da IEEE 1516.1-2010 e da 1516.2-2010 reproduzidas entre aspas na matriz, na TM, no plano, nos SPRINTs e nos comentários do código. Cada uma vira paráfrase com o número da cláusula. Nas TMs já aprovadas, a correção é feita por uma TM nova que registra a troca, sem apagar o histórico de decisões.
 - **Fora de escopo:** alterar as colunas de handler e de motor do CRC.
 - **Riscos e dúvidas normativas:** se o texto normativo e as interfaces oficiais divergirem em nome ou cláusula, paro e consulto (6.5).
