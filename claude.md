@@ -64,8 +64,12 @@ Commits only on `main`, only after the developer's explicit approval for that ta
 
 ## 9. Language
 
-All software is in English: identifiers, comments, log and error messages, test names, script output, and the quarantine keywords (`Clause:` and `Target:`). Management documents (`PLANO-HLA-EVOLVED.md`, `CONFORMANCE-MATRIX.md`, `TECHNICAL-MEMORY.md`, `sprints/`) are in Portuguese. Replies to the developer are in Portuguese.
+All software is in English: identifiers, comments, log and error messages, test names, script output, and the quarantine keywords (`Clause:` and `Target:`). Management documents (`PLANO-HLA-EVOLVED.md`, `TECHNICAL-MEMORY.md`, `sprints/`) are in Portuguese. `CONFORMANCE-MATRIX.md` is the public evidence document and moves to English in task T0.5; until then it stays in Portuguese. Replies to the developer are in Portuguese.
 
-## 10. Files owned by the developer
+## 10. References in documents
+
+Documents in the repository never reference the developer's local file system: no local paths (`../hla-rti-docs/...`, `C:\...`), no names of local PDF files. Standards are cited by their identification (for example, "IEEE Std 1516.1-2010, Federate Interface Specification"), other works by title and author. Files inside the repository are cited by their repository path.
+
+## 11. Files owned by the developer
 
 Do not modify without an explicit request: `README.md`, this file, and the landing page in `docs/` (`index.html`, `favicon.svg`, `og-image.png`, `sitemap.xml` and the Google verification file).
