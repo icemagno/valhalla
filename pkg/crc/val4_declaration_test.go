@@ -37,6 +37,7 @@ type val4DeclEnv struct {
 	attrX, attrY common.AttributeHandle
 	inter, sent  common.InteractionClassHandle // I and the sentinel J
 	param, sentQ common.ParameterHandle
+	fedA, fedB   uint32 // federate handles returned by the joins
 }
 
 // lookup sends a clause 10 handle lookup and returns the handle of the response.
@@ -64,11 +65,11 @@ func newVAL4DeclEnvWithFOM(t *testing.T, fom string) *val4DeclEnv {
 	a := dialVAL4Test(t, srv)
 	a.expectType("4.5", NativeMsgCreateFederation,
 		mustMarshal(t, common.FederationExecutionPayload{FederationName: declarationFederation, FOMModules: []string{fom}}), NativeMsgSuccessOK)
-	a.joinVAL4(declarationFederation, "A")
+	fedA := a.joinVAL4(declarationFederation, "A")
 	b := dialVAL4Test(t, srv)
-	b.joinVAL4(declarationFederation, "B")
+	fedB := b.joinVAL4(declarationFederation, "B")
 
-	e := &val4DeclEnv{t: t, a: a, b: b}
+	e := &val4DeclEnv{t: t, a: a, b: b, fedA: fedA, fedB: fedB}
 	e.class = common.ObjectClassHandle(a.lookup("10.6", common.NativeMsgGetObjectClassHandle, common.NativeMsgGetObjectClassHandleResp,
 		mustMarshal(t, common.GetObjectClassHandlePayload{ClassName: "A"})))
 	attr := func(name string) common.AttributeHandle {

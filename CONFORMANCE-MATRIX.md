@@ -27,9 +27,9 @@ Serviços e callbacks da norma: 201 (150 + 51).
 
 | Coluna | ✅ | 🟡 | ❌ | ➖ | ❓ |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| CRC: mensagem | 38 | 17 | 119 | 26 | 1 |
-| CRC: handler | 41 | 12 | 121 | 26 | 1 |
-| CRC: motor | 22 | 50 | 102 | 26 | 1 |
+| CRC: mensagem | 37 | 18 | 120 | 26 | 0 |
+| CRC: handler | 41 | 12 | 122 | 26 | 0 |
+| CRC: motor | 22 | 50 | 103 | 26 | 0 |
 
 ## 4. Gerenciamento de Federação
 
@@ -136,13 +136,13 @@ Serviços e callbacks da norma: 201 (150 + 51).
 
 | Cláusula | Serviço | SDK Java | SDK C++ | LRC | CRC: mensagem | CRC: handler | CRC: motor | Observação sobre o CRC |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| 7.2 | `unconditionalAttributeOwnershipDivestiture` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | objeto desconhecido responde `AttributeNotOwned`, em vez de `ObjectInstanceNotKnown` (`pkg/crc/core/ownership.go:94`); teste em quarentena `TestVAL4Pending_UnconditionalDivestiture_ObjectNotKnown` (TM-026, destino Sprint 7) |
+| 7.2 | `unconditionalAttributeOwnershipDivestiture` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | objeto desconhecido responde `AttributeNotOwned`, em vez de `ObjectInstanceNotKnown` (`pkg/crc/core/ownership.go:94`); teste em quarentena `TestVAL4Pending_UnconditionalDivestiture_ObjectNotKnown` (TM-026, destino Sprint 7); confirmado pelo fio: o atributo fica sem dono e o federado não o atualiza mais (`TestVAL4_UnconditionalDivestiture_AttributeBecomesUnowned`) (T0.4.5, TM-062) |
 | 7.3 | `negotiatedAttributeOwnershipDivestiture` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
 | 7.4 | `requestAttributeOwnershipAssumption` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
 | 7.5 | `requestDivestitureConfirmation` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
 | 7.6 | `confirmDivestiture` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
-| 7.7 | `attributeOwnershipAcquisitionNotification` † | ⬜ | ⬜ | ⬜ | ❓ | ❓ | ❓ |  |
-| 7.8 | `attributeOwnershipAcquisition` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | `audit3`: bypass em atributos não possuídos; objeto desconhecido é aceito, em vez de `ObjectInstanceNotKnown` (`pkg/crc/core/ownership.go:116`), e atributo já possuído por outro devolve erro, em vez de negociar com o dono (TM-026); teste em quarentena `TestVAL4Pending_AttributeOwnershipAcquisition_ObjectNotKnown` (TM-026, destino Sprint 7) |
+| 7.7 | `attributeOwnershipAcquisitionNotification` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ | o VAL4 não tem mensagem para o callback (T2a.0c); a aquisição só se observa pelo fio pela 7.17 e pelo update do novo dono (`TestVAL4_Acquisition_AfterDivestiture_NewOwner`); sem teste em quarentena (6.6.3) (T0.4.5, TM-062) |
+| 7.8 | `attributeOwnershipAcquisition` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | 🟡 | `audit3`: bypass em atributos não possuídos; objeto desconhecido é aceito, em vez de `ObjectInstanceNotKnown` (`pkg/crc/core/ownership.go:116`), e atributo já possuído por outro devolve erro, em vez de negociar com o dono (TM-026); teste em quarentena `TestVAL4Pending_AttributeOwnershipAcquisition_ObjectNotKnown` (TM-026, destino Sprint 7); confirmado pelo fio: aquisição de atributo sem dono por quem o publica, observada pela 7.17 e pelo update do novo dono (`TestVAL4_Acquisition_AfterDivestiture_NewOwner`); em quarentena (T0.4.5, TM-062, destino Sprint 7): atributo de outro dono que não está desinvestindo recebe exceção, em vez de ficar pendente (`TestVAL4Pending_Acquisition_OwnedByAnother_RequestPending`; o pedido de liberação 7.11 não tem mensagem no VAL4); sem `FederateOwnsAttributes` (7.8.5 c, `TestVAL4Pending_Acquisition_AlreadyOwned_FederateOwnsAttributes`); sem `ObjectClassNotPublished` e `AttributeNotPublished` (7.8.5 b e a, `TestVAL4Pending_Acquisition_ObjectClassNotPublished`, `TestVAL4Pending_Acquisition_AttributeNotPublished`) |
 | 7.9 | `attributeOwnershipAcquisitionIfAvailable` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
 | 7.10 | `attributeOwnershipUnavailable` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
 | 7.11 | `requestAttributeOwnershipRelease` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
@@ -151,11 +151,11 @@ Serviços e callbacks da norma: 201 (150 + 51).
 | 7.14 | `cancelNegotiatedAttributeOwnershipDivestiture` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
 | 7.15 | `cancelAttributeOwnershipAcquisition` | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
 | 7.16 | `confirmAttributeOwnershipAcquisitionCancellation` † | ⬜ | ⬜ | ⬜ | ❌ | ❌ | ❌ |  |
-| 7.17 | `queryAttributeOwnership` | ⬜ | ⬜ | ⬜ | ✅ | 🟡 | 🟡 | resposta **síncrona**; a norma entrega o resultado por callback; objeto desconhecido responde como atributo sem dono, em vez de `ObjectInstanceNotKnown` (`pkg/crc/core/ownership.go:144`); teste em quarentena `TestVAL4Pending_QueryAttributeOwnership_ObjectNotKnown` (TM-026, destino Sprint 7) |
-| 7.18 | `informAttributeOwnership` † | ⬜ | ⬜ | ⬜ | 🟡 | 🟡 | ✅ | hoje é resposta síncrona (`AttributeOwnershipResponse`) |
-| 7.18 | `attributeIsNotOwned` † | ⬜ | ⬜ | ⬜ | 🟡 | 🟡 | ✅ | idem |
+| 7.17 | `queryAttributeOwnership` | ⬜ | ⬜ | ⬜ | ✅ | 🟡 | 🟡 | resposta **síncrona**; a norma entrega o resultado por callback; objeto desconhecido responde como atributo sem dono, em vez de `ObjectInstanceNotKnown` (`pkg/crc/core/ownership.go:144`); teste em quarentena `TestVAL4Pending_QueryAttributeOwnership_ObjectNotKnown` (TM-026, destino Sprint 7); confirmado pelo fio: o dono informado é o federado que registrou (`TestVAL4_QueryOwnership_RegisteringFederateOwns`) (T0.4.5, TM-062) |
+| 7.18 | `informAttributeOwnership` † | ⬜ | ⬜ | ⬜ | 🟡 | 🟡 | ✅ | hoje é resposta síncrona (`AttributeOwnershipResponse`); o dono informado pela resposta está certo (`TestVAL4_QueryOwnership_RegisteringFederateOwns`, `TestVAL4_UnconditionalDivestiture_AttributeBecomesUnowned`) (T0.4.5, TM-062) |
+| 7.18 | `attributeIsNotOwned` † | ⬜ | ⬜ | ⬜ | 🟡 | 🟡 | ✅ | idem; o dono informado pela resposta está certo (`TestVAL4_QueryOwnership_RegisteringFederateOwns`, `TestVAL4_UnconditionalDivestiture_AttributeBecomesUnowned`) (T0.4.5, TM-062) |
 | 7.18 | `attributeIsOwnedByRTI` † | ⬜ | ⬜ | ⬜ | 🟡 | 🟡 | ✅ | idem |
-| 7.19 | `isAttributeOwnedByFederate` | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |  |
+| 7.19 | `isAttributeOwnedByFederate` | ⬜ | ⬜ | ⬜ | 🟡 | ✅ | ✅ | sem tipo próprio no VAL4: respondido pelo tipo 80 da 7.17, comparando o dono com o próprio federado; par a separar na T2a.0c; confirmado pelo fio (`TestVAL4_QueryOwnership_RegisteringFederateOwns`) (T0.4.5, TM-062) |
 
 ## 8. Gerenciamento de Tempo
 

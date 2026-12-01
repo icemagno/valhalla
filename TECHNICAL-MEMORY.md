@@ -1657,3 +1657,34 @@ Abaixo, só os marcos antigos que ainda descrevem o código atual do CRC. Cada u
   - **Matriz:** a legenda explica que as colunas de handler e de motor do CRC são retrato histórico do motor antigo.
 - **Cláusulas usadas:** nenhuma nova; as do catálogo estão nas entradas de origem.
 - **Decisões pela regra 2:** nenhuma.
+
+## TM-062 · 30/11/2026 · T0.4.5 · Cláusula 7 (7.2, 7.7, 7.8, 7.17 a 7.19), com escopo enxuto (R11)
+
+- **Escopo enxuto (R11, TM-061):** testes pelo fio, escritos a partir da norma, classificados em "passa" ou "quarentena", sem investigar causas no motor antigo e sem atualizar referências de linha dele na matriz.
+- **Já coberto e só citado:**
+  - as exceções da 7.2, 7.8 e 7.17 (sem join, payload malformado, atributo de outro dono) em `native_exceptions_clause6_test.go`;
+  - as quarentenas de objeto desconhecido em `native_object_pending_test.go` (TM-026).
+- **Conversão para o fio (regra comum das T0.4.x, R11):** `newClause6Env` deixou de ler o estado do motor (`srv.fedManager`, `OMT()`) e resolve os handles pelas consultas da cláusula 10. Isso converte `native_exceptions_clause6_test.go` e `native_object_pending_test.go`. Nenhuma verificação mudou: os 8 testes de exceção continuam passando, e as 6 quarentenas falham pelo mesmo motivo de antes.
+- **Testes novos de confirmação (`pkg/crc/val4_ownership_test.go`):**
+  - `TestVAL4_QueryOwnership_RegisteringFederateOwns` (7.17, 7.18, 7.19, 6.8.4 b): a consulta de B e a de A informam A como dono.
+  - `TestVAL4_UnconditionalDivestiture_AttributeBecomesUnowned` (7.2, 7.2.4 a): depois da divestitura, B vê o atributo sem dono, e A recebe `AttributeNotOwned` ao atualizá-lo.
+  - `TestVAL4_Acquisition_AfterDivestiture_NewOwner` (7.8): B, que publica `x`, adquire o atributo sem dono; A vê B como dono, e a atualização de B chega a A.
+  - **Red:** três mutações temporárias em `core/ownership.go` (divestitura sem efeito, aquisição sem efeito, dono informado errado), que derrubaram os três testes em quatro execuções (a divestitura sem efeito derruba dois); produção restaurada com `git diff` vazio.
+  - **Apoio:** o ambiente da T0.4.3 (`val4DeclEnv`) passou a guardar os handles de federado devolvidos pelos joins.
+- **Quarentena nova (`pkg/crc/val4_ownership_pending_test.go`, destino Sprint 7), os quatro falhando pelo motivo certo:**
+  - `TestVAL4Pending_Acquisition_OwnedByAnother_RequestPending` (7.8): pedir um atributo de outro dono que não está desinvestindo recebe exceção, em vez de ficar pendente.
+  - `TestVAL4Pending_Acquisition_AlreadyOwned_FederateOwnsAttributes` (7.8.5 c): responde sucesso.
+  - `TestVAL4Pending_Acquisition_ObjectClassNotPublished` (7.8.5 b): responde sucesso.
+  - `TestVAL4Pending_Acquisition_AttributeNotPublished` (7.8.5 a): responde sucesso.
+- **Divergências sem teste (6.6.3, T2a.0c):**
+  - **7.7:** o VAL4 não tem mensagem para `attributeOwnershipAcquisitionNotification`; o ❓ foi resolvido como ❌ nas três colunas.
+  - **7.11:** o pedido de liberação ao dono não tem mensagem.
+  - **7.17 e 7.18:** o resultado da 7.17 vem como resposta síncrona (tipo 81), e não pelos callbacks 7.18.
+  - **7.19:** não tem tipo próprio; é respondida pelo tipo 80 da 7.17. A linha 7.19 da matriz desceu para 🟡 na mensagem, e o par entra na lista da T2a.0c (TM-058).
+- **Matriz:** linhas 7.2, 7.7, 7.8, 7.17, 7.18 e 7.19. Resumo recalculado: mensagem ✅ 37, 🟡 18, ❌ 120, ➖ 26, ❓ 0; handler ✅ 41, 🟡 12, ❌ 122, ➖ 26, ❓ 0; motor ✅ 22, 🟡 50, ❌ 103, ➖ 26, ❓ 0. Não resta nenhum ❓ nas linhas de serviço.
+- **Cláusulas usadas:** IEEE 1516.1-2010 6.8, 6.11, 7.2, 7.7, 7.8, 7.11 e 7.17 a 7.19.
+- **Decisões pela regra 2:** nenhuma.
+- **Evidência (veredito pelo código de saída e pela saída completa):**
+  - **Suítes:** `scripts\test-all.bat` e `bash scripts/test-all.sh` saíram com código 0 (gofmtcheck e langcheck limpos, nenhuma linha FAIL, nenhum data race). `scripts\test-conformance-pending.bat` saiu com código 0: 40 testes falhando como esperado, 0 passando inesperadamente, 0 violações.
+  - **Cobertura de `pkg/crc`:** 1847/3518 antes (fim da T0.4.4, mesma produção) e 1850/3518 nas três medições depois. Item 2: nenhum bloco perdido; 3 blocos passaram a ser cobertos (`domain_service.go`).
+- **Tamanho:** 161 linhas de teste novas (109 de confirmação e 52 de quarentena); `native_exceptions_clause6_test.go` com 13 linhas a menos (resolução pelo fio no lugar da leitura do motor); 4 linhas de apoio em `val4_declaration_test.go`. Nenhuma linha de produção.

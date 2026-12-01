@@ -33,7 +33,8 @@ type clause6Env struct {
 	param        common.ParameterHandle
 }
 
-// newClause6Env creates the federation with the inline FOM, joins A and B and resolves the handles.
+// newClause6Env creates the federation with the inline FOM, joins A and B and resolves the handles through
+// the wire.
 func newClause6Env(t *testing.T) *clause6Env {
 	t.Helper()
 	srv := newVAL4TestServer(t)
@@ -46,32 +47,18 @@ func newClause6Env(t *testing.T) *clause6Env {
 	b.expectType("4.9", NativeMsgJoin,
 		mustMarshal(t, common.JoinFederationPayload{FederateName: "B", FederateType: "t", FederationName: clause6Federation}), NativeMsgJoinSuccess)
 
-	fed, ok := srv.fedManager.GetFederation(clause6Federation)
-	if !ok {
-		t.Fatal("federation not found")
+	// Handles resolved through the wire with the clause 10 lookups (T0.4.5, R11): no engine state is read.
+	cls := common.ObjectClassHandle(a.lookup("10.6", common.NativeMsgGetObjectClassHandle, common.NativeMsgGetObjectClassHandleResp,
+		mustMarshal(t, common.GetObjectClassHandlePayload{ClassName: "A"})))
+	attr := func(name string) common.AttributeHandle {
+		return common.AttributeHandle(a.lookup("10.11", common.NativeMsgGetAttributeHandle, common.NativeMsgGetAttributeHandleResp,
+			mustMarshal(t, common.GetAttributeHandlePayload{ClassHandle: int32(cls), AttributeName: name})))
 	}
-	omt := fed.OMT()
-	cls, ok := omt.GetObjectClassByName("A")
-	if !ok {
-		t.Fatal("class A not loaded")
-	}
-	x, err := omt.ResolveAttributeByName(cls.Handle, "x")
-	if err != nil {
-		t.Fatalf("attribute x: %v", err)
-	}
-	y, err := omt.ResolveAttributeByName(cls.Handle, "y")
-	if err != nil {
-		t.Fatalf("attribute y: %v", err)
-	}
-	inter, err := omt.ResolveInteractionClass("I")
-	if err != nil {
-		t.Fatalf("interaction I: %v", err)
-	}
-	p, err := omt.ResolveParameterByName(inter.Handle, "p")
-	if err != nil {
-		t.Fatalf("parameter p: %v", err)
-	}
-	return &clause6Env{srv: srv, a: a, b: b, class: cls.Handle, attrX: x.Handle, attrY: y.Handle, inter: inter.Handle, param: p.Handle}
+	inter := common.InteractionClassHandle(a.lookup("10.15", common.NativeMsgGetInteractionClassHandle, common.NativeMsgGetInteractionClassHandleResp,
+		mustMarshal(t, common.GetInteractionClassHandlePayload{InteractionName: "I"})))
+	param := common.ParameterHandle(a.lookup("10.17", common.NativeMsgGetParameterHandle, common.NativeMsgGetParameterHandleResp,
+		mustMarshal(t, common.GetParameterHandlePayload{InteractionHandle: int32(inter), ParameterName: "p"})))
+	return &clause6Env{srv: srv, a: a, b: b, class: cls, attrX: attr("x"), attrY: attr("y"), inter: inter, param: param}
 }
 
 // notMember checks FederateNotExecutionMember on a new connection, without join.
