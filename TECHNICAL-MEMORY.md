@@ -1579,3 +1579,81 @@ Abaixo, só os marcos antigos que ainda descrevem o código atual do CRC. Cada u
   - **Suítes:** `scripts\test-all.bat` e `bash scripts/test-all.sh` saíram com código 0 (gofmtcheck e langcheck limpos, nenhuma linha FAIL, nenhum data race). `scripts\test-conformance-pending.bat` saiu com código 0: 36 testes falhando como esperado, 0 passando inesperadamente, 0 violações.
   - **Cobertura de `pkg/crc`:** 1839/3518 antes (fim da T0.4.3, mesma produção) e 1847/3518 nas três medições depois. Item 2: nenhum bloco coberto nas três medições de antes ficou descoberto nas três de depois; 7 blocos passaram a ser cobertos (`domain_service.go` e `native_session.go`). As linhas deslocadas foram compensadas na comparação.
 - **Tamanho:** 369 linhas de teste novas (258 de confirmação e 111 de quarentena); 5 linhas de teste ajustadas; 7 linhas de comentário de produção (4 substituídas).
+
+## TM-061 · 30/11/2026 · R11 · Motor do CRC reescrito do zero
+
+- **Decisão do desenvolvedor (R11 do plano):** o motor do CRC é reescrito do zero. Ficam a fronteira, os codecs, o transporte, as sessões e o tratamento de perda.
+  - **Fronteira:** desenhada na Sprint 2a junto com a T2a.0c (T2a.0d). Tem um lado de serviços espelhando o `RTIambassador` e um lado de callbacks espelhando o `FederateAmbassador`, os mesmos do VAL4. O motor antigo fica atrás dela, por um adaptador, até sair.
+  - **Construção:** a partir da Sprint 3, cada sprint constrói o motor novo atrás da fronteira para as suas cláusulas. O motor antigo sai, cláusula a cláusula, quando o novo passa nos testes pelo fio e nas quarentenas daquela cláusula. O que sobrar dele sai na Sprint 12.
+- **Inventário da Sprint 0 (só leitura, depois da T0.4.4), em linhas de produção de `pkg/common`, `pkg/crc` e `cmd` (total 18.470):**
+  - **Manter: codec e protocolo VAL4 (3.138).** `pkg/common`: `ssz.go`, `protocol.go`, `payloads*.go`, `hla_exceptions*.go`, `errors.go`, `handles.go`, `version.go`. Evidência: tabela de exceções gerada e testada um a um (TM-020, TM-021, TM-032); codificador estrito; testes golden e adversariais. Os payloads mudam na T2a.0a, na T2a.0c e na T5.1a por decisão de protocolo.
+  - **Manter: transporte, sessões e perda (1.420).** `multiplexer.go`, `native_handler.go`, `native_session.go`, `native_exceptions.go`, `server.go`, `federate_lost.go`, `errors.go` e `cmd/valhalla-crc/main.go`. Evidência: TM-040, TM-044, TM-056.
+  - **Manter se a A4 mantiver o Portico (5.075).** `portico_session.go`, `portico_handler.go`, `portico/wire/**` e `portico/transport`. Evidência: TM-017 e TM-040.
+  - **Reescrever (4.113):**
+    - motor (2.245): `domain_service.go`, `models.go`, `federation_manager.go`, `core/interest_matcher.go`, `core/bitset.go`, `core/ownership.go`;
+    - despachantes VAL4 (1.115): `native_dispatchers.go`, `native_dispatch_declaration.go`, `native_dispatch_object.go` e a parte DDM de `native_dispatch_ddm_omt.go`;
+    - despachantes Portico (753).
+    - Evidência: as quarentenas e divergências da TM-040 e da TM-057 a TM-060.
+  - **Sem evidência (2.771), do motor e incluídos na reescrita:**
+    - tempo (1.352): `core/time_manager.go`, `native_dispatch_time.go`, `portico_dispatch_time.go`, `watchdog.go`;
+    - OMT, FOM e consultas (1.419): `core/omt_registry.go`, `fom_service.go` e a parte de consultas de `native_dispatch_ddm_omt.go`.
+  - **Já decidido a sair (1.953):** `common/merkle.go` e `core/merkle_tree.go` (R8), `core/morton.go` (R10) e `web_*` (R7).
+  - **`pkg/metamodel` (parser de FOM, decisão do desenvolvedor):** fica provisoriamente, como os codecs, mas sem evidência. Na Sprint 3, é testado contra a 1516.2 com FOMs reais (Restaurant e RPR-FOM); o que divergir é corrigido ou reescrito ali. A fusão de módulos é semântica do motor e entra na reescrita.
+- **Testes (11.625 linhas):**
+  - **Só pelo fio, válidos contra o motor novo (1.701, 14 arquivos):** `val4_*`, `native_exceptions_clause4/5/8`, `native_removed_types`, `native_dm_pending`, `native_time_pending`, `fom_conflict_pending`.
+  - **Pelo fio, mas leem o motor (1.316, 7 arquivos):** são convertidos para o fio na tarefa da sua cláusula (regras comuns das T0.4.x).
+  - **Codec, transporte e sessão (4.515, 33 arquivos).**
+  - **Unidade do motor antigo (4.093, 24 arquivos):** saem com ele. Alguns casos desse grupo não são do motor e passam para os testes da fronteira e da sessão quando o motor sair:
+    - `TestPorticoSession_ConcurrentIDAndSend_RaceFree` e `TestServer_ConcurrentPeekTimeout_RaceFree`;
+    - `TestNativeResign_ResponseSendFailure_ResignsOnce` e `TestPorticoResign_ResponseSendFailure_ResignsOnce`;
+    - `TestServer_DedicatedNativePort_ProtocolErrorLogged`;
+    - `TestPorticoHandler_FullLifecycle`, se a A4 mantiver o Portico;
+    - `TestNativeThrows_MatchOfficialAPI`;
+    - os princípios de `TestExceptionFor_OnlyDeclaredExceptions`, `TestExceptionForService_LocalMappings` (TM-026), `TestExceptionForService_LookupMappings` (TM-030) e `TestThrowsInternal_OnlyRTIinternalError`, que passam a ser regras da fronteira.
+- **Catálogo de casos que o motor novo precisa cobrir (requisitos; origem entre parênteses):**
+  - **Tempo:**
+    - fila TSO com limite: a mensagem além do limite é recusada com erro ao emissor, e a fila não cresce (`core/time_manager_security_test.go`, `EnqueueTSOMessage_EnforcesQueueCap`);
+    - NaN e ±Inf recusados como tempo e como lookahead (`core/time_manager_adversarial_test.go`);
+    - lookahead negativo recebe `InvalidLookahead`, e a mudança de lookahead aparece no estado (`core/time_manager_test.go`, `LifecycleAndFlags`);
+    - TSO com timestamp abaixo do tempo do regulador mais o lookahead recebe erro (`InvalidLogicalTime`, 6.10.5 a e 6.12.5 a) (`honest_errors_test.go`);
+    - concessão imediata ao federado não restrito (`UnconstrainedImmediateGrant`);
+    - avanço coordenado entre reguladores e restritos, com a regra conferida contra a 8.1.5 (TM-051), não contra o teste antigo (`CoordinatedAdvanceLockstep`);
+    - fila TSO entregue em ordem de tempo, com desempate determinístico a definir (`TSOQueueAndOrdering`);
+    - NMR (`NextMessageRequest`);
+    - resign do regulador libera o restrito (`race_and_protocol_test.go`, `ResignRegulator_UnblocksConstrainedFederate`);
+    - falha de envio do TAG a um federado: a falha é registrada, e os outros recebem o TAG deles (`oscillation_paths_test.go`, `TimeAdvanceGrantSendFailure`);
+    - gerenciador de tempo sem data race sob concorrência (`ConcurrencyRaceFree`);
+    - remoção de federado parado: só entra no motor novo com problema medido (R10) (`EvictStalledFederates`, TM-041).
+  - **Sincronização:** falha de envio do `federationSynchronized` a um federado com conexão fechada: a falha é registrada, e os outros continuam sendo notificados (`domain_service_test.go`, TM-039).
+  - **Roteamento:**
+    - assinatura polimórfica em hierarquia de 5 níveis, com classe abstrata, atributo herdado, nenhum assinante para atributo fora da classe, e cancelamento (`core/interest_matcher_test.go`, `PolymorphicObjectSubscriptions`);
+    - interações polimórficas: a raiz recebe tudo, e classes irmãs não recebem; o resign limpa as assinaturas (`PolymorphicInteractions`);
+    - classe, atributo fora da hierarquia e interação inexistentes (`NegativeCases`).
+  - **Objetos:**
+    - privilégio de exclusão transferido pela posse vale para o novo dono (`federation_rules_test.go`, `DeletePrivilegeTransferred`);
+    - atributo desinvestido não pode ser atualizado (`DivestedAttributeRejected`);
+    - valores entregues ou lidos não mudam quando o estado muda depois (`oscillation_paths_test.go`, `CloneObjectInstance_CopiesAttributes`);
+    - erro do motor no update (VAL4) e no delete (Portico) chega ao federado como exceção (`error_handling_test.go`).
+  - **Posse:** atribuição inicial, divestitura incondicional, aquisição e consulta (`core/ownership_test.go`).
+  - **OMT e FOM:**
+    - MIM carregado na criação (`core/omt_registry_test.go`, `StandardMIM`);
+    - mesmo nome em ramos diferentes não colide; nome qualificado completo; resolução por sufixo qualificado; nome simples ambíguo falha, a conferir contra a 1516.2 e a 10.6 (`NamingCollision_*`);
+    - duplicata real sob o mesmo pai é recusada (`TrueDuplicate_SameParent`);
+    - classificação dos erros de FDD (`InconsistentFDD`, `ErrorReadingFDD`, `CouldNotOpenFDD`, TM-024); FOM não encontrado continua reconhecível como tal (`fom_errors_test.go`);
+    - caminho do FOM nos diretórios canônicos; FOM inline válido e malformado (`fom_service_test.go`).
+  - **Concorrência:** leituras concorrentes do OMT e dos objetos sem data race (`concurrency_race_test.go`, `ConcurrentOMTAndObjectReads_RaceFree`).
+  - **DDM:** assinante global e assinantes regionais no mesmo roteamento; dimensões do FOM nos limites, reinterpretados pela 9.1.4 (R10) (`core/interest_matcher_test.go`, `DDMSpatialFiltering`; `federation_rules_test.go`, `RangeBoundsUseOMTDimensionHandles`).
+- **Linha de base de desempenho (aprovada):** antes de saírem, os benchmarks do motor antigo são rodados uma vez e os números registrados, como referência para a regra da R10: `BenchmarkInterestMatcher_*`, `BenchmarkOMTRegistry_*`, `BenchmarkTimeManager_CalculateLBTS` e `BenchmarkBitset_*`.
+- **Saem sem catálogo, por decisão já tomada:** Merkle (`merkle_tree_test`, `merkle_forgery_test`, o teste de auditoria de `models_test`), Morton (`morton*_test`) e o pong do gateway Web (R7).
+- **Gateway Web (decisão do desenvolvedor):**
+  - **A antecipação:** a remoção do acesso de federados (R7) passa da Sprint 12 para a Sprint 2a, como T2a.0e, antes da T2a.0d. Assim o adaptador da fronteira não precisa atender o gateway, e ele não é religado ao motor novo.
+  - **O painel:** continua somente leitura e lê pela fronteira ou pelas métricas da A8, nunca pelo motor antigo; a partir da Sprint 9, também pelo MOM.
+  - **Documentos ajustados:** R7, Sprint 9, Sprint 12, T5.1a e a linha do gateway na tabela "Sobrando no CRC" da matriz. A TM-018 não é reescrita: esta entrada registra a mudança de prazo.
+- **A4:** precisa ser decidida antes da Sprint 3, porque os despachantes do Portico teriam de ser religados ao motor novo.
+- **Sprint 0 com escopo enxuto:**
+  - **T0.4.5 a T0.4.8:** testes pelo fio, escritos a partir da norma, em "passa" ou "quarentena", sem investigar causas no motor antigo e sem atualizar as referências de linha dele na matriz.
+  - **T0.4.8:** passa a tratar só do MIM pelo fio.
+  - **T0.5:** confere as colunas da norma e a de mensagem.
+  - **Matriz:** a legenda explica que as colunas de handler e de motor do CRC são retrato histórico do motor antigo.
+- **Cláusulas usadas:** nenhuma nova; as do catálogo estão nas entradas de origem.
+- **Decisões pela regra 2:** nenhuma.

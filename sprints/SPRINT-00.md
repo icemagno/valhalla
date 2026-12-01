@@ -301,6 +301,7 @@ Portão da sprint (6.4, já com a suíte conformance_pending)
 - Os testes do próprio cliente de teste (framing, prazos) nunca vão para quarentena (6.6.1).
 - **Evidência de cada T0.4.x:** Red dos testes; `go test -race -count=1 -v ./pkg/crc/ -run VAL4`; suíte completa; `scripts\test-all.bat`; `scripts\test-conformance-pending.bat` com a contagem; `git diff CONFORMANCE-MATRIX.md`.
 - **Fora de escopo de toda T0.4.x:** corrigir divergências do CRC; criar API pública de cliente.
+- **Escopo enxuto das T0.4.5 a T0.4.8 (decisão do desenvolvedor, R11):** testes pelo fio, escritos a partir da norma, classificados em "passa" (suíte padrão, confirma a linha) ou "quarentena" (`Clause:` e `Target:`). Sem investigar causas no código do motor antigo, sem atualizar referências de linha do motor antigo na matriz e sem corrigir citações da 1516-2025 em arquivos que saem com ele. Das citações da lista acima, ficam só as de arquivos que permanecem: `pkg/common/handles.go:29` (T0.4.8) e as da T0.5. Os 7 arquivos de teste que leem o motor são convertidos para o fio na tarefa da sua cláusula: `native_exceptions_clause6_test.go` e `native_object_pending_test.go` na T0.4.5 (o ambiente deles também serve à cláusula 7); `federate_lost_test.go`, `federate_lost_pending_test.go` e `anti_stall_test.go` na T0.4.6; `native_exceptions_clause9_10_test.go` e `native_ddm_pending_test.go` na T0.4.7.
 - **R-T0.4-a:** se não houver mapeamento definido entre `ErrorCode` do VAL4 e as exceções da norma, o teste só afirma "erro", e a linha não pode ser ✅. Confirmo em T0.4.1 e, se faltar, paro (6.5): definir esse mapeamento é decisão de protocolo.
 - **Estimativa de linhas de produção das T0.4.x:** 0 em todas (só testes; o cliente VAL4 de teste da T0.4.1, cerca de 250 linhas, existe apenas em `_test.go`). Uma divergência que exija mudança de produção vira tarefa própria, com estimativa.
 
@@ -344,46 +345,46 @@ Portão da sprint (6.4, já com a suíte conformance_pending)
 
 ### T0.4.5 Cláusula 7, incluindo o ❓ de 7.7
 
-- **Objetivo:** confirmar divestitura incondicional, aquisição, `queryAttributeOwnership` e `isAttributeOwnedByFederate`; decidir por teste se o CRC envia `attributeOwnershipAcquisitionNotification`.
+- **Objetivo:** confirmar pelo fio a divestitura incondicional, a aquisição, `queryAttributeOwnership` e `isAttributeOwnedByFederate`, e decidir por teste se o CRC envia `attributeOwnershipAcquisitionNotification` (❓ da 7.7).
 - **Base normativa:** 1516.1-2010 7.2, 7.7, 7.8, 7.17 a 7.19.
-- **Camadas e arquivos:** `pkg/crc/val4_ownership_test.go` e `…_pending_test.go`.
+- **Camadas e arquivos:** `pkg/crc/val4_ownership_test.go` e `…_pending_test.go`; conversão para o fio de `native_exceptions_clause6_test.go` e `native_object_pending_test.go`.
 - **Depende de:** T0.4.4.
-- **Testes a escrever primeiro:** aquisição após divestitura → 7.7 ao adquirente; aquisição de atributo possuído por outro (`audit3` 3.6); `queryAttributeOwnership` → callback 7.18 (hoje resposta síncrona: quarentena, destino Sprint 7); `isAttributeOwnedByFederate` com atributo de outro federado.
-- **Critérios de aceite:** linhas confirmadas ou rebaixadas; ❓ resolvido.
+- **Testes a escrever primeiro:** aquisição depois da divestitura, com a 7.7 no adquirente; aquisição de atributo que outro federado possui; `queryAttributeOwnership` com o callback 7.18; `isAttributeOwnedByFederate` com atributo de outro federado.
+- **Critérios de aceite:** cada teste em "passa" ou "quarentena"; ❓ resolvido; os dois arquivos convertidos, sem perder nenhuma verificação.
 
 ### T0.4.6 Cláusula 8 (8.2 a 8.8, 8.10, 8.12, 8.13)
 
-- **Objetivo:** confirmar regulação, restrição, TAR, NMR, `flushQueueRequest` e TAG.
-- **Base normativa:** 1516.1-2010 8.2 a 8.8, 8.10, 8.12, 8.13.
-- **Camadas e arquivos:** `pkg/crc/val4_time_test.go` e `…_pending_test.go`.
+- **Objetivo:** confirmar pelo fio a regulação, a restrição, o TAR, o NMR, o `flushQueueRequest` e o TAG.
+- **Base normativa:** 1516.1-2010 8.1 (em especial 8.1.5), 8.2 a 8.8, 8.9 (só para a comparação com o TAR), 8.10, 8.12 e 8.13.
+- **Camadas e arquivos:** `pkg/crc/val4_time_test.go` e `…_pending_test.go`; conversão para o fio de `federate_lost_test.go`, `federate_lost_pending_test.go` e `anti_stall_test.go`.
 - **Depende de:** T0.4.4.
-- **Testes a escrever primeiro:** regulador e restrito; TAR do restrito concedido só quando o GALT permite; `enableTimeRegulation` duas vezes (`TimeRegulationAlreadyEnabled`); lookahead negativo (`InvalidLookahead`); TAR para tempo passado (`LogicalTimeAlreadyPassed`); `flushQueueRequest` entrega TSO pendentes em ordem de tempo; mensagens TSO entregues antes do TAG correspondente; antes de tudo, responder à pergunta registrada na TM-051: o LBTS do motor corresponde ao GALT da 1516.1-2010? Ler e citar a 8.1 (em especial a 8.1.5), a cláusula do TAR (8.8) e a do TARA (8.9); se `TestTimeManager_CoordinatedAdvanceLockstep` (TAR(t) concedido com GALT igual a t) contrariar a norma, parar e apresentar ao desenvolvedor antes de mexer no teste.
-- **Critérios de aceite:** linhas confirmadas ou rebaixadas. O uso de `double` é registrado (risco da seção 8), não corrigido.
+- **Testes a escrever primeiro:** regulador e restrito; TAR do restrito concedido só quando o GALT permite, com a regra tirada da 8.1.5, da 8.8 e da 8.9, e parada (6.5) se a norma for ambígua; `TimeRegulationAlreadyEnabled`; `InvalidLookahead`; `LogicalTimeAlreadyPassed`; `flushQueueRequest` entregando TSO em ordem de tempo; TSO entregue antes do TAG correspondente. A pergunta da TM-051 vira o desenho do teste a partir da norma; `TestTimeManager_CoordinatedAdvanceLockstep` não é investigado (TM-061).
+- **Critérios de aceite:** cada teste em "passa" ou "quarentena"; os três arquivos convertidos. O uso de `double` fica registrado como requisito do motor novo (Sprint 6).
 
 ### T0.4.7 Cláusulas 9 e 10 com mensagem no CRC
 
-- **Objetivo:** confirmar `createRegion`, `setRangeBounds`, `subscribeObjectClassAttributesWithRegions` e as consultas de handle existentes (10.6, 10.11, 10.15, 10.17, 10.25).
+- **Objetivo:** confirmar pelo fio, em "passa" ou "quarentena", `createRegion`, `setRangeBounds`, `subscribeObjectClassAttributesWithRegions` e as consultas de handle existentes (10.6, 10.11, 10.15, 10.17, 10.25).
 - **Base normativa:** 1516.1-2010 9.2, 9.8, 10.6, 10.11, 10.15, 10.17, 10.25, 10.30.
-- **Camadas e arquivos:** `pkg/crc/val4_ddm_support_test.go` e `…_pending_test.go`.
+- **Camadas e arquivos:** `pkg/crc/val4_ddm_support_test.go` e `…_pending_test.go`; conversão para o fio de `native_exceptions_clause9_10_test.go` e `native_ddm_pending_test.go`.
 - **Depende de:** T0.4.2.
 - **Testes a escrever primeiro:** nome inexistente (`NameNotFound`); atributo de outra classe; região com dimensões do FOM e handles reais (não `0..3`, `audit3` 3.7); `subscribeWithRegions` com mais de um par atributos/regiões.
 - **Divergências do DDM da TM-059 (R10), em quarentena com destino Sprint 5:** intervalos `[lower, upper)` da 9.1.4; descoberta só de instâncias cuja região se sobrepõe à assinatura; atualização comum entregue conforme as regiões; limites conferidos contra o limite superior da dimensão definido no FOM e limite inferior igual ao superior recusado, com `InvalidRangeBound` (10.30.3 h e i), porque hoje o `setRangeBounds` aceita qualquer `uint32`. Condição (decisão do desenvolvedor): os testes usam só o caminho da norma (regiões por `setRangeBounds` e as associações de região), nunca os tipos 103 e 105, que saem na T5.1a; assim continuam válidos depois da remoção (6.6.3). O que depender de uma mensagem que o VAL4 ainda não tem (por exemplo, a associação de regiões da 9.6) fica como divergência registrada até a T2a.0c.
-- **Critérios de aceite:** linhas confirmadas ou rebaixadas; divergências do DDM com destino na Sprint 5.
+- **Critérios de aceite:** cada teste em "passa" ou "quarentena"; os dois arquivos convertidos; divergências do DDM com destino na Sprint 5.
 
-### T0.4.8 Linhas só de motor (🟡) e MOM (❓)
+### T0.4.8 MIM e linhas sem mensagem
 
-- **Objetivo:** confirmar por teste do motor que os dados de 4.7/4.8, 10.4, 10.5, 10.7 a 10.10, 10.12, 10.16, 10.18 a 10.24, 10.26 e 10.27 existem; determinar por teste se o CRC carrega o `HLAstandardMIM.xml` na criação da federação.
-- **Base normativa:** cláusulas citadas; 1516.1-2010 cláusula 11 (MOM); `docs/1516.1-2010_downloads/HLAstandardMIM.xml`.
-- **Camadas e arquivos:** novos `_test.go` em `pkg/crc/core` e `pkg/crc`. Nenhum código de produção.
+- **Objetivo:** determinar pelo fio se a federação nasce com o MIM; registrar que as linhas com dados só no motor (4.7, 4.8, 10.4, 10.5, 10.7 a 10.10, 10.12, 10.16, 10.18 a 10.24, 10.26 e 10.27) não têm mensagem, e por isso não têm teste pelo fio (6.6.3); a coluna do motor fica como retrato histórico (R11).
+- **Base normativa:** 1516.1-2010 10.6 e cláusula 11; `HLAstandardMIM.xml`.
+- **Camadas e arquivos:** `pkg/crc/val4_mim_test.go` (e `…_pending_test.go`). Nenhum teste do motor.
 - **Depende de:** T0.4.2.
-- **Testes a escrever primeiro:** por linha, consulta direta à estrutura do motor (ex.: nome de classe a partir do handle; limite superior de dimensão a partir do FOM). MOM: federação criada com FOM sem `HLAmanager` → `HLAobjectRoot.HLAmanager.HLAfederate` deve resolver (6.6 se falhar, destino Sprint 9).
-- **Critérios de aceite:** cada linha confirmada como 🟡 (dado existe, faltam mensagem e handler) ou rebaixada para ❌; MIM ✅ ou ❌ com teste citado.
+- **Testes a escrever primeiro:** federação criada com um FOM sem `HLAmanager`; a consulta 10.6 de `HLAobjectRoot.HLAmanager.HLAfederate` pelo fio resolve (em quarentena, destino Sprint 9, se falhar). Citação de `pkg/common/handles.go:29` conferida contra o MIM.
+- **Critérios de aceite:** ❓ do MIM resolvido; nenhuma mudança nas linhas sem mensagem.
 
 ### T0.5 Conferência da matriz contra as interfaces oficiais e o texto normativo
 
 > **Divisão (regra de tamanho de 29/11/2026):** estimativa total de cerca de 530 linhas de produção (extrator Java ~150, extrator C++ ~200, conferência com a matriz ~100, `main` ~80). Dividida antes de começar em **T0.5.1** (ferramenta de extração Java e C++, ~380 linhas, com os testes de fixtures, contagens oficiais e adversariais abaixo) e **T0.5.2** (modo `-check-matrix`, `TestCheckMatrix_DetectsMissingAndExtraRows`, conferência das cláusulas contra o PDF e atualização da matriz, ~150 linhas). O restante desta seção vale para as duas.
 
-- **Objetivo:** a matriz lista exatamente os serviços e callbacks da norma, com a cláusula correta, e registra as diferenças entre Java e C++.
+- **Objetivo:** a matriz lista exatamente os serviços e callbacks da norma, com a cláusula correta, e registra as diferenças entre Java e C++. A conferência vale para as colunas da norma (cláusula e serviço) e para a coluna de mensagem do CRC; as colunas de handler e de motor ficam como retrato histórico do motor antigo (R11).
 - **Base normativa:** `RTIambassador.java`, `FederateAmbassador.java`, `RTIambassador.h`, `FederateAmbassador.h` em `docs/1516.1-2010_downloads/`; cláusulas 4 a 10 do `docs/IEEE-Std-1516-1-2010.pdf`, por página.
 - **Camadas e arquivos:** ferramenta Go `scripts/tools/apisurface/` (`main.go`, `apisurface_test.go`, `testdata/`), com documentação de uso no topo do `main.go`, e invólucros `scripts/api-surface.sh` e `.bat`; `CONFORMANCE-MATRIX.md`.
 - **Depende de:** T0.1.1.
@@ -398,7 +399,7 @@ Portão da sprint (6.4, já com a suíte conformance_pending)
 - **Critérios de aceite:** contagens 150/51 confirmadas ou corrigidas na matriz; cláusula de cada linha conferida contra o PDF (em particular o bloco 10.44); referência "Decisão A1" corrigida para R4; nova seção "Diferenças da API C++" na matriz (sobrecargas de callbacks, `decode…Handle`, `getHLAversion`, `getTimeFactory`).
 - **Evidência exigida:** Red; Green; saída da ferramenta; `pdftotext -f N -l N` das páginas consultadas; `git diff CONFORMANCE-MATRIX.md`; suíte completa.
 - **Varredura de citações literais da norma (decisão do desenvolvedor, 30/11/2026, TM-057):** procurar frases da IEEE 1516.1-2010 e da 1516.2-2010 reproduzidas entre aspas na matriz, na TM, no plano, nos SPRINTs e nos comentários do código. Cada uma vira paráfrase com o número da cláusula. Nas TMs já aprovadas, a correção é feita por uma TM nova que registra a troca, sem apagar o histórico de decisões.
-- **Fora de escopo:** alterar as colunas do CRC.
+- **Fora de escopo:** alterar as colunas de handler e de motor do CRC.
 - **Riscos e dúvidas normativas:** se o texto normativo e as interfaces oficiais divergirem em nome ou cláusula, paro e consulto (6.5).
 
 ### T0.4.9 Testes frágeis por tempo de relógio (TM-052)

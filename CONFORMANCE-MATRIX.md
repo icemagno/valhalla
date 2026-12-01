@@ -19,7 +19,7 @@
 
 † = callback (o RTI chama o federado).
 
-**Colunas do CRC:** *mensagem* = formato do pedido no VAL4, protocolo interno entre o LRC do Valhalla e o CRC (`pkg/common`); *handler* = tratamento e resposta (`pkg/crc/native_dispatch_*.go`) ou envio do callback; *motor* = implementação concreta (`pkg/crc/core`, `domain_service.go`).
+**Colunas do CRC:** *mensagem* = formato do pedido no VAL4, protocolo interno entre o LRC do Valhalla e o CRC (`pkg/common`); *handler* = tratamento e resposta (`pkg/crc/native_dispatch_*.go`) ou envio do callback; *motor* = implementação concreta (`pkg/crc/core`, `domain_service.go`). **Retrato histórico (R11, TM-061):** as colunas de handler e de motor descrevem o motor antigo, que é reescrito do zero a partir da Sprint 3; ficam como registro de como ele se comportava. As T0.4.5 a T0.4.8 ainda registram nelas o resultado dos testes pelo fio ("passa" ou "quarentena"), sem investigar o motor antigo; depois disso, não são mais atualizadas, e a T0.5 não as confere. As colunas da norma (cláusula e serviço) e a de mensagem continuam vivas.
 
 ## Resumo do CRC
 
@@ -302,7 +302,7 @@ Nada disto pode ser visível ao federado. Remover ou manter estritamente interno
 | `NativeMsgUpdateAttributesSpatial` (x, y, z por atualização) | `pkg/common`, `pkg/crc` | Remover; o motor calcula a sobreposição das regiões pela 9.1.4 (R10, T5.1a). Até lá (TM-059): a conversão métrica para a grade de cerca de 9,5 m faz um ponto até cerca de 4,8 m fora da região contar como dentro, e pontos além de ±10.000 km são levados à borda da grade e contam como dentro das regiões que a tocam |
 | Árvore Merkle: `NativeMsgGetMerkleProof`, raiz no cabeçalho VAL4, recusa por raiz divergente, `FederationStateTree` e auditoria por objeto | `pkg/common`, `pkg/crc` | Remover inteira (R8, TM-042): tarefas T2a.0a e T2a.0b |
 | `NativeMsgHeartbeat` | `pkg/common`, `pkg/crc` | Só como mecanismo interno do protocolo |
-| Gateway Web em JSON e `web_dashboard.html` | `pkg/crc/web_*` | Decisão R7 do plano: remover o acesso de federados na Sprint 12; o painel fica só para operação e, a partir da Sprint 9, usa o MOM |
+| Gateway Web em JSON e `web_dashboard.html` | `pkg/crc/web_*` | Decisão R7 do plano: remover o acesso de federados na T2a.0e (Sprint 2a, antecipada pela R11); o painel fica só para operação, somente leitura, e lê pela fronteira do motor, pelas métricas da A8 e, a partir da Sprint 9, pelo MOM |
 | Protocolo VAL4 | `pkg/common`, `pkg/crc/native_*` | Decisão A1 do plano |
 
 ## Caminho Portico
